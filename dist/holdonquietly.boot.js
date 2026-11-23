@@ -5116,6 +5116,9 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'phone-beta', title: 'Phone: a beta switch', when: 'Nov 23, 2026', items: [
+    ['new', 'phone', 'Settings → Home Screen app → Phone beta: testers get new changes on their phone before everyone else. It needs a beta code.'],
+  ] },
   { id: 'phone-noads', title: 'Phone: no pop-up ads, dark Home', when: 'Nov 23, 2026', items: [
     ['fix', 'phone', 'No more full-screen ads popping up on the phone.'],
     ['fix', 'phone', 'Home is dark again: its sections were white boxes on the phone.'],
@@ -5976,7 +5979,7 @@ function ensureDiscordPanel() {
   const pairSec = p.querySelector('.hoq-pair-sec');
   if (pairSec) {
     if (hoqHasHost()) setupPairSettings(pairSec);
-    else if (window.__hoqProxyBuild && hoqProxyLogin().o) setupAppLinkSettings(pairSec);
+    else if (window.__hoqProxyBuild) setupAppLinkSettings(pairSec);
     else pairSec.remove();
   }
   p.dataset.pane = 'social';
@@ -7084,7 +7087,7 @@ function hoqPageReport() {
   const path = (u) => { try { const x = new URL(u, location.href); return x.host + x.pathname; } catch (e) { return String(u || '').slice(0, 80); } };
   const H = document.documentElement;
   const out = {
-    v: (HOQ_CHANGES[0] || {}).id, at: new Date().toISOString(), ua: navigator.userAgent, vw: innerWidth + 'x' + innerHeight,
+    v: (HOQ_CHANGES[0] || {}).id + (window.__hoqChannel === 'beta' ? ' (beta ' + (window.__hoqBetaBuilt || '?') + ')' : ''), at: new Date().toISOString(), ua: navigator.userAgent, vw: innerWidth + 'x' + innerHeight,
     standalone: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)),
     page: location.pathname, html: [...H.classList].filter((c) => /^(sc-|hoq-)/.test(c)).join(' '),
     meta: (document.querySelector('meta[name="color-scheme"]') || {}).content || '', scheme: scheme(H) + ' / ' + scheme(document.body),
@@ -7139,15 +7142,54 @@ function setupAppLinkSettings(sec) {
       '<span><b>Page details</b><em class="hoq-diag-state" style="white-space:normal;overflow:visible;text-overflow:clip;">For a bug report: how this page is built and coloured. No sign-in or personal info.</em></span>' +
       '<button class="hoq-pair-btn hoq-diag-btn" type="button">Copy</button>' +
     '</div>' +
-    '<input class="hoq-applink-box" readonly hidden aria-label="Sign-in link" style="display:block;width:100%;box-sizing:border-box;margin:0 0 12px;' +
+    '<div class="hoq-rp-row hoq-rp-static">' +
+      '<span><b>Phone beta</b><em class="hoq-beta-state" style="white-space:normal;overflow:visible;text-overflow:clip;"></em></span>' +
+      '<button class="hoq-pair-btn hoq-beta-btn" type="button"></button>' +
+    '</div>' +
+    '<input class="hoq-beta-code" aria-label="Beta code" placeholder="Beta code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="display:none;width:100%;box-sizing:border-box;margin:0 0 12px;' +
+      'padding:9px 12px;border-radius:9px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:#fff;font-size:16px;">' +
+    '<input class="hoq-applink-box" readonly aria-label="Sign-in link" style="display:none;width:100%;box-sizing:border-box;margin:0 0 12px;' +
       'padding:9px 12px;border-radius:9px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:#fff;font-size:16px;">';
   const state = sec.querySelector('.hoq-applink-state'), btn = sec.querySelector('.hoq-applink-btn'), box = sec.querySelector('.hoq-applink-box');
   state.textContent = hint;
+  // Signed out there's no sign-in to hand across; the section stays for the rest.
+  if (!hoqProxyLogin().o) btn.closest('.hoq-rp-row').remove();
+  // Phone beta (proxy/hoq-proxy.conf): with the beta code's cookie, this phone
+  // gets /hoq.js from the beta file, which starts by setting window.__hoqChannel.
+  // A wrong code is a 404 from the server; Turn off clears the cookie.
+  const betaBtn = sec.querySelector('.hoq-beta-btn'), betaState = sec.querySelector('.hoq-beta-state'), betaCode = sec.querySelector('.hoq-beta-code');
+  const betaOn = /(?:^|;\s*)hoq_beta=[^;\s]/.test(document.cookie);
+  betaBtn.textContent = betaOn ? 'Turn off' : 'Turn on';
+  betaState.textContent = !betaOn
+    ? 'For testers: new changes on this phone before everyone else. Needs the beta code.'
+    : window.__hoqChannel === 'beta'
+      ? 'On: this phone runs the test version' + (window.__hoqBetaBuilt ? ' from ' + window.__hoqBetaBuilt : '') + '. Turn it off to go back to the normal one.'
+      : 'On, with nothing to test right now: this phone has the normal version.';
+  const betaSet = (url) => fetch(url, { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
+    .then((r) => { if (!r.ok) throw r.status; });
+  const betaFail = (s) => { betaBtn.disabled = false; betaState.textContent = s === 404 ? 'That code isn’t right.' : 'Couldn’t reach the server. Try again.'; };
+  betaBtn.addEventListener('click', () => {
+    if (betaOn) {
+      betaBtn.disabled = true;
+      betaSet('/__hoq/beta/off').then(() => location.reload(), betaFail);
+      return;
+    }
+    if (betaCode.style.display === 'none') {
+      betaCode.style.display = 'block'; betaCode.focus();
+      betaState.textContent = 'Type or paste the beta code, then tap Turn on.';
+      return;
+    }
+    const code = betaCode.value.trim();
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(code)) { betaState.textContent = 'That doesn’t look like a beta code.'; return; }
+    betaBtn.disabled = true;
+    betaSet('/__hoq/beta/' + code).then(() => location.reload(), betaFail);
+  });
+  betaCode.addEventListener('keydown', (e) => { if (e.key === 'Enter') betaBtn.click(); });
   const diagBtn = sec.querySelector('.hoq-diag-btn'), diagState = sec.querySelector('.hoq-diag-state');
   diagBtn.addEventListener('click', () => {
     let txt = '';
     try { txt = hoqPageReport(); } catch (e) { txt = 'report failed: ' + (e && e.message); }
-    const shown = () => { box.hidden = false; box.value = txt; box.focus(); box.setSelectionRange(0, txt.length); diagState.textContent = 'Copy the text in the box (tap it, Select All, Copy) and paste it where you are reporting the bug.'; };
+    const shown = () => { box.style.display = 'block'; box.value = txt; box.focus(); box.setSelectionRange(0, txt.length); diagState.textContent = 'Copy the text in the box (tap it, Select All, Copy) and paste it where you are reporting the bug.'; };
     try { navigator.clipboard.writeText(txt).then(() => { diagState.textContent = 'Copied. Paste it in the chat.'; }, shown); } catch (e) { shown(); }
   });
   let back = 0;
@@ -7172,10 +7214,10 @@ function setupAppLinkSettings(sec) {
   const failed = (s) => done(s === 'out' ? 'You’re not signed in here.'
     : s === 429 ? 'Too many sign-in links are waiting right now. Try again in a few minutes.'
       : 'Couldn’t make a link. Check your connection and try again.');
-  const copied = () => { box.hidden = true; done('Copied. Now open ' + (inApp ? 'Safari' : 'the Home Screen app') + ', tap Sign in and paste it. It works once, within 10 minutes.'); };
+  const copied = () => { box.style.display = 'none'; done('Copied. Now open ' + (inApp ? 'Safari' : 'the Home Screen app') + ', tap Sign in and paste it. It works once, within 10 minutes.'); };
   // A link copied by hand when the clipboard says no.
   const manual = (link) => {
-    box.hidden = false; box.value = link; box.focus(); box.setSelectionRange(0, link.length);
+    box.style.display = 'block'; box.value = link; box.focus(); box.setSelectionRange(0, link.length);
     done('Copy the link in the box (tap it, Select All, Copy). It works once, within 10 minutes.');
   };
   btn.addEventListener('click', () => {

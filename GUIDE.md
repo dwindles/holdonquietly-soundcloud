@@ -266,7 +266,9 @@ Three ways to get the theme on a phone, all built from the same `preload.js` by
 | `tools/mobile-signin.js` | the phone's signed-out Sign in sheet and its QR scanner (camera + jsQR, pinned by hash) |
 | `proxy/app/` | the phone web app's manifest and icons, served at `/__hoq/app/` |
 | `tools/phone-preview.js` | headless Chrome at iPhone size on sc.holdonquietly.com with your local build swapped in (§6) |
-| `tools/cdp.js`, `tools/shot.js` | inspect / screenshot a running app over the debug port |
+| `tools/cdp.js`, `tools/shot.js` | inspect / screenshot a running app over the debug port (`CDP_PORT`, 9222 by default) |
+| `tools/test-copy.js` | the permanent desktop test copy: build, start, stop (§6) |
+| `proxy/hoq-beta.conf.example` | the shape of the server-only file that holds the phone beta's code (§5) |
 | `proxy/` | nginx config + the friends server (`friends-server.js`) for sc.holdonquietly.com |
 
 ### Page ↔ host
@@ -383,6 +385,14 @@ presence, jams and posts must be soundcloud.com links (`scProfile`, `scUrl`).
 
 ## 5. Build, release, deploy
 
+### Release rhythm
+
+Constant pushes overwhelm people (every desktop release makes everyone's app
+update), so: at most one release a day, in the evening, after the owner's "ship
+it". Breakage that is hitting people now can go out on its own. Until then changes
+collect on `master` and on the phone beta (below), and get checked on the
+permanent test copy (§6).
+
 ### Desktop release
 
 1. Bump `<Version>` in `SoundCloudWV2.csproj`.
@@ -411,6 +421,39 @@ The rest of the phone side on the server:
   cookies, the phone → PC now-playing and stats relays). `PORT=13097` runs a test copy.
 - `proxy/hoq-proxy.conf` → nginx (`nginx -t` before `systemctl reload nginx`, and keep
   the old file). Diff it against the live one first: the server's copy is the truth.
+  It includes `/etc/nginx/snippets/hoq-beta.conf`, which exists on the server only
+  (Phone beta, below).
+
+### Phone beta
+
+A phone with the beta turned on gets `/hoq.js` from
+`/var/www/hoq/holdonquietly.proxy.beta.js`; every other phone gets the normal file.
+It's how a change gets tried on the owner's iPhone before "ship it": a beta upload
+reaches only phones with the code.
+
+- **Turning it on:** Settings → Home Screen app → Phone beta → Turn on, then the
+  code. It works inside the Home Screen app, which can't open links. In a browser,
+  opening `https://sc.holdonquietly.com/__hoq/beta/<code>` does the same. Turn off,
+  or `/__hoq/beta/off`, goes back.
+- **How:** `/__hoq/beta/<code>` sets the `hoq_beta` cookie (a year). nginx picks the
+  file for `/hoq.js` by that cookie, and falls back to the normal file when there's
+  no beta file. A wrong code is a 404 and sets nothing.
+- **The code** is the beta's only secret, so it's never in the repo: it's in
+  `/etc/nginx/snippets/hoq-beta.conf` on the server (`proxy/hoq-beta.conf.example`
+  shows the shape). Changing it there turns the beta off on every phone.
+- **Upload a beta build:** build, then put a marker line in front, which the page
+  reads to say it's on the beta and from when:
+
+  ```bash
+  WHEN="$(date '+%b %-d, %-I:%M %p')"
+  { printf '/* holdonquietly phone beta: %s */\nwindow.__hoqChannel = "beta"; window.__hoqBetaBuilt = "%s";\n' "$(git rev-parse --short HEAD)" "$WHEN"; cat dist/holdonquietly.proxy.js; } > beta.js
+  ```
+
+  Upload it to `/tmp`, `node --check` it there, then
+  `install -m 644 <it> /var/www/hoq/holdonquietly.proxy.beta.js`. To check:
+  `curl -H "Cookie: hoq_beta=<code>" https://sc.holdonquietly.com/hoq.js | sha256sum`.
+- **Everyone back to normal:** delete the beta file, or upload the normal build as
+  the beta. Do that after each release, so the beta isn't left behind the normal one.
 
 ### Friends server
 
@@ -427,6 +470,23 @@ as a script file (PowerShell mangles quotes on the way to ssh).
 
 ## 6. Testing
 
+- **The permanent test copy** (`tools/test-copy.js`): a dev build of the working
+  tree in `%LOCALAPPDATA%\SoundCloudApp-test\app`, with its own data in `...\data`,
+  signed in to SoundCloud once by the owner, so signed-in pages can be checked.
+  - `node tools/test-copy.js build`, then `start`: CDP on 127.0.0.1:9241, muted,
+    and it opens without taking focus (`HOQ_NOACTIVATE=1`). `stop` and `status`
+    do what they say.
+  - Drive it with `CDP_PORT=9241 node tools/cdp.js -e "…"` (or `shot.js`).
+  - It's signed in as the owner: only look and play there. Never like, follow,
+    repost, comment or post.
+  - The Start-menu shortcut **holdonquietly (test)** opens it without CDP. That
+    copy is the owner's: `build` and `stop` won't close it, so ask them to quit
+    it (tray icon → Quit).
+  - A shortcut can't set environment variables, so `testcopy.env` beside the exe
+    carries `HOQ_DATADIR`. Only a dev build reads it (`holdonquietly.dll` beside
+    the exe; a release is one single-file exe).
+  - A test copy's window and tray icon say "holdonquietly (test)". A dev build
+    never updates itself.
 - **Test copy:** build to a separate folder and start it with
   `HOQ_DATADIR=<folder>` (its own data, settings and logins) and
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223 --mute-audio`.

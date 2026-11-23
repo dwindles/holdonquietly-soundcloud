@@ -1,0 +1,17 @@
+# /etc/nginx/snippets/hoq-beta.conf: the phone beta's code, for proxy/hoq-proxy.conf
+# (which includes this file). It lives on the server only, never in the repo: the
+# code is what keeps everyone else on the normal version.
+#
+# Make one:  openssl rand -hex 12
+# Put it in both places below, then: nginx -t && systemctl reload nginx.
+# Changing it turns the beta off on every phone that had the old one.
+
+map $uri $hoq_beta_set {
+    default "";
+    "/__hoq/beta/CHANGE-ME" "CHANGE-ME";
+}
+
+map $cookie_hoq_beta $hoq_js_file {
+    default    "holdonquietly.proxy.js";
+    "CHANGE-ME" "holdonquietly.proxy.beta.js";
+}

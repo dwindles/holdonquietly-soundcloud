@@ -1,10 +1,11 @@
 // Subscribe to console/exception/network events while walking a list of routes.
 // usage: node watch.js <secondsPerRoute> <url> [url...]
+// The real app on 9222 by default; CDP_PORT=9241 for the test copy (tools/test-copy.js).
 const secs = Number(process.argv[2]) || 8;
 const urls = process.argv.slice(3);
 
 async function main() {
-  const list = await fetch('http://127.0.0.1:9222/json').then((r) => r.json());
+  const list = await fetch('http://127.0.0.1:' + (process.env.CDP_PORT || 9222) + '/json').then((r) => r.json());
   const pages = list.filter((t) => t.type === 'page' && /soundcloud\.com/.test(t.url || ''));
   if (!pages.length) { console.error('no soundcloud target'); process.exit(1); }
   const target = pages.sort((a, b) => a.url.length - b.url.length)[0];

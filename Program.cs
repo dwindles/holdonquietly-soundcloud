@@ -67,6 +67,34 @@ class Program
     static CoreWebView2Environment env;   // shared so OAuth popups use the same cookie store
     static bool maxed = false;
     static Rect restoreBounds;
+    // The permanent test copy (tools/test-copy.js) is a dev build with a
+    // testcopy.env beside it, so its Start-menu shortcut can start it as a test
+    // copy (HOQ_DATADIR etc.): a shortcut can't set environment variables. Only a
+    // dev build reads it (holdonquietly.dll beside the exe; a release is one
+    // single-file exe), only these keys, and never over a value already set.
+    // First of the static fields: LogFile and BACKEND below read these.
+    static readonly string TestCopyEnvFile = LoadTestCopyEnv();
+    static string LoadTestCopyEnv()
+    {
+        try
+        {
+            string dir = AppContext.BaseDirectory, f = Path.Combine(dir, "testcopy.env");
+            if (!File.Exists(f) || !File.Exists(Path.Combine(dir, "holdonquietly.dll"))) return "";
+            foreach (string raw in File.ReadAllLines(f))
+            {
+                string line = raw.Trim();
+                int eq = line.IndexOf('=');
+                if (line.StartsWith("#") || eq <= 0) continue;
+                string key = line.Substring(0, eq).Trim(), val = line.Substring(eq + 1).Trim();
+                if (key != "HOQ_DATADIR" && key != "HOQ_BACKEND" && key != "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") continue;
+                if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key))) Environment.SetEnvironmentVariable(key, val);
+            }
+            return f;
+        }
+        catch { return ""; }
+    }
+    // A test copy says so in its taskbar entry, Alt+Tab and tray tooltip.
+    static string AppTitle => IsTestCopy ? "holdonquietly (test)" : "holdonquietly";
     static readonly string LogFile = LogPath();
     // %TEMP%\scwv2.log; a test copy logs into its own data folder instead: sharing
     // the file, its start wiped the real app's log and both wrote into one file.
@@ -100,11 +128,14 @@ class Program
         var app = new Application();
         win = new Window
         {
-            Title = "holdonquietly",
+            Title = AppTitle,
             Width = 1280,
             Height = 820,
             WindowStyle = WindowStyle.None,
             Background = System.Windows.Media.Brushes.Black,
+            // HOQ_NOACTIVATE=1 (a test copy started by a script): open without
+            // taking focus, so typing in another window can't land in it.
+            ShowActivated = Environment.GetEnvironmentVariable("HOQ_NOACTIVATE") != "1",
         };
         try
         {
@@ -169,7 +200,7 @@ class Program
     {
         try
         {
-            tray = new System.Windows.Forms.NotifyIcon { Text = "holdonquietly", Visible = true };
+            tray = new System.Windows.Forms.NotifyIcon { Text = AppTitle, Visible = true };
             try { tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName); } catch { }
             tray.DoubleClick += (s, e) => ShowFromTray();
             var menu = new System.Windows.Forms.ContextMenuStrip();
@@ -279,6 +310,7 @@ class Program
 
         // Inject all our page-side features (ad-skip, themes, clutter removal, titlebar).
         File.WriteAllText(LogFile, "init " + DateTime.Now + "\n");
+        if (TestCopyEnvFile.Length > 0) Log("test copy: settings from " + TestCopyEnvFile);
         // After the log starts over, so what these two do stays in it.
         MigrateAccounts();               // seal saved logins an older build left in plain text
         _ = ResetForeignMicGrants(core); // and take back mic grants older builds gave other sites
@@ -420,7 +452,7 @@ class Program
         };
 
         // Keep the window title fixed.
-        core.DocumentTitleChanged += (s, e) => win.Title = "holdonquietly";
+        core.DocumentTitleChanged += (s, e) => win.Title = AppTitle;
 
         // Load the ad-blocker extension (best effort).
         try

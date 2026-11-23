@@ -1,12 +1,13 @@
 // Minimal CDP client: evaluate JS in the app's SoundCloud page.
 // usage: node cdp.js <file-with-js>   |   node cdp.js -e "<expr>"
+// The real app on 9222 by default; CDP_PORT=9241 for the test copy (tools/test-copy.js).
 const fs = require('fs');
 
 async function main() {
   const arg = process.argv[2];
   const expr = arg === '-e' ? process.argv[3] : fs.readFileSync(arg, 'utf8');
 
-  const list = await fetch('http://127.0.0.1:9222/json').then((r) => r.json());
+  const list = await fetch('http://127.0.0.1:' + (process.env.CDP_PORT || 9222) + '/json').then((r) => r.json());
   const pages = list.filter((t) => t.type === 'page' && /soundcloud\.com/.test(t.url || ''));
   if (!pages.length) {
     console.error('no soundcloud page target. targets:');
