@@ -5130,7 +5130,7 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
-  { id: 'jam-fixes', title: 'Jam fixes', when: 'Dec 4, 2026', items: [
+  { id: 'v1.6.45', title: 'v1.6.45: jams work again', when: 'Dec 4, 2026', items: [
     ['fix', 'pc', 'Jams play again when you\'re signed in: guests start the host\'s song, and the host\'s queue plays. The song opened but never started, because SoundCloud\'s newer song page hides its play button in a frame.'],
     ['fix', 'pc', 'Listen along starts your friend\'s song for the same reason.'],
     ['fix', 'pc', 'A song that doesn\'t start right away gets another try, instead of the jam deciding you went off to play something else.'],
