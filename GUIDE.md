@@ -331,6 +331,23 @@ no host: their page reads and posts the feed itself at `/__hoq/fb/feed` (the
 shim's `__hoqFeedNet`; the server sends CORS `*`). Profile and track links in
 presence, jams and posts must be soundcloud.com links (`scProfile`, `scUrl`).
 
+**Jam invites.** POST `/jam/invite {code,id,key,to}`: anyone in a jam asks a friend
+who's on now (`to` is their presence id). POST `/jam/invites {id,ik}`: an app
+collects its invites (every 20 s, `hoqJamInvitesPoll`), shown as a pop-up with
+Join and in the Jam card. `ik` is a private key each app sends with its presence
+(`hoqIk`) and the server never lists, so a presence id seen in the friends list
+can't read anyone's invites; a wrong key gets the same empty answer as none.
+Invites last 15 minutes. GET `/jam/peek?code` answers the invite page (whose jam,
+how many, what's on), rate-limited like joins.
+
+**Invite links.** `sc.holdonquietly.com/jam/<CODE>` (nginx serves
+`/var/www/hoq/jam.html` from `proxy/jam.html`; upper-case codes, so no SoundCloud
+link is shadowed) hands `holdonquietly://jam/<CODE>` to Windows. The released app
+registers that link type in `HKCU\Software\Classes\holdonquietly` on each start
+(never a test copy or a dev build). A launch with a link while the app is open
+passes it over a named pipe (one per data folder) and quits; the running app joins
+(`window.__hoqOpenLink`). A launch with no app open joins once the page is up.
+
 ### Go+ songs from YouTube
 
 1. **Is it a preview?** `hoqGoTick()` (every 0.5 s) looks the song in the player bar
@@ -416,6 +433,7 @@ nginx serves it as `/hoq.js` with revalidation, so reloading the page picks it u
 
 The rest of the phone side on the server:
 - `proxy/app/*` → `/var/www/hoq/app/` (manifest + icons, nginx `/__hoq/app/`).
+- `proxy/jam.html` → `/var/www/hoq/jam.html` (the jam invite page, nginx `/jam/<CODE>`).
 - `proxy/pair-server.js` → `/opt/hoq-pair/pair-server.js`, then `pm2 restart hoq-pair`
   (one-time sign-in links, `POST /__hoq/pair/login` which sets the phone's login
   cookies, the phone → PC now-playing and stats relays). `PORT=13097` runs a test copy.
@@ -496,7 +514,14 @@ as a script file (PowerShell mangles quotes on the way to ssh).
 - **Friends, feed and jams on a test copy:** run a local friends server
   (`PORT=18790 node proxy/friends-server.js`) and start the copy with
   `HOQ_BACKEND=http://127.0.0.1:18790` too. Two copies (own `HOQ_DATADIR` and
-  debug port each) make a host and a guest.
+  debug port each) make a host and a guest. Invites go between two such copies
+  (the guest has to be "playing" for its presence, and its invite key, to post).
+  A jam link to a running copy: start the same exe again with its `HOQ_DATADIR` and
+  `holdonquietly://jam/<CODE>` as the argument; it hands the link over and quits.
+- **Friends' likes signed out:** `localStorage.hoqFlAs = "https://soundcloud.com/<someone>"`
+  shows that profile's follows' likes instead of yours (SoundCloud's API answers
+  those without a sign-in). The Library tab itself needs a signed-in copy, or a
+  stand-in `.l-collection` with the real nav markup.
 - **Logged-out copies can't play audio**: not even a real click on SoundCloud's own
   play button starts anything. To test playback logic (a jam's follow, pause and
   queue), put a stand-in player first in `<body>`: a `.playbackSoundBadge__titleLink`,
@@ -527,6 +552,15 @@ as a script file (PowerShell mangles quotes on the way to ssh).
 ---
 
 ## 7. Traps (each one cost a bug)
+
+- **Never put "upsell" in a class name of ours.** BASE_CSS hides
+  `[class*="upsell"]` everywhere (SoundCloud's ads); the Insights teaser class
+  (`hoq-proteaser`) vanished until it was renamed.
+- **Listening stats are the only copy without a holdonquietly account.** Nothing
+  may write `hoqStats` except the counter (`hoqStatsWrite`), the two-click Reset and
+  the cloud push (which writes back what it read). An unreadable tally is moved to
+  `hoqStatsUnreadable`, never overwritten; a full storage trims the least-played
+  names. Every key we keep starts with `hoq` so "Fix blocked" leaves it alone.
 
 - **On the PC the page code starts before `<html>` exists.** preload.js is added
   at document creation, so `document.documentElement` (and `body`) is null while

@@ -3279,6 +3279,53 @@ const MUI_CSS = `
   .MuiChip-filled.MuiChip-colorSecondary .MuiChip-label,
   .MuiChip-filled.MuiChip-colorSecondary .MuiTypography-root { color: inherit !important; }
 
+  /* --- your stats (Insights): cards in the app's own surface, the Artist Pro
+     teasers in the accent instead of SoundCloud's gold (hoqInsightsTidy marks
+     them .hoq-proteaser and takes the blur off their cards) ---------------------- */
+  html.hoq-insights .MuiCard-root {
+    background: rgba(14,14,16,0.62) !important; background-image: none !important; color: #ececf0 !important;
+    border: 1px solid rgba(255,255,255,0.07) !important; border-radius: 14px !important; box-shadow: none !important;
+  }
+  html.hoq-insights .hoq-proteaser {
+    background: color-mix(in srgb, var(--sc-accent, #ff5500) 9%, rgba(255,255,255,0.03)) !important; background-image: none !important;
+    border: 1px solid color-mix(in srgb, var(--sc-accent, #ff5500) 24%, transparent) !important; border-radius: 12px !important;
+    box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  }
+  html.hoq-insights .hoq-proteaser .MuiTypography-root { color: #e6e6ea !important; }
+  /* (not "upsell" in the class name: BASE_CSS hides anything called that) and the
+     wrapper SoundCloud paints gold goes plain */
+  html.hoq-insights :has(> .hoq-proteaser) { background: transparent !important; background-image: none !important; box-shadow: none !important; }
+  html.hoq-insights .hoq-proteaser button, html.hoq-insights .hoq-proteaser .MuiButton-contained {
+    background: color-mix(in srgb, var(--sc-accent, #ff5500) 24%, transparent) !important; background-image: none !important;
+    color: #fff !important; border: 0 !important; border-radius: 99px !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc-accent, #ff5500) 55%, transparent) !important;
+  }
+  html.hoq-insights .hoq-proteaser button:hover { background: color-mix(in srgb, var(--sc-accent, #ff5500) 38%, transparent) !important; }
+  html.hoq-insights .hoq-proteaser button .MuiTypography-root { color: #fff !important; }
+  html.hoq-insights svg path[fill="#CFB25D"] { fill: var(--sc-accent, #ff5500) !important; }   /* the gold Artist Pro star */
+  html.hoq-insights .MuiLinearProgress-bar { background: var(--sc-accent, #ff5500) !important; }
+
+  /* --- menus (Insights' date range, and every other MUI menu) --------------- */
+  .MuiMenu-paper, .MuiPopover-paper {
+    background: #1b1b1f !important; background-image: none !important; color: #ececf0 !important;
+    border: 1px solid rgba(255,255,255,0.09) !important; border-radius: 12px !important; box-shadow: 0 18px 50px rgba(0,0,0,0.55) !important;
+  }
+  .MuiMenu-list .MuiMenuItem-root { margin: 2px 6px !important; border-radius: 8px !important; }
+  .MuiMenu-list .MuiMenuItem-root:hover { background: rgba(255,255,255,0.07) !important; }
+  .MuiMenu-list .MuiMenuItem-root.Mui-selected { background: color-mix(in srgb, var(--sc-accent, #ff5500) 16%, transparent) !important; color: #fff !important; }
+  .MuiMenu-list .MuiMenuItem-root.Mui-selected svg { color: var(--sc-accent, #ff5500) !important; fill: var(--sc-accent, #ff5500) !important; }
+
+  /* --- song and playlist cards in the new pages ----------------------------- */
+  .MuiCard-root:has(.entity__stretched-link), html.hoq-insights .MuiCard-root:has(.entity__stretched-link) {
+    background: transparent !important; border: 0 !important; border-radius: 12px !important; box-shadow: none !important;
+    padding: 6px !important; transition: background .15s ease !important;
+  }
+  .MuiCard-root:has(.entity__stretched-link):hover { background: rgba(255,255,255,0.05) !important; }
+  .MuiCard-root:has(.entity__stretched-link) img { border-radius: 9px !important; }
+  .entity-card__play-button .MuiButton-contained {
+    background: var(--sc-accent, #ff5500) !important; color: #fff !important; box-shadow: 0 6px 18px rgba(0,0,0,0.45) !important;
+  }
+
   /* --- tabs (Fans "Top" / "First") ------------------------------------------ */
   .MuiTab-root.Mui-selected { color: var(--sc-accent, #ff5500) !important; }
   .MuiTabs-indicator { background-color: var(--sc-accent, #ff5500) !important; }
@@ -3813,12 +3860,17 @@ function themeFrames() {
       // Only our own tokens move; SoundCloud's classes on that element stay put.
       const mine = [...document.documentElement.classList].filter((c) => /^(sc-|hoq-)/.test(c));
       [...d.documentElement.classList].forEach((c) => {
-        if (/^(sc-|hoq-)/.test(c) && c !== 'hoq-webi' && !mine.includes(c)) {
+        if (/^(sc-|hoq-)/.test(c) && c !== 'hoq-webi' && c !== 'hoq-insights' && !mine.includes(c)) {
           d.documentElement.classList.remove(c);
         }
       });
       mine.forEach((c) => d.documentElement.classList.add(c));
       d.documentElement.classList.add('hoq-webi'); // scopes the frame-only rules
+      // your stats (Insights): its own rules, and the Artist Pro teasers tidied
+      let ins = false;
+      try { ins = /\/insights(\/|$)/.test(d.location.pathname); } catch (e) {}
+      d.documentElement.classList.toggle('hoq-insights', ins);
+      if (ins) hoqInsightsTidy(d);
       attachWaveRipple(d);
       attachCoverTilt(d);
       addQueueButtons(d);
@@ -3833,6 +3885,37 @@ function themeFrames() {
   });
   // Its see-through backdrop would show our header and player as ghosts behind it.
   document.documentElement.classList.toggle('hoq-webi-full', fullPage);
+}
+
+// SoundCloud's stats pages (Insights, the new app in a frame): each Artist Pro
+// teaser blurs part of its card (some of it your own numbers: the cities past the
+// top few, where your plays come from) and sits in a gold box of its own. The
+// blur comes off inside those cards only, and the teaser boxes get a class the
+// theme styles (MUI_CSS, html.hoq-insights).
+function hoqInsightsTidy(d) {
+  const w = d.defaultView;
+  if (!w) return;
+  d.querySelectorAll('p.MuiTypography-root').forEach((p) => {
+    if (p.__hoqUp || !/Artist Pro|Artist or Artist Pro|unlimited uploads/i.test(p.textContent || '')) return;
+    p.__hoqUp = true;
+    // the teaser box: the nearest wrapper that also holds its button
+    let box = p.parentElement;
+    for (let i = 0; i < 4 && box && !box.querySelector('button'); i++) box = box.parentElement;
+    if (box && box !== d.body) box.classList.add('hoq-proteaser');
+  });
+  d.querySelectorAll('.hoq-proteaser').forEach((u) => {
+    const card = u.closest('.MuiCard-root, .MuiPaper-root') || (u.parentElement && u.parentElement.parentElement);
+    if (!card || card === d.body || (card.__hoqClearAt && Date.now() - card.__hoqClearAt < 3000)) return;
+    card.__hoqClearAt = Date.now();
+    for (const el of card.querySelectorAll('*')) {
+      const cs = w.getComputedStyle(el);
+      if (/blur\(/.test(cs.filter)) el.style.setProperty('filter', 'none', 'important');
+      if (/blur\(/.test(cs.backdropFilter || cs.webkitBackdropFilter || '')) {
+        el.style.setProperty('backdrop-filter', 'none', 'important');
+        el.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
+      }
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -4719,11 +4802,11 @@ function buildTitlebar() {
       #sc-palette button.fixblock:hover { background: rgba(255,120,40,0.2); color: #fff; }
       /* Settings → Appearance: cards of rows (a name, one line on what it does, the
          control on the right), the same as Discord Rich Presence and the rest. */
-      #sc-palette .hoq-ap { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 26px; align-items: start; font-size: 13px; }
+      #sc-palette .hoq-ap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px 26px; align-items: start; font-size: 13px; }
       #sc-palette .hoq-ap-sec.is-wide { grid-column: 1 / -1; }
       #sc-palette .hoq-ap-h { margin: 0 0 11px; font-size: 15px; font-weight: 700; letter-spacing: -.1px; color: #f3f3f5; }
       #sc-palette .hoq-ap-card { padding: 2px 16px; border-radius: 14px; background: rgba(14,14,16,0.62); border: 1px solid rgba(255,255,255,0.07); }
-      #sc-palette .hoq-ap-card.is-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+      #sc-palette .hoq-ap-card.is-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; }
       #sc-palette .hoq-ap-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; padding: 12px 0;
         border-top: 1px solid rgba(255,255,255,0.06); }
       #sc-palette label.hoq-ap-row { cursor: pointer; }
@@ -4747,10 +4830,15 @@ function buildTitlebar() {
       #sc-palette .hoq-ap .zmb { width: 32px; height: 32px; border: 0; border-radius: 8px; background: rgba(255,255,255,0.08); font-size: 16px; }
       #sc-palette .hoq-ap .zmb:hover { background: rgba(255,255,255,0.14); color: #fff; }
       @media (max-width: 900px) {
-        #sc-palette .hoq-ap, #sc-palette .hoq-ap-card.is-grid { grid-template-columns: 1fr; }
+        #sc-palette .hoq-ap, #sc-palette .hoq-ap-card.is-grid { grid-template-columns: minmax(0, 1fr); }
         #sc-palette .hoq-ap-card.is-grid > .hoq-ap-row:nth-child(2) { border-top: 1px solid rgba(255,255,255,0.06); }
       }
-      html.hoq-mobile #sc-palette .hoq-ap, html.hoq-mobile #sc-palette .hoq-ap-card.is-grid { grid-template-columns: 1fr; }
+      html.hoq-mobile #sc-palette .hoq-ap, html.hoq-mobile #sc-palette .hoq-ap-card.is-grid { grid-template-columns: minmax(0, 1fr); }
+      /* a phone: the control goes under its words when both don't fit on one line */
+      html.hoq-mobile #sc-palette .hoq-ap-row { flex-wrap: wrap; row-gap: 10px; }
+      html.hoq-mobile #sc-palette .hoq-ap-row:not(.is-stack) > span:first-child { flex: 1 1 180px; }
+      html.hoq-mobile #sc-palette .hoq-ap-bg { flex-wrap: wrap; }
+      html.hoq-mobile #sc-palette .hoq-ap .bgurl { flex: 1 1 100%; }
       html.hoq-mobile #sc-palette .hoq-ap-card.is-grid > .hoq-ap-row:nth-child(2) { border-top: 1px solid rgba(255,255,255,0.06); }
       html.hoq-mobile #sc-palette .hoq-ap-row .hoq-ap-ctl { flex-wrap: wrap; justify-content: flex-end; }
       #sc-palette .zoomctl { display: flex; align-items: center; gap: 8px; }
@@ -5148,6 +5236,18 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'social-redo', title: 'Social, jams and the Library, redone', when: 'Dec 4, 2026', items: [
+    ['new', 'pc', 'Now playing in Social shows the song’s plays, likes, genre and year, and what Discord shows, with the progress bar the full width.'],
+    ['new', '', 'Friends listening shows how far each friend is into their song, live, with their SoundCloud picture. Songs and names open right here.'],
+    ['new', 'pc', 'Jams: invite a friend who’s on with one click (they get a pop-up with Join), or send an invite link that opens the app straight into the jam. Joining takes a code or a link.'],
+    ['new', 'pc', 'Friends’ likes in the Library: songs the people you follow liked lately that you haven’t.'],
+    ['new', 'pc', 'Tiles have a small row under the title (like, add to Next up, add to playlist, Play in Discord) instead of buttons over the cover. Likes has Play all and Shuffle.'],
+    ['new', 'pc', 'The Recap shows every day of the month, your longest streak, new artists, your favourite weekday and how the month compares.'],
+    ['fix', '', 'Settings → Appearance is tidied up, with a line on what each switch does and quick colours.'],
+    ['fix', 'pc', 'Accounts: the account you’re on shows first, and adding or switching accounts keeps your current sign-in.'],
+    ['fix', 'pc', 'Your stats page (Insights) follows your theme, and the blur over your top cities and stream sources is gone.'],
+    ['fix', '', 'Listening stats are safer: Reset asks first, and stats that couldn’t be read are kept aside instead of replaced.'],
+  ] },
   { id: 'v1.6.45', title: 'v1.6.45: jams work again', when: 'Dec 4, 2026', items: [
     ['fix', 'pc', 'Jams play again when you\'re signed in: guests start the host\'s song, and the host\'s queue plays. The song opened but never started, because SoundCloud\'s newer song page hides its play button in a frame.'],
     ['fix', 'pc', 'Listen along starts your friend\'s song for the same reason.'],
@@ -8226,7 +8326,7 @@ function hoqFlTab() {
   li.className = 'g-tabs-item hoq-fl-tab';
   li.innerHTML = '<a class="g-tabs-link" href="/you/library">Friends’ likes</a>';
   // its icon, the way the other tabs get theirs (--hoq-ni, a mask)
-  li.querySelector('a').style.setProperty('--hoq-ni', 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + HOQ_IC_LINE.users + '</svg>') + '")');
+  li.querySelector('a').style.setProperty('--hoq-ni', 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + HOQ_IC_LINE.sparkle + '</svg>') + '")');
   const likes = nav.querySelector('.networkTabs__likes');
   nav.insertBefore(li, likes ? likes.nextSibling : null);
   li.querySelector('a').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); hoqFlOpen(); }, true);
