@@ -3927,7 +3927,7 @@ function recolorOrange() {
     const el = els[i];
     // The phone UI's own elements (#hoq-tabs ...) are painted from the accent
     // already; repainting them inline froze their on/off states (a tab stayed lit).
-    if (_seenOrange.has(el) || el.id === 'sc-titlebar' || el.closest('#sc-titlebar, #sc-palette, .header__upsellWrapper, .header__forArtistsButton, .hoq-q, #hoq-pf-tools, #hoq-pf-you, #hoq-out-btn, .hoq-hdr-icon, .notificationIcon__badge, .playbackTimeline__timePassed, .playbackTimeline__duration, .volume__button, .playControls__play, .playbackSoundBadge, .hoq-vol-pop, #hoq-tabs, #hoq-pill, #hoq-mnp, #hoq-acts, #hoq-mtoast, #hoq-signin-cta, #hoq-signin-sheet')) {
+    if (_seenOrange.has(el) || el.id === 'sc-titlebar' || el.closest('#sc-titlebar, #sc-palette, #hoq-discord, .header__upsellWrapper, .header__forArtistsButton, .hoq-q, #hoq-pf-tools, #hoq-pf-you, #hoq-out-btn, .hoq-hdr-icon, .notificationIcon__badge, .playbackTimeline__timePassed, .playbackTimeline__duration, .volume__button, .playControls__play, .playbackSoundBadge, .hoq-vol-pop, #hoq-tabs, #hoq-pill, #hoq-mnp, #hoq-acts, #hoq-mtoast, #hoq-signin-cta, #hoq-signin-sheet')) {
       continue;
     }
     _seenOrange.add(el);
@@ -4746,6 +4746,42 @@ function buildTitlebar() {
         background: rgba(255,120,40,0.1); color: #ffb37a; border: 1px solid rgba(255,120,40,0.28);
       }
       #sc-palette button.fixblock:hover { background: rgba(255,120,40,0.2); color: #fff; }
+      /* Settings → Appearance: cards of rows (a name, one line on what it does, the
+         control on the right), the same as Discord Rich Presence and the rest. */
+      #sc-palette .hoq-ap { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 26px; align-items: start; font-size: 13px; }
+      #sc-palette .hoq-ap-sec.is-wide { grid-column: 1 / -1; }
+      #sc-palette .hoq-ap-h { margin: 0 0 11px; font-size: 15px; font-weight: 700; letter-spacing: -.1px; color: #f3f3f5; }
+      #sc-palette .hoq-ap-card { padding: 2px 16px; border-radius: 14px; background: rgba(14,14,16,0.62); border: 1px solid rgba(255,255,255,0.07); }
+      #sc-palette .hoq-ap-card.is-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+      #sc-palette .hoq-ap-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; padding: 12px 0;
+        border-top: 1px solid rgba(255,255,255,0.06); }
+      #sc-palette label.hoq-ap-row { cursor: pointer; }
+      #sc-palette .hoq-ap-card > .hoq-ap-row:first-child,
+      #sc-palette .hoq-ap-card.is-grid > .hoq-ap-row:nth-child(2) { border-top: 0; }
+      #sc-palette .hoq-ap-row > span:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      #sc-palette .hoq-ap-row b { color: #f1f1f3; font-size: 13.5px; font-weight: 600; }
+      #sc-palette .hoq-ap-row em { font-style: normal; color: #9b9ba3; font-size: 12px; line-height: 1.4; }
+      #sc-palette .hoq-ap-row.is-stack { flex-direction: column; align-items: stretch; gap: 10px; }
+      #sc-palette .hoq-ap-ctl { display: flex; align-items: center; gap: 7px; flex: none; }
+      #sc-palette .hoq-ap .sw { padding: 0; }
+      #sc-palette .hoq-ap-bg { display: flex; gap: 8px; }
+      #sc-palette .hoq-ap .bgurl { flex: 1 1 auto; min-width: 0; width: auto; height: 32px; margin: 0; padding: 0 11px; font-size: 13px; }
+      #sc-palette .hoq-ap button.bgpick, #sc-palette .hoq-ap button.bgclear, #sc-palette .hoq-ap button.reset, #sc-palette .hoq-ap button.fixblock {
+        width: auto; flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: rgba(255,255,255,0.08); color: #f1f1f3;
+        font: 600 12.5px Inter,-apple-system,"Segoe UI",Arial,sans-serif; white-space: nowrap; }
+      #sc-palette .hoq-ap button.bgpick:hover, #sc-palette .hoq-ap button.reset:hover, #sc-palette .hoq-ap button.fixblock:hover { background: rgba(255,255,255,0.14); color: #fff; }
+      #sc-palette .hoq-ap button.bgclear { background: transparent; color: #ff9b9b; }
+      #sc-palette .hoq-ap button.bgclear:hover, #sc-palette .hoq-ap button.fixblock.is-armed { background: rgba(255,90,90,0.14); color: #ffb3b3; }
+      #sc-palette .hoq-ap .zoomctl b { min-width: 46px; text-align: center; color: #fff; font-variant-numeric: tabular-nums; }
+      #sc-palette .hoq-ap .zmb { width: 32px; height: 32px; border: 0; border-radius: 8px; background: rgba(255,255,255,0.08); font-size: 16px; }
+      #sc-palette .hoq-ap .zmb:hover { background: rgba(255,255,255,0.14); color: #fff; }
+      @media (max-width: 900px) {
+        #sc-palette .hoq-ap, #sc-palette .hoq-ap-card.is-grid { grid-template-columns: 1fr; }
+        #sc-palette .hoq-ap-card.is-grid > .hoq-ap-row:nth-child(2) { border-top: 1px solid rgba(255,255,255,0.06); }
+      }
+      html.hoq-mobile #sc-palette .hoq-ap, html.hoq-mobile #sc-palette .hoq-ap-card.is-grid { grid-template-columns: 1fr; }
+      html.hoq-mobile #sc-palette .hoq-ap-card.is-grid > .hoq-ap-row:nth-child(2) { border-top: 1px solid rgba(255,255,255,0.06); }
+      html.hoq-mobile #sc-palette .hoq-ap-row .hoq-ap-ctl { flex-wrap: wrap; justify-content: flex-end; }
       #sc-palette .zoomctl { display: flex; align-items: center; gap: 8px; }
       #sc-palette .zmb {
         width: 24px; height: 24px; border-radius: 6px; cursor: pointer; font-size: 14px;
@@ -4778,58 +4814,60 @@ function buildTitlebar() {
   const presets = ['#ff5500', '#1db954', '#3b82f6', '#a855f7', '#ef4444', '#eab308', '#ec4899', '#14b8a6'];
   panel.innerHTML = `
     <h4>Appearance</h4>
-
-    <div class="section-label">Color</div>
-    <div class="pal-grid">
-      <div class="row"><span>Primary</span><input type="color" id="sc-c1"></div>
-      <div class="row"><span>Gradient</span><span class="gradctl">
-        <input type="color" id="sc-c2"><input type="checkbox" id="sc-grad"></span></div>
-    </div>
-    <label class="row"><span>Match song cover</span><input type="checkbox" id="sc-match"></label>
-
-    <div class="section-label">Background</div>
-    <label class="row"><span>Blurred cover</span><input type="checkbox" id="sc-coverbg"></label>
-    <input type="text" id="sc-bgurl" class="bgurl" placeholder="…or paste an image / GIF URL">
-    <div class="btn-2up">
-      <button class="bgpick">Choose image</button>
-      <button class="bgclear">Clear bg</button>
-    </div>
-
-    <div class="section-label">Motion</div>
-    <div class="pal-grid">
-      <label class="row"><span>Visualizer</span><input type="checkbox" id="sc-fx-viz"></label>
-      <label class="row"><span>Interactive wave</span><input type="checkbox" id="sc-fx-wave"></label>
-      <label class="row"><span>3D tilt</span><input type="checkbox" id="sc-fx-tilt"></label>
-      <label class="row"><span>3D tab bars</span><input type="checkbox" id="sc-fx-tabtilt"></label>
-      <label class="row"><span>Speaker pulse</span><input type="checkbox" id="sc-fx-pulse"></label>
-      <label class="row"><span>Animations</span><input type="checkbox" id="sc-fx-anim"></label>
-      <label class="row"><span>Scroll long titles</span><input type="checkbox" id="sc-fx-mq"></label>
-    </div>
-
-    <div class="section-label">Look</div>
-    <div class="pal-grid">
-      <label class="row"><span>Accent glow</span><input type="checkbox" id="sc-fx-glow"></label>
-      <label class="row"><span>Rounded</span><input type="checkbox" id="sc-fx-round"></label>
-      <label class="row"><span>Row hover</span><input type="checkbox" id="sc-fx-hover"></label>
-      <label class="row"><span>Frosted bars</span><input type="checkbox" id="sc-fx-frost"></label>
-      <label class="row"><span>Grayscale covers</span><input type="checkbox" id="sc-fx-gray"></label>
-      <label class="row"><span>Banner fade</span><input type="checkbox" id="sc-fx-herofade"></label>
-      <label class="row"><span>Room glow</span><input type="checkbox" id="sc-fx-ambient"></label>
-    </div>
-
-    <div class="section-label">Performance</div>
-    <label class="row"><span>Low-end mode</span><input type="checkbox" id="sc-fx-lowend"></label>
-    <div class="pal-note">Turns off the WebGL nebula, frosted blur, the visualizer and animations to cut GPU/RAM use.</div>
-
-    <div class="section-label">Display</div>
-    <div class="row"><span>Song list zoom</span><span class="zoomctl">
-      <button class="zmb" data-z="-1">&minus;</button><b id="sc-zoomval">100%</b><button class="zmb" data-z="1">+</button>
-    </span></div>
-
-    <div class="section-label">Trouble</div>
-    <div class="btn-2up">
-      <button class="reset" title="Put the accent back to SoundCloud orange">Reset color</button>
-      <button class="fixblock" title="Clears cookies and Cloudflare block state, then reloads">Fix &quot;blocked&quot;</button>
+    <div class="hoq-ap">
+      <section class="hoq-ap-sec">
+        <div class="hoq-ap-h">Colour</div>
+        <div class="hoq-ap-card">
+          <div class="hoq-ap-row"><span><b>Accent</b><em>Buttons, links, the progress bar and highlights.</em></span>
+            <span class="hoq-ap-ctl">${presets.map((c) => '<button type="button" class="sw" data-c="' + c + '" style="background:' + c + '" title="' + c + '"></button>').join('')}<input type="color" id="sc-c1" title="Any colour"></span></div>
+          <div class="hoq-ap-row"><span><b>Gradient</b><em>Blends a second colour into the accent.</em></span>
+            <span class="hoq-ap-ctl gradctl"><input type="color" id="sc-c2" title="Second colour"><input type="checkbox" id="sc-grad"></span></div>
+          <label class="hoq-ap-row"><span><b>Match song cover</b><em>The accent follows the colours of what's playing.</em></span><input type="checkbox" id="sc-match"></label>
+        </div>
+      </section>
+      <section class="hoq-ap-sec">
+        <div class="hoq-ap-h">Background</div>
+        <div class="hoq-ap-card">
+          <label class="hoq-ap-row"><span><b>Blurred cover</b><em>The song's artwork, blurred, behind everything.</em></span><input type="checkbox" id="sc-coverbg"></label>
+          <div class="hoq-ap-row is-stack"><span><b>Your own picture</b><em>An image or GIF instead: paste a link, or choose one from your PC.</em></span>
+            <div class="hoq-ap-bg"><input type="text" id="sc-bgurl" class="bgurl" placeholder="https://… image or GIF link" spellcheck="false">
+              <button type="button" class="bgpick">Choose…</button><button type="button" class="bgclear">Remove</button></div></div>
+        </div>
+      </section>
+      <section class="hoq-ap-sec is-wide">
+        <div class="hoq-ap-h">Effects</div>
+        <div class="hoq-ap-card is-grid">
+          <label class="hoq-ap-row"><span><b>Visualizer</b><em>Bars that move with the music.</em></span><input type="checkbox" id="sc-fx-viz"></label>
+          <label class="hoq-ap-row"><span><b>Interactive waveform</b><em>The waveform lights up under your mouse.</em></span><input type="checkbox" id="sc-fx-wave"></label>
+          <label class="hoq-ap-row"><span><b>3D covers</b><em>Covers tilt toward your mouse.</em></span><input type="checkbox" id="sc-fx-tilt"></label>
+          <label class="hoq-ap-row"><span><b>3D tabs</b><em>Profile and Library tabs lift toward your mouse.</em></span><input type="checkbox" id="sc-fx-tabtilt"></label>
+          <label class="hoq-ap-row"><span><b>Speaker pulse</b><em>The volume button glows with the beat.</em></span><input type="checkbox" id="sc-fx-pulse"></label>
+          <label class="hoq-ap-row"><span><b>Animations</b><em>Smooth fades and slides around the app.</em></span><input type="checkbox" id="sc-fx-anim"></label>
+          <label class="hoq-ap-row"><span><b>Scroll long titles</b><em>A title too long for the player slides so you can read it.</em></span><input type="checkbox" id="sc-fx-mq"></label>
+          <label class="hoq-ap-row"><span><b>Accent glow</b><em>A soft glow in your colour on headings and buttons.</em></span><input type="checkbox" id="sc-fx-glow"></label>
+          <label class="hoq-ap-row"><span><b>Rounded corners</b><em>On covers and cards.</em></span><input type="checkbox" id="sc-fx-round"></label>
+          <label class="hoq-ap-row"><span><b>Row highlight</b><em>Lights up the song row under your mouse.</em></span><input type="checkbox" id="sc-fx-hover"></label>
+          <label class="hoq-ap-row"><span><b>Frosted bars</b><em>See-through, blurred header and player.</em></span><input type="checkbox" id="sc-fx-frost"></label>
+          <label class="hoq-ap-row"><span><b>Banner fade</b><em>Profile banners fade into the page.</em></span><input type="checkbox" id="sc-fx-herofade"></label>
+          <label class="hoq-ap-row"><span><b>Room glow</b><em>Your colour glows softly in from the edges.</em></span><input type="checkbox" id="sc-fx-ambient"></label>
+          <label class="hoq-ap-row"><span><b>Black and white covers</b><em>All artwork in greyscale.</em></span><input type="checkbox" id="sc-fx-gray"></label>
+        </div>
+      </section>
+      <section class="hoq-ap-sec">
+        <div class="hoq-ap-h">Size and speed</div>
+        <div class="hoq-ap-card">
+          <div class="hoq-ap-row"><span><b>Song list size</b><em>Bigger or smaller rows in song lists.</em></span><span class="hoq-ap-ctl zoomctl">
+            <button type="button" class="zmb" data-z="-1" title="Smaller">&minus;</button><b id="sc-zoomval">100%</b><button type="button" class="zmb" data-z="1" title="Bigger">+</button></span></div>
+          <label class="hoq-ap-row"><span><b>Low-end mode</b><em>Turns off the moving background, blur, visualizer and animations to save your graphics card and memory.</em></span><input type="checkbox" id="sc-fx-lowend"></label>
+        </div>
+      </section>
+      <section class="hoq-ap-sec">
+        <div class="hoq-ap-h">Fix problems</div>
+        <div class="hoq-ap-card">
+          <div class="hoq-ap-row"><span><b>Reset colour</b><em>Back to SoundCloud orange, no gradient.</em></span><button type="button" class="reset">Reset</button></div>
+          <div class="hoq-ap-row"><span><b>SoundCloud says you're blocked</b><em>Clears SoundCloud's cookies and cache, then reloads. Your settings and stats stay; you'll need to sign in again.</em></span><button type="button" class="fixblock">Fix</button></div>
+        </div>
+      </section>
     </div>
   `;
   document.body.appendChild(panel);
@@ -4943,7 +4981,16 @@ function buildTitlebar() {
     grad.checked = false;
     push();
   });
-  panel.querySelector('.fixblock').addEventListener('click', () => {
+  panel.querySelector('.fixblock').addEventListener('click', (e) => {
+    // It signs you out of SoundCloud, so it asks once more first.
+    const fb = e.currentTarget;
+    if (!fb.classList.contains('is-armed')) {
+      fb.classList.add('is-armed'); fb.textContent = 'Sign out and fix';
+      clearTimeout(fb._t);
+      fb._t = setTimeout(() => { fb.classList.remove('is-armed'); fb.textContent = 'Fix'; }, 6000);
+      return;
+    }
+    clearTimeout(fb._t);
     // SoundCloud's own saved state goes (its block flags can live there too); ours
     // stays. The listening stats and every setting exist only in localStorage, and
     // the host clears cookies and caches but never localStorage.
@@ -5310,26 +5357,69 @@ function ensureDiscordPanel() {
       #hoq-discord .hoq-dc-accent .a1 { background: var(--sc-accent,#ff5500); }
       #hoq-discord .hoq-dc-accent .a2 { background: var(--sc-accent-bg,#ff5500); }
 
-      /* now-playing hero */
-      #hoq-discord .hoq-dc-bar { height: 4px; border-radius: 99px; margin-top: 8px;
-        background: rgba(255,255,255,0.12); overflow: hidden; }
-      #hoq-discord .hoq-dc-bar i { display: block; height: 100%; width: 0%;
-        background: var(--sc-accent-bg, var(--sc-accent,#ff5500)); border-radius: 99px;
-        transition: width .4s linear; }
-      #hoq-discord .hoq-dc-times { display: flex; justify-content: space-between;
-        color: #8a8a8c; font-size: 11px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+      /* Buttons: one family for the whole tab. Plain (soft fill), primary (accent),
+         ghost (no fill) and icon-only; an icon and a word, never a text glyph. */
+      #hoq-discord .hoq-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none;
+        height: 32px; padding: 0 13px; box-sizing: border-box; border: 0; border-radius: 8px; cursor: pointer; white-space: nowrap;
+        font: 600 12.5px Inter,-apple-system,"Segoe UI",Arial,sans-serif; letter-spacing: normal; text-transform: none;
+        color: #f1f1f3; background: rgba(255,255,255,0.08); transition: background .12s ease, color .12s ease, box-shadow .12s ease; }
+      #hoq-discord .hoq-btn:hover { background: rgba(255,255,255,0.14); color: #fff; }
+      #hoq-discord .hoq-btn .hoq-ic { width: 16px; height: 16px; flex: none; }
+      #hoq-discord .hoq-btn.is-primary { background: var(--sc-accent,#ff5500); color: #fff; }
+      #hoq-discord .hoq-btn.is-primary:hover { background: color-mix(in srgb, var(--sc-accent,#ff5500) 88%, #fff); }
+      #hoq-discord .hoq-btn.is-ghost { background: transparent; color: #c6c6cc; }
+      #hoq-discord .hoq-btn.is-ghost:hover { background: rgba(255,255,255,0.08); color: #fff; }
+      #hoq-discord .hoq-btn.is-icon { width: 32px; padding: 0; }
+      #hoq-discord .hoq-btn.is-small { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
+      #hoq-discord .hoq-btn.is-small.is-icon { width: 28px; padding: 0; }
+      #hoq-discord .hoq-btn.is-danger { background: transparent; color: #ff9b9b; }
+      #hoq-discord .hoq-btn.is-danger:hover { background: rgba(255,90,90,0.12); color: #ffbaba; }
+      #hoq-discord .hoq-btn.is-on { color: #fff; background: color-mix(in srgb, var(--sc-accent,#ff5500) 22%, transparent);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc-accent,#ff5500) 60%, transparent); }
+      #hoq-discord .hoq-btn.is-done { color: #dfffe6; background: rgba(59,165,93,0.28); }
+      #hoq-discord .hoq-btn:disabled { opacity: .45; cursor: default; background: rgba(255,255,255,0.06); }
+      #hoq-discord .hoq-ic { display: inline-block; vertical-align: middle; }
 
-      /* quick actions */
-      #hoq-discord .hoq-dc-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-      #hoq-discord .hoq-dc-quick button { border: 1px solid rgba(255,255,255,0.12);
-        background: rgba(12,12,14,0.55); backdrop-filter: blur(16px); color: #e4e4e6; border-radius: 999px;
-        padding: 8px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer;
-        transition: background .12s ease, border-color .12s ease, color .12s ease; }
-      #hoq-discord .hoq-dc-quick button:hover {
-        background: color-mix(in srgb, var(--sc-accent,#ff5500) 20%, transparent);
-        border-color: color-mix(in srgb, var(--sc-accent,#ff5500) 55%, transparent); color: #fff; }
-      #hoq-discord .hoq-dc-quick button.done {
-        background: var(--sc-accent,#ff5500); border-color: transparent; color: #fff; }
+      /* Now playing: the cover, the song, its numbers and what Discord shows, with
+         the song's own colours behind it and the progress bar the full width. */
+      #hoq-discord .hoq-dc-presence { position: relative; overflow: hidden; isolation: isolate; display: grid;
+        grid-template-columns: 116px minmax(0, 1fr) auto; grid-template-areas: "cover text act" "cover prog prog";
+        column-gap: 20px; row-gap: 12px; align-items: center; padding: 16px 18px 16px 16px; border-radius: 14px;
+        background: rgba(14,14,16,0.62); border: 1px solid rgba(255,255,255,0.07); }
+      #hoq-discord .hoq-np-bg { position: absolute; inset: -60px; z-index: -2; pointer-events: none;
+        background-size: cover; background-position: center; filter: blur(48px) saturate(1.5); opacity: .38; }
+      #hoq-discord .hoq-dc-presence::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+        background: linear-gradient(90deg, rgba(14,14,16,0.25) 0%, rgba(14,14,16,0.72) 55%, rgba(14,14,16,0.86) 100%); }
+      #hoq-discord .hoq-dc-cover { grid-area: cover; align-self: start; width: 116px; height: 116px; border-radius: 10px;
+        object-fit: cover; background: rgba(255,255,255,0.05); box-shadow: 0 10px 28px rgba(0,0,0,0.5); }
+      #hoq-discord .hoq-dc-ptext { grid-area: text; display: flex; flex-direction: column; gap: 3px; min-width: 0; align-self: start; }
+      #hoq-discord .hoq-np-status { display: inline-flex; align-items: center; gap: 6px; min-width: 0;
+        color: #c9c9d0; font-size: 12px; font-weight: 600; }
+      #hoq-discord .hoq-np-status span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hoq-discord .hoq-np-status .hoq-ic { width: 15px; height: 15px; flex: none; color: #8f98ff; }
+      #hoq-discord .hoq-np-status.is-off .hoq-ic { color: #75757c; }
+      #hoq-discord .hoq-dc-title { color: #fff; font-weight: 800; font-size: 21px; line-height: 1.25; letter-spacing: -.2px;
+        margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hoq-discord .hoq-dc-artist { color: #cfcfd5; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hoq-discord .hoq-np-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 9px; min-height: 16px;
+        color: #a9a9b1; font-size: 12px; font-variant-numeric: tabular-nums; }
+      #hoq-discord .hoq-np-meta span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+      #hoq-discord .hoq-np-meta .hoq-ic { width: 13px; height: 13px; opacity: .8; }
+      #hoq-discord .hoq-dc-quick { grid-area: act; align-self: start; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+      #hoq-discord .hoq-dc-quick .hoq-btn { justify-content: flex-start; background: rgba(255,255,255,0.07); }
+      #hoq-discord .hoq-dc-quick .hoq-btn:hover:not(:disabled) { background: rgba(255,255,255,0.14); }
+      #hoq-discord .hoq-dc-quick .hoq-btn.is-done { background: rgba(59,165,93,0.28); }
+      #hoq-discord .hoq-np-progress { grid-area: prog; display: flex; align-items: center; gap: 10px;
+        color: #a9a9b1; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+      #hoq-discord .hoq-dc-bar { height: 4px; border-radius: 99px; background: rgba(255,255,255,0.13); overflow: hidden; }
+      #hoq-discord .hoq-dc-bar i { display: block; height: 100%; width: 0%; border-radius: 99px;
+        background: var(--sc-accent-bg, var(--sc-accent,#ff5500)); transition: width .9s linear; }
+      #hoq-discord .hoq-np-progress .hoq-dc-bar { flex: 1; }
+      @media (max-width: 760px) {
+        #hoq-discord .hoq-dc-presence { grid-template-columns: 84px minmax(0, 1fr); grid-template-areas: "cover text" "prog prog" "act act"; }
+        #hoq-discord .hoq-dc-cover { width: 84px; height: 84px; }
+        #hoq-discord .hoq-dc-quick { flex-direction: row; flex-wrap: wrap; }
+      }
 
       /* listening stats */
       #hoq-discord .hoq-stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -5366,54 +5456,79 @@ function ensureDiscordPanel() {
       #hoq-discord .hoq-stat-reset { background: none; border: 0; color: #8a8a8c; cursor: pointer;
         text-decoration: underline; font-size: 12px; padding: 0 2px; }
       #hoq-discord .hoq-stat-reset:hover { color: #ff9a9a; }
-      #hoq-discord .hoq-dc-sec { margin-bottom: 18px; }
-      #hoq-discord .hoq-dc-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px;
-        color: #c9c9cc; font-weight: 700; margin-bottom: 9px;
-        text-shadow: 0 1px 6px rgba(0,0,0,0.6); }
-      #hoq-discord .hoq-dc-presence { display: flex; gap: 14px; align-items: center;
-        background: rgba(12,12,14,0.55); backdrop-filter: blur(20px) saturate(1.3);
-        border: 1px solid rgba(255,255,255,0.09);
-        border-radius: 12px; padding: 14px; }
-      #hoq-discord .hoq-dc-cover { width: 62px; height: 62px; border-radius: 10px; object-fit: cover;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
-      #hoq-discord .hoq-dc-ptext { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-      #hoq-discord .hoq-dc-ptext b { color: var(--sc-accent,#ff5500); font-size: 12px; }
-      #hoq-discord .hoq-dc-title { color: #fff; font-weight: 700; font-size: 15px; white-space: nowrap;
-        overflow: hidden; text-overflow: ellipsis; }
-      #hoq-discord .hoq-dc-artist { color: #b7b7ba; font-size: 13px; }
-      #hoq-discord .hoq-dc-hint { color: #b9b9bd; font-size: 12px; margin-top: 8px;
-        text-shadow: 0 1px 6px rgba(0,0,0,0.6); }
+      #hoq-discord .hoq-stat-reset.is-armed { color: #ff8f8f; font-weight: 700; text-decoration: none; }
+      #hoq-discord .hoq-dc-sec { margin-bottom: 26px; }
+      /* Section titles read like SoundCloud's own headings: sentence case, not
+         small shouty capitals. */
+      #hoq-discord .hoq-dc-label { display: flex; align-items: baseline; gap: 8px; margin-bottom: 11px;
+        font-size: 15px; font-weight: 700; letter-spacing: -.1px; text-transform: none; color: #f3f3f5; text-shadow: none; }
+      #hoq-discord .hoq-dc-count { font-size: 12.5px; font-weight: 600; color: #8e8e96; }
+      #hoq-discord .hoq-stat-cols .hoq-dc-label { font-size: 12.5px; font-weight: 600; color: #a7a7af; margin-bottom: 8px; }
+      #hoq-discord .hoq-dc-hint { color: #a9a9b0; font-size: 12px; line-height: 1.45; margin-top: 8px; text-shadow: none; }
+      /* Social's order on a wide window: Now playing, then friends beside the jam,
+         stats, and the two small ones side by side. */
+      #hoq-discord .hoq-np-sec { order: 1; } #hoq-discord .hoq-friends-sec { order: 2; } #hoq-discord .hoq-jam-sec { order: 3; }
+      #hoq-discord .hoq-stat-sec { order: 4; } #hoq-discord .hoq-desk-sec { order: 5; } #hoq-discord .hoq-srv-sec { order: 6; }
       #hoq-discord .hoq-dc-name, #hoq-discord .hoq-dc-sc { width: 100%; box-sizing: border-box; padding: 10px 12px;
         border-radius: 9px; border: 1px solid rgba(255,255,255,0.12); background: rgba(12,12,14,0.55);
         color: #e4e4e6; font-size: 13px; outline: none; }
       #hoq-discord .hoq-dc-name:focus, #hoq-discord .hoq-dc-sc:focus { border-color: var(--sc-accent,#ff5500); }
-      #hoq-discord .hoq-dc-friends { min-height: 20px; display: flex; flex-direction: column; gap: 6px; }
+      /* Track rows (the jam's now-playing and queue) */
       #hoq-discord .hoq-dc-friend { display: flex; gap: 12px; align-items: center; padding: 8px;
-        border-radius: 10px; background: rgba(12,12,14,0.5); backdrop-filter: blur(16px);
-        border: 1px solid rgba(255,255,255,0.08); }
+        border-radius: 10px; background: rgba(12,12,14,0.5); border: 1px solid rgba(255,255,255,0.08); }
       #hoq-discord .hoq-dc-fcover { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; flex: none; }
-      #hoq-discord .hoq-dc-ftext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      #hoq-discord .hoq-dc-ftext { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
       #hoq-discord .hoq-dc-ftext b { color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       #hoq-discord .hoq-dc-ftext span { color: #b7b7ba; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      #hoq-discord .hoq-me { font-style: normal; font-size: 10px; font-weight: 700; margin-left: 7px;
-        padding: 1px 6px; border-radius: 99px; text-transform: uppercase; letter-spacing: .6px;
-        color: #fff; background: color-mix(in srgb, var(--sc-accent,#ff5500) 60%, transparent); }
-      #hoq-discord .hoq-dc-friend.is-me { border-color: color-mix(in srgb, var(--sc-accent,#ff5500) 35%, transparent); }
-      #hoq-discord .hoq-dc-ftext { flex: 1 1 auto; }
-      #hoq-discord .hoq-dc-along { flex: none; height: 28px; padding: 0 12px; border-radius: 99px; cursor: pointer; white-space: nowrap;
-        border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #e4e4ea;
-        font: 600 12px Inter,-apple-system,Arial,sans-serif; transition: background .12s ease, border-color .12s ease; }
-      #hoq-discord .hoq-dc-along:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.22); }
-      #hoq-discord .hoq-dc-along.on { background: color-mix(in srgb, var(--sc-accent,#ff5500) 24%, transparent);
-        border-color: color-mix(in srgb, var(--sc-accent,#ff5500) 45%, transparent); color: #fff; }
-      #hoq-discord .hoq-dc-follow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 12px;
-        border-radius: 10px; font-size: 12.5px; color: #d6d6dc;
-        background: color-mix(in srgb, var(--sc-accent,#ff5500) 14%, rgba(12,12,14,0.5));
-        border: 1px solid color-mix(in srgb, var(--sc-accent,#ff5500) 30%, transparent); }
+
+      /* Friends listening: one card, a row per friend: what they're on and how far
+         in, live; their profile; Listen along or Join jam. */
+      #hoq-discord .hoq-dc-friends { display: flex; flex-direction: column; border-radius: 14px; overflow: hidden;
+        background: rgba(14,14,16,0.62); border: 1px solid rgba(255,255,255,0.07); }
+      #hoq-discord .hoq-fr { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; column-gap: 13px; align-items: center;
+        padding: 12px 14px; border-top: 1px solid rgba(255,255,255,0.06); }
+      #hoq-discord .hoq-fr:first-child { border-top: 0; }
+      #hoq-discord .hoq-fr:hover { background: rgba(255,255,255,0.025); }
+      #hoq-discord .hoq-fr-cover { position: relative; width: 52px; height: 52px; border-radius: 8px; overflow: hidden;
+        background: rgba(255,255,255,0.06); cursor: pointer; }
+      #hoq-discord .hoq-fr-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      #hoq-discord .hoq-eq { position: absolute; left: 5px; bottom: 5px; display: flex; align-items: flex-end; gap: 2px;
+        height: 11px; padding: 3px 4px; border-radius: 5px; background: rgba(0,0,0,0.62); }
+      #hoq-discord .hoq-eq i { display: block; width: 2px; height: 3px; border-radius: 1px; background: var(--sc-accent,#ff5500);
+        animation: hoqEq .95s ease-in-out infinite; }
+      #hoq-discord .hoq-eq i:nth-child(2) { animation-delay: -.35s; }
+      #hoq-discord .hoq-eq i:nth-child(3) { animation-delay: -.7s; }
+      @keyframes hoqEq { 0%, 100% { height: 3px; } 50% { height: 11px; } }
+      #hoq-discord .hoq-fr.is-paused .hoq-eq i { animation: none; height: 3px; background: #a1a1a8; }
+      html.hoq-no-anim #hoq-discord .hoq-eq i { animation: none; height: 7px; }
+      @media (prefers-reduced-motion: reduce) { #hoq-discord .hoq-eq i { animation: none; height: 7px; } }
+      #hoq-discord .hoq-fr-body { min-width: 0; }
+      #hoq-discord .hoq-fr-who { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; line-height: 18px; }
+      #hoq-discord .hoq-fr-av { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; flex: none; background: rgba(255,255,255,0.1); }
+      #hoq-discord .hoq-fr-name { color: #fff; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+      #hoq-discord .hoq-fr-name:hover { text-decoration: underline; }
+      #hoq-discord .hoq-fr-state { flex: none; color: #8f8f97; font-size: 12px; white-space: nowrap; }
+      #hoq-discord .hoq-fr-jam { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 7px; border-radius: 99px;
+        font-size: 11px; font-weight: 700; color: #fff; background: color-mix(in srgb, var(--sc-accent,#ff5500) 32%, transparent); }
+      #hoq-discord .hoq-fr-jam .hoq-ic { width: 11px; height: 11px; }
+      #hoq-discord .hoq-fr-song { display: block; margin-top: 3px; color: #e2e2e6; font-size: 13px; white-space: nowrap; overflow: hidden;
+        text-overflow: ellipsis; cursor: pointer; }
+      #hoq-discord .hoq-fr-song i { font-style: normal; color: #9b9ba3; }
+      #hoq-discord .hoq-fr-song:hover { color: #fff; }
+      #hoq-discord .hoq-fr-prog { display: flex; align-items: center; gap: 9px; margin-top: 8px; max-width: 420px;
+        color: #8f8f97; font-size: 11px; font-variant-numeric: tabular-nums; }
+      #hoq-discord .hoq-fr-prog .hoq-dc-bar { flex: 1; height: 3px; }
+      #hoq-discord .hoq-fr.is-paused .hoq-fr-prog .hoq-dc-bar i { background: #8f8f97; }
+      #hoq-discord .hoq-fr-act { display: flex; align-items: center; gap: 6px; }
+      #hoq-discord .hoq-fr-note { padding: 11px 14px; border-top: 1px solid rgba(255,255,255,0.06); color: #9a9aa2; font-size: 12px; line-height: 1.45; }
+      #hoq-discord .hoq-fr-note:first-child { border-top: 0; }
+      #hoq-discord .hoq-fr-note b { color: #e6e6ea; font-weight: 600; }
+      #hoq-discord .hoq-fr-note.is-warn { color: #e7c48a; }
+      #hoq-discord .hoq-fr-empty { padding: 22px 16px; color: #a2a2aa; font-size: 13px; text-align: center; }
+      #hoq-discord .hoq-dc-follow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px 10px 14px;
+        font-size: 12.5px; color: #e2e2e6; background: color-mix(in srgb, var(--sc-accent,#ff5500) 16%, transparent); }
+      #hoq-discord .hoq-dc-follow span { display: inline-flex; align-items: center; gap: 8px; }
       #hoq-discord .hoq-dc-follow b { color: #fff; }
-      #hoq-discord .hoq-dc-unfollow { height: 26px; padding: 0 11px; border: 0; border-radius: 99px; cursor: pointer;
-        background: rgba(255,255,255,0.1); color: #fff; font: 600 12px Inter,-apple-system,Arial,sans-serif; }
-      #hoq-discord .hoq-dc-unfollow:hover { background: rgba(255,255,255,0.18); }
       #hoq-discord .hoq-toast-test { margin-left: 8px; height: 22px; padding: 0 9px; border: 0; border-radius: 99px; cursor: pointer; vertical-align: middle;
         background: rgba(255,255,255,0.1); color: #e4e4ea; font: 600 11px Inter,-apple-system,Arial,sans-serif; }
       #hoq-discord .hoq-toast-test:hover { background: rgba(255,255,255,0.18); color: #fff; }
@@ -5626,27 +5741,20 @@ function ensureDiscordPanel() {
         background: rgba(255,255,255,0.05); color: #e4e4e6; }
       #hoq-discord .hoq-pair-linkbtn:hover { background: rgba(255,255,255,0.1); }
       #hoq-discord .hoq-pair-linkbtn:disabled { opacity: .6; cursor: default; }
-      /* Accounts */
-      #hoq-discord .hoq-acct-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
-      #hoq-discord .hoq-acct-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px;
-        border-radius: 10px; background: rgba(12,12,14,0.5); backdrop-filter: blur(16px);
-        border: 1px solid rgba(255,255,255,0.08); }
-      #hoq-discord .hoq-acct-row b { flex: 1; color: #e4e4e6; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      #hoq-discord .hoq-acct-sw { border: 0; border-radius: 7px; padding: 6px 12px; cursor: pointer;
-        background: var(--sc-accent-bg,#5865F2); color: #fff; font-weight: 700; font-size: 12px; }
-      #hoq-discord .hoq-acct-sw:hover { filter: brightness(1.1); }
-      #hoq-discord .hoq-acct-rm { border: 0; background: transparent; color: #8a8a8c; cursor: pointer; font-size: 15px; }
-      #hoq-discord .hoq-acct-rm:hover { color: #e81123; }
-      #hoq-discord .hoq-acct-add { display: flex; gap: 8px; }
-      #hoq-discord .hoq-acct-name { flex: 1; box-sizing: border-box; padding: 9px 12px; border-radius: 9px;
-        border: 1px solid rgba(255,255,255,0.12); background: rgba(12,12,14,0.55);
-        backdrop-filter: blur(16px); color: #e4e4e6; font-size: 13px; outline: none; }
-      #hoq-discord .hoq-acct-name:focus { border-color: var(--sc-accent,#ff5500); }
-      #hoq-discord .hoq-acct-save, #hoq-discord .hoq-acct-new { border: 0; border-radius: 9px; padding: 9px 14px;
-        cursor: pointer; font-weight: 700; font-size: 12px; }
-      #hoq-discord .hoq-acct-save { background: var(--sc-accent,#ff5500); color: #fff; }
-      #hoq-discord .hoq-acct-new { width: 100%; margin-top: 8px; background: rgba(12,12,14,0.55);
-        backdrop-filter: blur(16px); color: #e4e4e6; border: 1px solid rgba(255,255,255,0.12); }
+      /* Accounts: one card; the account you're on first, then the saved ones */
+      #hoq-discord .hoq-acct { border-radius: 14px; background: rgba(14,14,16,0.62); border: 1px solid rgba(255,255,255,0.07); padding: 4px 14px 10px; }
+      #hoq-discord .hoq-acct-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+      #hoq-discord .hoq-acct-av { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; display: grid; place-items: center;
+        background: rgba(255,255,255,0.08); color: #a9a9b1; }
+      #hoq-discord .hoq-acct-av .hoq-ic { width: 18px; height: 18px; }
+      #hoq-discord .hoq-acct-row > span:not(.hoq-acct-av):not(.hoq-acct-tag) { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+      #hoq-discord .hoq-acct-row b { color: #f1f1f3; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hoq-discord .hoq-acct-row em { font-style: normal; color: #9b9ba3; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hoq-discord .hoq-acct-row.is-cur .hoq-acct-av { box-shadow: 0 0 0 2px #151517, 0 0 0 4px var(--sc-accent,#ff5500); }
+      #hoq-discord .hoq-acct-tag { flex: none; display: inline-flex; align-items: center; gap: 5px; color: #b5f0c6; font-size: 12px; font-weight: 600; }
+      #hoq-discord .hoq-acct-tag .hoq-ic { width: 14px; height: 14px; }
+      #hoq-discord .hoq-acct-empty { padding: 14px 0; color: #9b9ba3; font-size: 12.5px; }
+      #hoq-discord .hoq-acct-new { margin-top: 8px; width: 100%; justify-content: flex-start; color: #e6e6ea; }
       #hoq-discord .hoq-sub {
         display: flex; gap: 4px; margin: 0 0 16px;
         border-bottom: 1px solid rgba(255,255,255,0.09); padding-bottom: 0;
@@ -5695,39 +5803,70 @@ function ensureDiscordPanel() {
       #hoq-discord .hoq-chg-w { color: #c4c4cc; background: rgba(255,255,255,0.09); }
       #hoq-discord .hoq-chg-t { flex: 1 1 auto; min-width: 0; }
       #hoq-discord .hoq-acct-new:hover { background: color-mix(in srgb, var(--sc-accent,#ff5500) 22%, rgba(12,12,14,0.6)); }
-      #hoq-discord .hoq-jam-pitch { color: #b9b9bd; font-size: 12.5px; line-height: 1.45; margin-bottom: 10px; }
-      #hoq-discord .hoq-jam-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-      #hoq-discord .hoq-jam-or { color: #8d8d94; font-size: 12px; margin: 0 2px 0 6px; }
-      #hoq-discord .hoq-jam-input { width: 96px; height: 34px; box-sizing: border-box; padding: 0 10px; border-radius: 9px;
-        border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #fff; outline: none;
-        text-transform: uppercase; letter-spacing: 2px; font: 700 13px/1 ui-monospace, Consolas, monospace; }
+      /* Jam: one card. Idle: start one, or join with a code or an invite link (and
+         any invites or friends' jams right there). Live: who's in, the invite, what's
+         playing, what's next. */
+      #hoq-discord .hoq-jam { border-radius: 14px; background: rgba(14,14,16,0.62); border: 1px solid rgba(255,255,255,0.07); padding: 16px; }
+      #hoq-discord .hoq-jam-hero { display: flex; gap: 13px; align-items: flex-start; margin-bottom: 14px; }
+      #hoq-discord .hoq-jam-icon { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: #fff;
+        background: color-mix(in srgb, var(--sc-accent,#ff5500) 26%, transparent); }
+      #hoq-discord .hoq-jam-icon .hoq-ic { width: 20px; height: 20px; }
+      #hoq-discord .hoq-jam-htext b { display: block; color: #fff; font-size: 14px; margin-bottom: 3px; }
+      #hoq-discord .hoq-jam-htext span { color: #a9a9b1; font-size: 12.5px; line-height: 1.45; }
+      #hoq-discord .hoq-jam-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; color: #7f7f87; font-size: 11.5px; }
+      #hoq-discord .hoq-jam-or::before, #hoq-discord .hoq-jam-or::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.08); }
+      #hoq-discord .hoq-jam-joinrow { display: flex; gap: 8px; }
+      #hoq-discord .hoq-jam-input { flex: 1 1 auto; min-width: 0; height: 32px; box-sizing: border-box; padding: 0 11px; border-radius: 8px;
+        border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); color: #fff; outline: none;
+        font: 500 13px Inter,-apple-system,"Segoe UI",Arial,sans-serif; }
+      #hoq-discord .hoq-jam-input::placeholder { color: #7d7d85; }
       #hoq-discord .hoq-jam-input:focus { border-color: var(--sc-accent,#ff5500); }
-      #hoq-discord .hoq-jam-head { display: flex; align-items: center; gap: 12px; }
-      #hoq-discord .hoq-jam-code { flex: none; padding: 9px 12px; border-radius: 10px; color: #fff; user-select: all; cursor: text;
-        font: 800 18px/1 ui-monospace, Consolas, monospace; letter-spacing: 3px;
-        background: color-mix(in srgb, var(--sc-accent,#ff5500) 24%, rgba(255,255,255,0.03));
-        border: 1px solid color-mix(in srgb, var(--sc-accent,#ff5500) 45%, transparent); }
-      #hoq-discord .hoq-jam-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 auto; }
-      #hoq-discord .hoq-jam-meta b { color: #fff; font-size: 13.5px; }
-      #hoq-discord .hoq-jam-meta span { color: #b7b7ba; font-size: 12px; }
-      #hoq-discord .hoq-jam-btns { display: flex; gap: 6px; flex: none; }
+      #hoq-discord .hoq-jam-list { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
+      #hoq-discord .hoq-jam-list > em { font-style: normal; color: #8f8f97; font-size: 11.5px; margin-bottom: 4px; }
+      #hoq-discord .hoq-jam-pick { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 9px; }
+      #hoq-discord .hoq-jam-pick:hover { background: rgba(255,255,255,0.04); }
+      #hoq-discord .hoq-jam-pick.is-invite { background: color-mix(in srgb, var(--sc-accent,#ff5500) 12%, transparent); }
+      #hoq-discord .hoq-jam-pick > span:not(.hoq-jam-av) { flex: 1 1 auto; min-width: 0; color: #c8c8ce; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hoq-discord .hoq-jam-pick b { color: #fff; font-weight: 700; }
+      #hoq-discord .hoq-jam-av { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+        font: 700 11px Inter,-apple-system,Arial,sans-serif; color: #fff; background: hsl(var(--h,20) 45% 38%); }
+      #hoq-discord .hoq-jam-av img { width: 100%; height: 100%; object-fit: cover; }
+      #hoq-discord .hoq-jam-top { display: flex; align-items: flex-start; gap: 12px; }
+      #hoq-discord .hoq-jam-title { flex: 1 1 auto; min-width: 0; }
+      #hoq-discord .hoq-jam-title b { display: block; color: #fff; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hoq-discord .hoq-jam-title span { display: block; margin-top: 2px; color: #a9a9b1; font-size: 12.5px; }
       #hoq-discord .hoq-jam-back { border: 0; padding: 0; margin-left: 4px; background: none; cursor: pointer;
-        color: var(--sc-accent,#ff5500); font: 700 12px system-ui, sans-serif; text-decoration: underline; }
-      #hoq-discord .hoq-jam-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 6px; }
-      #hoq-discord .hoq-jam-chip { padding: 4px 10px; border-radius: 99px; font-size: 12px; color: #ddd;
-        background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.08); }
-      #hoq-discord .hoq-jam-chip em { font-style: normal; color: var(--sc-accent,#ff5500); margin-left: 5px; font-weight: 700; font-size: 11px; }
-      #hoq-discord .hoq-jam-tag { flex: none; font-size: 11px; font-weight: 700; color: var(--sc-accent,#ff5500); }
-      #hoq-discord .hoq-jam-sub { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 4px;
-        font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: #9a9aa2; }
-      #hoq-discord .hoq-jam-skip { border: 0; background: none; cursor: pointer; color: var(--sc-accent,#ff5500);
-        font: 700 11px system-ui, sans-serif; text-transform: none; letter-spacing: 0; }
-      #hoq-discord .hoq-jam-q { display: flex; flex-direction: column; gap: 2px; max-height: 330px; overflow-y: auto; }
-      #hoq-discord .hoq-jam-x { flex: none; width: 28px; height: 28px; border-radius: 99px; border: 0; background: transparent;
-        color: #9a9aa2; cursor: pointer; font-size: 18px; line-height: 1; }
-      #hoq-discord .hoq-jam-x:hover { background: rgba(255,255,255,0.1); color: #fff; }
-      #hoq-discord .hoq-jam-add { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-      #hoq-discord .hoq-jam-open { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 12px; color: #b9b9bd; cursor: pointer; }
+        color: var(--sc-accent,#ff5500); font: 700 12px Inter,-apple-system,Arial,sans-serif; text-decoration: underline; }
+      #hoq-discord .hoq-jam-people { display: flex; align-items: center; margin: 12px 0 2px; }
+      #hoq-discord .hoq-jam-people .hoq-jam-av { width: 28px; height: 28px; margin-right: -6px; box-shadow: 0 0 0 2px #151517; }
+      #hoq-discord .hoq-jam-people .hoq-jam-av.is-host { box-shadow: 0 0 0 2px #151517, 0 0 0 4px var(--sc-accent,#ff5500); margin-right: -2px; }
+      #hoq-discord .hoq-jam-people em { font-style: normal; margin-left: 14px; color: #a9a9b1; font-size: 12px; min-width: 0;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hoq-discord .hoq-jam-invite { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 8px 8px 12px; border-radius: 10px;
+        background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); }
+      #hoq-discord .hoq-jam-invite > span { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+      #hoq-discord .hoq-jam-invite small { color: #8f8f97; font-size: 11px; }
+      #hoq-discord .hoq-jam-code { color: #fff; user-select: all; cursor: text; font: 700 15px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 2px; }
+      #hoq-discord .hoq-jam-sub { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 6px;
+        color: #a7a7af; font-size: 12.5px; font-weight: 600; }
+      #hoq-discord .hoq-jam-row { display: flex; align-items: center; gap: 11px; padding: 6px; border-radius: 9px; }
+      #hoq-discord .hoq-jam-row:hover { background: rgba(255,255,255,0.035); }
+      #hoq-discord .hoq-jam-row img { flex: none; width: 40px; height: 40px; border-radius: 7px; object-fit: cover; background: rgba(255,255,255,0.06); }
+      #hoq-discord .hoq-jam-row.is-now img { width: 48px; height: 48px; }
+      #hoq-discord .hoq-jam-rt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+      #hoq-discord .hoq-jam-row b { color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hoq-discord .hoq-jam-row small { color: #9b9ba3; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hoq-discord .hoq-jam-row .hoq-eq { position: static; flex: none; background: none; padding: 0; }
+      #hoq-discord .hoq-jam-row.is-paused .hoq-eq i { animation: none; height: 3px; background: #a1a1a8; }
+      #hoq-discord .hoq-jam-row .hoq-btn { opacity: .75; }
+      #hoq-discord .hoq-jam-row:hover .hoq-btn { opacity: 1; }
+      #hoq-discord .hoq-jam-q { display: flex; flex-direction: column; max-height: 300px; overflow-y: auto; }
+      #hoq-discord .hoq-jam-empty { padding: 10px 6px; color: #8f8f97; font-size: 12.5px; line-height: 1.45; }
+      #hoq-discord .hoq-jam-add { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+      #hoq-discord .hoq-jam-open { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-top: 14px; padding-top: 12px;
+        border-top: 1px solid rgba(255,255,255,0.07); font-size: 12.5px; color: #c4c4ca; cursor: pointer; }
+      #hoq-discord .hoq-jam-msg { margin-top: 10px; color: #c9c9cf; font-size: 12px; }
+      #hoq-discord .hoq-jam-msg:empty { display: none; }
     </style>
     <div class="hoq-dc-card">
       <div class="hoq-dc-top">
@@ -5742,26 +5881,30 @@ function ensureDiscordPanel() {
         <button class="hoq-subtab hoq-chg-tab" data-pane="changes">Changes<i class="hoq-chg-dot" hidden></i></button>
       </div>
       <div class="hoq-dc-body">
-      <div class="hoq-dc-sec hoq-wide">
-        <div class="hoq-dc-label">Your listening activity</div>
+      <div class="hoq-dc-sec hoq-wide hoq-np-sec">
+        <div class="hoq-dc-label">Now playing</div>
         <div class="hoq-dc-presence">
-          <img class="hoq-dc-cover" src="${HOQ_LOGO}">
+          <div class="hoq-np-bg"></div>
+          <img class="hoq-dc-cover" src="${HOQ_LOGO}" alt="">
           <div class="hoq-dc-ptext">
-            <b>Listening to holdonquietly</b>
+            <b class="hoq-np-status">${hoqIc('discord')}<span>Nothing playing</span></b>
             <span class="hoq-dc-title">Nothing playing</span>
             <span class="hoq-dc-artist"></span>
-            <div class="hoq-dc-bar"><i></i></div>
-            <div class="hoq-dc-times"><span class="hoq-dc-pos">0:00</span><span class="hoq-dc-dur">0:00</span></div>
+            <div class="hoq-np-meta"></div>
           </div>
-        </div>
-        <div class="hoq-dc-quick">
-          <button data-act="share">Share to Discord</button>
-          <button data-act="play">Play in Discord</button>
-          <button data-act="copy">Copy track link</button>
-          <button data-act="server">Open server</button>
+          <div class="hoq-dc-quick">
+            <button type="button" class="hoq-btn" data-act="share" title="Post this song to the Discord server">${hoqIc('discord')}<span class="hoq-btn-l">Share to Discord</span></button>
+            <button type="button" class="hoq-btn" data-act="play" title="The bot plays it in your voice channel">${hoqIc('play')}<span class="hoq-btn-l">Play in Discord</span></button>
+            <button type="button" class="hoq-btn" data-act="copy" title="Copy the song's SoundCloud link">${hoqIc('link')}<span class="hoq-btn-l">Copy link</span></button>
+          </div>
+          <div class="hoq-np-progress"><span class="hoq-dc-pos">0:00</span><div class="hoq-dc-bar"><i></i></div><span class="hoq-dc-dur">0:00</span></div>
         </div>
       </div>
-      <div class="hoq-dc-sec hoq-wide hoq-jam-sec">
+      <div class="hoq-dc-sec hoq-friends-sec">
+        <div class="hoq-dc-label">Friends listening<span class="hoq-dc-count"></span></div>
+        <div class="hoq-dc-friends"></div>
+      </div>
+      <div class="hoq-dc-sec hoq-jam-sec">
         <div class="hoq-dc-label">Jam</div>
         <div class="hoq-jam"></div>
       </div>
@@ -5881,15 +6024,13 @@ function ensureDiscordPanel() {
           </div>
         </div>
       </div>
-      <div class="hoq-dc-sec">
+      <div class="hoq-dc-sec hoq-acct-sec">
         <div class="hoq-dc-label">Accounts</div>
-        <div class="hoq-acct-list"></div>
-        <div class="hoq-acct-add">
-          <input class="hoq-acct-name" placeholder="Save current session as… (e.g. main)">
-          <button class="hoq-acct-save">Save</button>
+        <div class="hoq-acct">
+          <div class="hoq-acct-list"></div>
+          <button type="button" class="hoq-btn is-ghost hoq-acct-new">${hoqIc('plus')}<span>Add another SoundCloud account</span></button>
         </div>
-        <button class="hoq-acct-new">＋ Log into another account</button>
-        <div class="hoq-dc-hint">Save the current session, then add another.</div>
+        <div class="hoq-dc-hint">Switch SoundCloud accounts without signing in again. Each sign-in stays on this PC, locked to your Windows account. Listening stats and settings are the same whichever account is on.</div>
       </div>
       <div class="hoq-dc-sec">
         <div class="hoq-dc-label">Your info</div>
@@ -5900,7 +6041,7 @@ function ensureDiscordPanel() {
         <div class="hoq-dc-label">Settings</div>
         <div class="hoq-settings-host"></div>
       </div>
-      <div class="hoq-dc-sec hoq-wide">
+      <div class="hoq-dc-sec hoq-wide hoq-stat-sec">
         <div class="hoq-dc-label hoq-stat-head">Listening stats<span class="hoq-stat-tools"><button type="button" class="hoq-recap-btn">Recap</button><span class="hoq-stat-range"><button type="button" data-r="all">All time</button><button type="button" data-r="30">30 days</button></span></span></div>
         <div class="hoq-stat-row">
           <div class="hoq-stat"><b class="hoq-stat-plays">0</b><span>Tracks played</span></div>
@@ -5914,11 +6055,7 @@ function ensureDiscordPanel() {
         </div>
         <div class="hoq-dc-hint">Counted by the app &mdash; SoundCloud has no history to read. An account is optional, not needed. If you log in to holdonquietly.com, your stats stay linked to it, so they come back even if they're ever lost here. <button class="hoq-stat-reset">Reset</button></div>
       </div>
-      <div class="hoq-dc-sec hoq-wide">
-        <div class="hoq-dc-label">Friends listening</div>
-        <div class="hoq-dc-friends"></div>
-      </div>
-      <div class="hoq-dc-sec">
+      <div class="hoq-dc-sec hoq-srv-sec">
         <div class="hoq-dc-label">Server</div>
         <div class="hoq-dc-embed" style="display:none">
           <img class="hoq-dc-eicon" src="${HOQ_LOGO}">
@@ -6030,14 +6167,15 @@ function ensureDiscordPanel() {
   p.querySelectorAll('.hoq-dc-quick button').forEach((b) => {
     b.addEventListener('click', () => {
       const act = b.dataset.act;
+      const label = b.querySelector('.hoq-btn-l') || b;
       const flash = (txt) => {
-        const was = b.textContent;
-        b.textContent = txt; b.classList.add('done');
-        setTimeout(() => { b.textContent = was; b.classList.remove('done'); }, 1400);
+        if (b.classList.contains('is-done')) return;
+        const was = label.textContent;
+        label.textContent = txt; b.classList.add('is-done');
+        setTimeout(() => { label.textContent = was; b.classList.remove('is-done'); }, 1400);
       };
       if (act === 'share') { const el = document.getElementById('hoq-share'); if (el) el.click(); flash('Shared'); }
-      else if (act === 'play') { const el = document.getElementById('hoq-playbtn'); if (el) el.click(); flash('Queued'); }
-      else if (act === 'server') { const el = p.querySelector('.hoq-dc-open'); if (el) el.click(); }
+      else if (act === 'play') { const el = document.getElementById('hoq-playbtn'); if (el) el.click(); flash('Sent to the bot'); }
       else if (act === 'copy') {
         const href = hoqNowHref();
         if (href) { hoqCopy(href.startsWith('http') ? href : location.origin + href); flash('Copied'); }
@@ -6053,6 +6191,18 @@ function ensureDiscordPanel() {
   }));
   const reset = p.querySelector('.hoq-stat-reset');
   if (reset) reset.addEventListener('click', () => {
+    // Two clicks, never one: without a holdonquietly account these stats exist only
+    // here, and a stray click on a one-word link used to wipe them for good.
+    if (!reset.classList.contains('is-armed')) {
+      const acct = !!(window.__hoqAccountUser && window.__hoqAccountUser.id);
+      reset.classList.add('is-armed');
+      reset.textContent = acct ? 'Click again to erase this PC’s stats' : 'Click again to erase them for good (no account to bring them back)';
+      clearTimeout(reset._t);
+      reset._t = setTimeout(() => { reset.classList.remove('is-armed'); reset.textContent = 'Reset'; }, 6000);
+      return;
+    }
+    clearTimeout(reset._t);
+    reset.classList.remove('is-armed'); reset.textContent = 'Reset';
     // Resets THIS PC's count (same device id, so the account copy is zeroed too
     // on the next sync); other PCs and restored stats on the account stay.
     try { localStorage.setItem('hoqStats', JSON.stringify({ device: hoqStatsRead().device })); } catch (e) {}
@@ -6067,7 +6217,7 @@ function ensureDiscordPanel() {
   name.addEventListener('change', () => localStorage.setItem('hoqDiscord', name.value.trim()));
   sc.addEventListener('change', () => localStorage.setItem('hoqSC', sc.value.trim()));
   p.querySelector('.hoq-dc-friends').innerHTML =
-    '<div class="hoq-dc-hint">Checking who\'s listening…</div>';
+    '<div class="hoq-fr-empty">Checking who’s listening…</div>';
   p.querySelector('.hoq-dc-open').addEventListener('click', () => scPost('open:https://discord.com/channels/' + HOQ_SERVER));
 
   // Last.fm connect/disconnect (auth + scrobbling handled in the C# host).
@@ -6082,30 +6232,66 @@ function ensureDiscordPanel() {
   });
   scPost('lastfm:status'); // ask the host for the current connection state
 
-  // Accounts: save current session / switch / add another.
-  const acctName = p.querySelector('.hoq-acct-name');
-  p.querySelector('.hoq-acct-save').addEventListener('click', () => {
-    const n = (acctName.value || '').trim();
-    if (n) { scPost('acct:save:' + n); acctName.value = ''; }
+  // Accounts: add another (the one you're on is kept first) / switch / remove.
+  p.querySelector('.hoq-acct-new').addEventListener('click', () => {
+    const cur = hoqScAccountNow();
+    scPost('acct:add:' + JSON.stringify(cur || {}));
   });
-  p.querySelector('.hoq-acct-new').addEventListener('click', () => scPost('acct:new'));
   scPost('acct:list');
 
   return p;
 }
 
-// The host reports the saved account names here.
-window.__hoqAccounts = function (names) {
+// The SoundCloud account signed in right now: its profile name (the saved login's
+// name), display name, picture and link. null when signed out.
+function hoqScAccountNow() {
+  const me = hoqMe();
+  const slug = ((me.url || '').match(/soundcloud\.com\/([^\/?#]+)/) || [])[1];
+  const signed = /(?:^|;\s*)oauth_token=/.test(document.cookie) || !!document.querySelector('.header__userNavAvatar, a.header__userNavUsernameButton');
+  if (!slug || slug === 'you' || !signed) return null;
+  return { name: decodeURIComponent(slug), user: me.name !== 'Someone' ? me.name : decodeURIComponent(slug), avatar: hoqSafeUrl(me.avatar), url: 'https://soundcloud.com/' + slug };
+}
+
+// The host reports the saved logins here: [{ name, user, avatar, url }] (an older
+// host sent bare names). The account you're on is first, marked; the rest switch.
+window.__hoqAccounts = function (list) {
   const el = document.querySelector('.hoq-acct-list');
   if (!el) return;
-  const arr = Array.isArray(names) ? names : [];
-  if (!arr.length) { el.innerHTML = '<div class="hoq-dc-hint">No saved accounts yet — save your current one below.</div>'; return; }
-  el.innerHTML = arr.map((n) =>
-    '<div class="hoq-acct-row"><b>' + hoqEsc(n) + '</b>' +
-    '<button class="hoq-acct-sw" data-n="' + hoqEsc(n) + '">Switch</button>' +
-    '<button class="hoq-acct-rm" data-n="' + hoqEsc(n) + '" title="Remove">&#10005;</button></div>').join('');
-  el.querySelectorAll('.hoq-acct-sw').forEach((b) => b.addEventListener('click', () => scPost('acct:switch:' + b.dataset.n)));
-  el.querySelectorAll('.hoq-acct-rm').forEach((b) => b.addEventListener('click', () => scPost('acct:remove:' + b.dataset.n)));
+  const esc = hoqEsc;
+  const saved = (Array.isArray(list) ? list : []).map((a) => (typeof a === 'string' ? { name: a } : a)).filter((a) => a && a.name);
+  const cur = hoqScAccountNow();
+  const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+  const pic = (a) => (hoqSafeUrl(a.avatar) ? '<img class="hoq-acct-av" src="' + esc(hoqSafeUrl(a.avatar)) + '" alt="">' : '<span class="hoq-acct-av">' + hoqIc('user') + '</span>');
+  let html = '';
+  if (cur) {
+    const kept = saved.some((a) => same(a.name, cur.name));
+    html += '<div class="hoq-acct-row is-cur">' + pic(cur) + '<span><b>' + esc(cur.user) + '</b><em>Signed in now' + (kept ? '' : ' · not saved yet') + '</em></span>' +
+      (kept ? '<span class="hoq-acct-tag">' + hoqIc('check') + 'Current</span>' : '<button type="button" class="hoq-btn is-small hoq-acct-keep">Save</button>') + '</div>';
+  }
+  for (const a of saved) {
+    if (cur && same(a.name, cur.name)) continue;
+    html += '<div class="hoq-acct-row">' + pic(a) + '<span><b>' + esc(a.user || a.name) + '</b><em>' + esc(a.url ? a.url.replace(/^https:\/\//, '') : 'Saved sign-in') + '</em></span>' +
+      '<button type="button" class="hoq-btn is-small hoq-acct-sw" data-n="' + esc(a.name) + '">' + hoqIc('swap') + '<span>Switch</span></button>' +
+      '<button type="button" class="hoq-btn is-small is-ghost is-icon hoq-acct-rm" data-n="' + esc(a.name) + '" title="Forget this sign-in">' + hoqIc('trash') + '</button></div>';
+  }
+  if (!html) html = '<div class="hoq-acct-empty">Sign in to SoundCloud and it shows up here; add more accounts to switch between them.</div>';
+  el.innerHTML = html;
+  const keep = el.querySelector('.hoq-acct-keep');
+  if (keep) keep.addEventListener('click', () => { keep.disabled = true; scPost('acct:save:' + JSON.stringify(hoqScAccountNow() || {})); });
+  el.querySelectorAll('.hoq-acct-sw').forEach((b) => b.addEventListener('click', () => {
+    b.disabled = true;
+    scPost('acct:go:' + JSON.stringify({ to: b.dataset.n, cur: hoqScAccountNow() || {} }));
+  }));
+  // forgetting a sign-in asks once more
+  el.querySelectorAll('.hoq-acct-rm').forEach((b) => b.addEventListener('click', () => {
+    if (!b.classList.contains('is-armed')) {
+      b.classList.add('is-armed', 'is-danger'); b.classList.remove('is-icon'); b.innerHTML = '<span>Forget it?</span>';
+      clearTimeout(b._t);
+      b._t = setTimeout(() => { b.classList.remove('is-armed', 'is-danger'); b.classList.add('is-icon'); b.innerHTML = hoqIc('trash'); }, 5000);
+      return;
+    }
+    scPost('acct:remove:' + b.dataset.n);
+  }));
 };
 
 // The C# host reports Last.fm connection status here.
@@ -6156,7 +6342,8 @@ window.__hoqUpdate = function (state, ver) {
         '#hoq-upd .tx span{display:block;opacity:.7;font-size:11.5px;margin-top:1px}' +
         '#hoq-upd button{flex:0 0 auto;border:0;cursor:pointer;padding:7px 12px;border-radius:9px;' +
         'background:var(--sc-accent,#ff5500);color:#fff;font:700 12px system-ui;white-space:nowrap}' +
-        '#hoq-upd .x{background:transparent;color:rgba(255,255,255,.5);padding:4px 6px;font-size:16px}';
+        '#hoq-upd .x{background:transparent;color:rgba(255,255,255,.5);padding:4px 6px;font-size:16px}' +
+        '#hoq-upd .ic svg{width:17px;height:17px}';
       document.head.appendChild(st);
     }
     let el = document.getElementById('hoq-upd');
@@ -6178,6 +6365,12 @@ window.__hoqUpdate = function (state, ver) {
       el.innerHTML = '<div class="ic">✓</div><div class="tx"><b>You’re up to date</b>' +
         '<span>' + v + ' is the latest version.</span></div><button class="x">×</button>';
       setTimeout(() => { try { el.classList.remove('show'); setTimeout(() => el.remove(), 400); } catch (e) {} }, 5000);
+    } else if (state === 'invite') {   // (state, from, code): a friend asked you into their jam
+      const code = arguments[2];
+      el.innerHTML = '<div class="ic">' + hoqIc('users') + '</div><div class="tx"><b>' + hoqEsc(ver) + ' invited you to their jam</b>' +
+        '<span>Everyone in it hears the same song.</span></div><button class="go">Join</button><button class="x">×</button>';
+      el.querySelector('.go').onclick = () => { el.classList.remove('show'); setTimeout(() => el.remove(), 400); hoqJamJoin(code); };
+      setTimeout(() => { try { el.classList.remove('show'); setTimeout(() => el.remove(), 400); } catch (e) {} }, 30000);
     } else if (state === 'notice') {   // (state, title, detail): a short heads-up
       el.innerHTML = '<div class="ic">!</div><div class="tx"><b>' + hoqEsc(ver) + '</b>' +
         '<span>' + hoqEsc(arguments[2] || '') + '</span></div><button class="x">×</button>';
@@ -6244,8 +6437,11 @@ window.__hoqDcWidget = function (data) {
 // own tally: the track-change detection we already run for Rich Presence doubles
 // as the counter. Stored in localStorage, so it survives restarts.
 function hoqStatsRead() {
+  let raw = null;
+  try { raw = localStorage.getItem('hoqStats'); } catch (e) {}
   try {
-    const s = JSON.parse(localStorage.getItem('hoqStats')) || {};
+    const s = JSON.parse(raw) || {};
+    if (typeof s !== 'object' || Array.isArray(s)) throw new Error('not a tally');
     s.plays = s.plays || 0; s.seconds = s.seconds || 0;
     s.artists = s.artists || {}; s.tracks = s.tracks || {};
     if (!s.since) s.since = Date.now();
@@ -6254,9 +6450,24 @@ function hoqStatsRead() {
     // never overwritten by a smaller one.
     if (!s.device) s.device = 'd' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
     return s;
-  } catch (e) { return { plays: 0, seconds: 0, artists: {}, tracks: {}, since: Date.now(), device: 'd' + Date.now().toString(36) }; }
+  } catch (e) {
+    // A tally that can't be read is never quietly replaced: without a holdonquietly
+    // account it's the only copy. It's put aside (the first one only, under a hoq
+    // key, so "Fix blocked" keeps it too) and counting goes on from zero.
+    try { if (raw && localStorage.getItem('hoqStatsUnreadable') === null) localStorage.setItem('hoqStatsUnreadable', raw); } catch (er) {}
+    return { plays: 0, seconds: 0, artists: {}, tracks: {}, since: Date.now(), device: 'd' + Date.now().toString(36) };
+  }
 }
-function hoqStatsWrite(s) { try { localStorage.setItem('hoqStats', JSON.stringify(s)); } catch (e) {} }
+function hoqStatsWrite(s) {
+  try { localStorage.setItem('hoqStats', JSON.stringify(s)); return; } catch (e) {}
+  // Storage full (years of song names): the totals and the per-day counts stay, the
+  // least-played names make room, and counting carries on instead of quietly stopping.
+  const top = (o, n) => Object.fromEntries(Object.entries(o || {}).sort((x, y) => y[1] - x[1]).slice(0, n));
+  for (const keep of [4000, 1500, 500]) {
+    s.tracks = top(s.tracks, keep); s.artists = top(s.artists, keep);
+    try { localStorage.setItem('hoqStats', JSON.stringify(s)); return; } catch (e) {}
+  }
+}
 
 // ---- stats on the holdonquietly account ----
 // Each PC uploads its own tally as "sc-stats:<device>". The app shows this PC's
@@ -6510,50 +6721,129 @@ function hoqMonthStats(ym) {
   }
   return Object.assign(w, { days, topDay, topDayN });
 }
-function hoqRecapDraw(ym) {
+// What the recap says about a month, from the per-day counts: totals, every day's
+// plays (for the chart), the longest streak, the favourite weekday, artists heard
+// for the first time, and the same stretch of the month before to compare with.
+function hoqRecapData(ym) {
   const m = hoqMonthStats(ym);
   const [y, mo] = ym.split('-').map(Number);
-  const monthName = new Date(y, mo - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const all = hoqStatsShown();
+  const inMonth = new Date(y, mo, 0).getDate();
+  const now = new Date();
+  const current = now.getFullYear() === y && now.getMonth() + 1 === mo;
+  const upTo = current ? now.getDate() : inMonth;            // days of this month so far
+  const daily = [];
+  let streak = 0, run = 0;
+  const wd = [0, 0, 0, 0, 0, 0, 0];
+  for (let d = 1; d <= inMonth; d++) {
+    const k = ym + '-' + String(d).padStart(2, '0');
+    const n = (all.days && all.days[k] && all.days[k].plays) || 0;
+    daily.push(n);
+    if (n) { run++; streak = Math.max(streak, run); wd[new Date(y, mo - 1, d).getDay()] += n; } else if (d <= upTo) run = 0;
+  }
+  const best = wd.indexOf(Math.max.apply(null, wd));
+  // the month before, over the same days (a whole month against part of one says nothing)
+  const prev = new Date(y, mo - 2, 1), pym = prev.getFullYear() + '-' + String(prev.getMonth() + 1).padStart(2, '0');
+  let before = 0, beforeKnown = false;
+  for (let d = 1; d <= upTo; d++) {
+    const k = pym + '-' + String(d).padStart(2, '0');
+    if (all.days && all.days[k]) { beforeKnown = true; before += all.days[k].plays || 0; }
+  }
+  // artists played for the very first time this month (this PC's own first-play dates)
+  let newArtists = 0;
+  try {
+    const af = hoqStatsRead().af || {};
+    const from = new Date(y, mo - 1, 1).getTime(), to = new Date(y, mo, 1).getTime();
+    for (const k in af) if (af[k] && af[k][0] >= from && af[k][0] < to) newArtists++;
+  } catch (e) {}
+  return Object.assign(m, { y, mo, inMonth, upTo, current, daily, streak, weekday: wd[best] ? best : -1, before, beforeKnown, pym,
+    artistsN: Object.keys(m.artists || {}).length, tracksN: Object.keys(m.tracks || {}).length, newArtists });
+}
+function hoqRecapDraw(ym) {
+  const m = hoqRecapData(ym);
+  const monthName = new Date(m.y, m.mo - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   const acc = getComputedStyle(document.documentElement).getPropertyValue('--sc-accent').trim() || '#ff5500';
   const u = window.__hoqAccountUser;
   const who = (u && (u.name || u.username)) || (hoqMe().name !== 'Someone' ? hoqMe().name : '');
-  const W = 1200, H = 675, c = document.createElement('canvas');
+  const W = 1200, H = 820, P = 56, c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
   const font = (px, w) => (w || 800) + ' ' + px + 'px Inter, "Segoe UI", Arial, sans-serif';
   const fit = (t, max) => { t = String(t); if (g.measureText(t).width <= max) return t; while (t.length > 1 && g.measureText(t + '…').width > max) t = t.slice(0, -1); return t + '…'; };
-  // background: the accent fading into near-black, with a soft glow
-  const bg = g.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, acc); bg.addColorStop(0.55, '#141418'); bg.addColorStop(1, '#0a0a0c');
-  g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 0, W, H);
+  const right = (t, x, yy) => g.fillText(t, x - g.measureText(t).width, yy);
+  const box = (x, yy, w, h, r, fill) => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, yy, w, h, r); g.fill(); };
+  // background: near-black with the accent glowing in from the top left
+  g.fillStyle = '#0c0c0f'; g.fillRect(0, 0, W, H);
+  const glow = (x, yy, r, a) => { const rg = g.createRadialGradient(x, yy, 0, x, yy, r); rg.addColorStop(0, acc); rg.addColorStop(1, 'transparent'); g.globalAlpha = a; g.fillStyle = rg; g.fillRect(0, 0, W, H); g.globalAlpha = 1; };
+  glow(80, 40, 620, 0.55); glow(W - 60, H - 20, 420, 0.18);
   // header
-  g.fillStyle = '#fff'; g.font = font(22, 700); g.globalAlpha = 0.8;
-  g.fillText('holdonquietly · listening recap', 60, 70); g.globalAlpha = 1;
-  g.font = font(58); g.fillText(fit((who ? who + '’s ' : 'My ') + monthName, W - 120), 60, 140);
-  // big numbers
-  const nums = [[m.plays.toLocaleString(), 'plays'], [hoqFmtDur(m.seconds), 'listened'], [String(m.days), m.days === 1 ? 'day listening' : 'days listening'],
-    [m.topDay ? new Date(m.topDay + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—', 'biggest day' + (m.topDayN ? ' (' + m.topDayN + ')' : '')]];
-  nums.forEach(([v, l], i) => {
-    const x = 60 + i * 275;
-    g.fillStyle = 'rgba(255,255,255,0.07)'; g.beginPath(); g.roundRect(x, 180, 255, 110, 16); g.fill();
-    g.fillStyle = acc; g.font = font(40); g.fillText(fit(v, 225), x + 20, 238);
-    g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = font(18, 600); g.fillText(fit(l, 225), x + 20, 270);
+  g.fillStyle = 'rgba(255,255,255,0.78)'; g.font = font(19, 700);
+  g.fillText('holdonquietly · listening recap', P, 78);
+  g.fillStyle = '#fff'; g.font = font(54);
+  g.fillText(fit((who ? who + '’s ' : 'My ') + monthName, W - 2 * P), P, 140);
+  // compared with the month before
+  const cmp = (() => {
+    if (!m.beforeKnown || !m.before || !m.plays) return '';
+    const pct = Math.round((m.plays - m.before) / m.before * 100);
+    const name = new Date(m.y, m.mo - 2, 1).toLocaleDateString(undefined, { month: 'long' });
+    return (pct >= 0 ? '+' : '') + pct + '% plays vs ' + (m.current ? 'the same days of ' : '') + name;
+  })();
+  if (cmp) { g.font = font(17, 700); const tw = g.measureText(cmp).width; box(W - P - tw - 28, 52, tw + 28, 36, 18, 'rgba(255,255,255,0.1)'); g.fillStyle = '#fff'; g.fillText(cmp, W - P - tw - 14, 76); }
+  // six numbers
+  const days = String(m.days) + (m.current ? ' of ' + m.upTo : '');
+  const tiles = [
+    [m.plays.toLocaleString(), 'plays'], [hoqFmtDur(m.seconds), 'listened'],
+    [days, m.days === 1 ? 'day with music' : 'days with music'], [m.streak + (m.streak === 1 ? ' day' : ' days'), 'longest streak'],
+    [m.tracksN.toLocaleString(), m.tracksN === 1 ? 'song' : 'different songs'],
+    m.newArtists ? [String(m.newArtists), m.newArtists === 1 ? 'new artist' : 'new artists'] : [m.artistsN.toLocaleString(), m.artistsN === 1 ? 'artist' : 'artists'],
+  ];
+  const tw6 = (W - 2 * P - 5 * 14) / 6;
+  tiles.forEach(([v, l], i) => {
+    const x = P + i * (tw6 + 14);
+    box(x, 176, tw6, 104, 14, 'rgba(255,255,255,0.065)');
+    // a long one ("12h 38m") gets smaller rather than cut off
+    let px = 34;
+    g.font = font(px);
+    while (px > 22 && g.measureText(v).width > tw6 - 32) g.font = font(px -= 2);
+    g.fillStyle = i < 2 ? acc : '#fff'; g.fillText(fit(v, tw6 - 32), x + 16, 226);
+    g.fillStyle = 'rgba(255,255,255,0.66)'; g.font = font(15, 600); g.fillText(fit(l, tw6 - 32), x + 16, 258);
   });
-  // top 5 lists
-  const top = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  [['Top artists', top(m.artists), 60], ['Top songs', top(m.tracks), 620]].forEach(([title, rows, x]) => {
-    g.fillStyle = '#fff'; g.font = font(24); g.fillText(title, x, 345);
-    if (!rows.length) { g.font = font(18, 600); g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillText('nothing played yet', x, 385); }
+  // every day of the month
+  const cy = 312, ch = 118, cw = W - 2 * P;
+  g.fillStyle = '#fff'; g.font = font(20); g.fillText('Day by day', P, cy + 6);
+  const busiest = m.topDay ? 'Busiest: ' + new Date(m.topDay + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' · ' + m.topDayN + ' plays' : '';
+  const wkName = m.weekday >= 0 ? 'Most on ' + new Date(2026, 1, 1 + m.weekday).toLocaleDateString(undefined, { weekday: 'long' }) + 's' : '';
+  g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = font(15, 600); right([busiest, wkName].filter(Boolean).join('   ·   '), W - P, cy + 6);
+  const maxN = Math.max(1, ...m.daily), bw = cw / m.inMonth, top = cy + 24;
+  m.daily.forEach((n, i) => {
+    const x = P + i * bw + 2, w = Math.max(2, bw - 4), h = n ? Math.max(4, (n / maxN) * ch) : 3;
+    const future = m.current && i + 1 > m.upTo;
+    // the busiest day full accent, other days half, quiet days a faint stub
+    g.globalAlpha = n && !future ? (n === maxN ? 1 : 0.5) : 1;
+    box(x, top + ch - h, w, h, Math.min(3, w / 2), future ? 'rgba(255,255,255,0.05)' : n ? acc : 'rgba(255,255,255,0.1)');
+    g.globalAlpha = 1;
+  });
+  g.fillStyle = 'rgba(255,255,255,0.45)'; g.font = font(12, 600);
+  [1, 8, 15, 22, m.inMonth].forEach((d) => g.fillText(String(d), P + (d - 1) * bw + bw / 2 - (d > 9 ? 7 : 3), top + ch + 18));
+  // top five of each, with how much of the month each one was
+  const top5 = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const ly = 510, colW = (W - 2 * P - 40) / 2;
+  [['Top artists', top5(m.artists), P], ['Top songs', top5(m.tracks), P + colW + 40]].forEach(([title, rows, x]) => {
+    g.fillStyle = '#fff'; g.font = font(20); g.fillText(title, x, ly);
+    if (!rows.length) { g.font = font(16, 600); g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillText('Nothing played yet', x, ly + 40); return; }
+    const most = rows[0][1];
     rows.forEach(([name, n], i) => {
-      const yy = 385 + i * 46;
-      g.fillStyle = acc; g.font = font(22); g.fillText(String(i + 1), x, yy);
-      g.fillStyle = '#fff'; g.font = font(21, 700); g.fillText(fit(name, 400), x + 34, yy);
-      g.fillStyle = 'rgba(255,255,255,0.6)'; g.font = font(17, 600); const t = n + (n === 1 ? ' play' : ' plays');
-      g.fillText(t, x + 520 - g.measureText(t).width, yy);
+      const yy = ly + 22 + i * 46;
+      box(x, yy, colW, 38, 10, 'rgba(255,255,255,0.045)');
+      g.globalAlpha = i === 0 ? 0.42 : 0.24; box(x, yy, Math.max(10, colW * n / most), 38, 10, acc); g.globalAlpha = 1;
+      g.fillStyle = i === 0 ? '#fff' : 'rgba(255,255,255,0.75)'; g.font = font(17); g.fillText(String(i + 1), x + 14, yy + 25);
+      g.fillStyle = '#fff'; g.font = font(16, 700); g.fillText(fit(name, colW - 150), x + 40, yy + 25);
+      const pct = m.plays ? Math.round(n / m.plays * 100) : 0;
+      g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = font(14, 600); right(n + (n === 1 ? ' play' : ' plays') + (pct >= 1 ? ' · ' + pct + '%' : ''), x + colW - 14, yy + 25);
     });
   });
-  g.fillStyle = 'rgba(255,255,255,0.45)'; g.font = font(16, 600); g.fillText('holdonquietly SoundCloud', 60, H - 30);
+  g.fillStyle = 'rgba(255,255,255,0.42)'; g.font = font(14, 600); g.fillText('holdonquietly SoundCloud', P, H - 26);
+  right('counted by the app, on this PC' + (u ? ' and your account' : ''), W - P, H - 26);
   return { png: c.toDataURL('image/png'), monthName, plays: m.plays };
 }
 function hoqRecapOpen() {
@@ -6561,14 +6851,20 @@ function hoqRecapOpen() {
   if (ov) ov.remove();
   ov = document.createElement('div');
   ov.id = 'hoq-recap';
-  ov.innerHTML = '<style>#hoq-recap{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);' +
-    'font-family:Inter,"Segoe UI",Arial,sans-serif}#hoq-recap .rc{width:min(860px,92vw);background:rgba(18,18,22,.96);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:18px;' +
-    'box-shadow:0 30px 80px rgba(0,0,0,.6);color:#eee}#hoq-recap img{width:100%;border-radius:12px;display:block}#hoq-recap .row{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}' +
-    '#hoq-recap button{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#eee;border-radius:10px;padding:9px 15px;font-weight:700;font-size:13px;cursor:pointer}' +
-    '#hoq-recap button:hover{background:rgba(255,255,255,.12)}#hoq-recap button.on,#hoq-recap .go{background:var(--sc-accent,#ff5500);border-color:transparent;color:#fff}' +
-    '#hoq-recap .st{margin-left:auto;font-size:12.5px;color:#bbb}#hoq-recap .sp{flex:1}</style>' +
-    '<div class="rc"><img alt="Your listening recap"><div class="row"><button data-m="0">This month</button><button data-m="1">Last month</button><span class="sp"></span>' +
-    '<button class="go" data-a="share">Share to Discord</button><button data-a="save">Save image</button><button data-a="close">Close</button></div><div class="row"><span class="st"></span></div></div>';
+  ov.innerHTML = '<style>#hoq-recap{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.66);' +
+    'font-family:Inter,"Segoe UI",Arial,sans-serif}#hoq-recap .rc{width:min(900px,94vw);background:#141417;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:16px 18px 18px;' +
+    'box-shadow:0 30px 80px rgba(0,0,0,.6);color:#eee}#hoq-recap .hd{display:flex;align-items:center;gap:12px;margin-bottom:14px}#hoq-recap .hd b{font-size:16px;color:#fff;flex:1}' +
+    '#hoq-recap img{display:block;max-width:100%;max-height:calc(100vh - 200px);margin:0 auto;border-radius:12px}' +
+    '#hoq-recap .row{display:flex;gap:8px;align-items:center;margin-top:14px}#hoq-recap .sp{flex:1}#hoq-recap .st{font-size:12.5px;color:#b5b5bd}' +
+    '#hoq-recap button{display:inline-flex;align-items:center;gap:7px;height:34px;border:0;background:rgba(255,255,255,.08);color:#f1f1f3;border-radius:8px;padding:0 14px;' +
+    'font:600 13px Inter,"Segoe UI",Arial,sans-serif;cursor:pointer}#hoq-recap button:hover{background:rgba(255,255,255,.14)}#hoq-recap button svg{width:16px;height:16px}' +
+    '#hoq-recap .go{background:var(--sc-accent,#ff5500);color:#fff}#hoq-recap .go:hover{background:color-mix(in srgb,var(--sc-accent,#ff5500) 88%,#fff)}' +
+    '#hoq-recap .seg{display:inline-flex;padding:3px;border-radius:9px;background:rgba(255,255,255,.06)}#hoq-recap .seg button{height:28px;background:none;color:#b9b9c0;padding:0 12px;border-radius:7px}' +
+    '#hoq-recap .seg button.on{background:rgba(255,255,255,.14);color:#fff}#hoq-recap .x{width:34px;padding:0;justify-content:center;background:none;color:#a9a9b0}</style>' +
+    '<div class="rc"><div class="hd"><b>Listening recap</b><div class="seg"><button data-m="0">This month</button><button data-m="1">Last month</button></div>' +
+    '<button class="x" data-a="close" title="Close">' + hoqIc('x') + '</button></div>' +
+    '<img alt="Your listening recap"><div class="row"><span class="st"></span><span class="sp"></span>' +
+    '<button data-a="save">' + hoqIc('download') + '<span>Save image</span></button><button class="go" data-a="share">' + hoqIc('discord') + '<span>Share to Discord</span></button></div></div>';
   document.body.appendChild(ov);
   const img = ov.querySelector('img'), st = ov.querySelector('.st');
   let cur = null;
@@ -6634,26 +6930,55 @@ function updateDiscordActivity() {
   const p = document.getElementById('hoq-discord');
   if (!p || !p.classList.contains('open')) return;
   const np = currentNowPlaying();
-  // The card's header reads exactly what Discord's member list shows.
-  if (hoqRelaysPresence()) {
-    const line = rpStatusLine();
-    const head = p.querySelector('.hoq-dc-ptext b');
-    if (head) head.textContent = line;
-    const prev = p.querySelector('.hoq-rp-preview');
-    if (prev) prev.textContent = line;
+  const playing = !!np.title;
+  // The card's top line reads exactly what Discord's member list shows.
+  const relays = hoqRelaysPresence(), rpOn = relays && rpPrefs().on;
+  const st = p.querySelector('.hoq-np-status');
+  if (st) {
+    st.classList.toggle('is-off', !rpOn || !playing);
+    st.querySelector('span').textContent = !playing ? (rpOn ? 'Discord shows this while something plays' : 'Nothing playing')
+      : rpOn ? 'On Discord: ' + rpStatusLine() : relays ? 'Not showing on Discord' : 'Now playing';
   }
+  const prev = p.querySelector('.hoq-rp-preview');
+  if (prev && relays) prev.textContent = rpStatusLine();
   p.querySelector('.hoq-dc-title').textContent = np.title || 'Nothing playing';
-  p.querySelector('.hoq-dc-artist').textContent = np.artist || '';
+  p.querySelector('.hoq-dc-artist').textContent = np.artist || (playing ? '' : 'Play something and it shows up here.');
   const cov = p.querySelector('.hoq-dc-cover');
-  cov.src = np.cover || HOQ_LOGO;
-  const pr = playerProgress();
-  const bar = p.querySelector('.hoq-dc-bar i');
-  if (bar) bar.style.width = (pr.dur > 0 ? Math.min(100, (pr.pos / pr.dur) * 100) : 0).toFixed(1) + '%';
-  const t = (n) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0');
-  const pos = p.querySelector('.hoq-dc-pos'), dur = p.querySelector('.hoq-dc-dur');
-  if (pos) pos.textContent = t(pr.pos || 0);
-  if (dur) dur.textContent = t(pr.dur || 0);
+  const src = np.cover || HOQ_LOGO;
+  if (cov.getAttribute('src') !== src) {
+    cov.src = src;
+    const bg = p.querySelector('.hoq-np-bg');
+    if (bg) bg.style.backgroundImage = np.cover ? 'url("' + np.cover.replace(/["\\\n]/g, '') + '")' : 'none';
+  }
+  // the song's numbers, from the lookup the app makes for every song anyway
+  const meta = p.querySelector('.hoq-np-meta');
+  if (meta) {
+    const h = playing ? npPublicUrl('.playbackSoundBadge__titleLink') : '';
+    const path = h ? hoqTrackPath(h.split(/[?#]/)[0]) : '';
+    const m = hoqTrackMeta(path);
+    const key = path + '|' + (m ? 1 : 0);
+    if (meta.dataset.k !== key) {
+      meta.dataset.k = key;
+      const it = (ic, v, t) => (v ? '<span title="' + t + '">' + hoqIc(ic) + hoqEsc(v) + '</span>' : '');
+      meta.innerHTML = m ? it('plays', m.plays && hoqNum(m.plays), 'Plays') + it('heart', m.likes && hoqNum(m.likes), 'Likes') +
+        it('repost', m.reposts && hoqNum(m.reposts), 'Reposts') + it('comment', m.comments && hoqNum(m.comments), 'Comments') +
+        it('tag', m.genre, 'Genre') + it('calendar', m.year, 'Released') : '';
+    }
+  }
+  p.querySelectorAll('.hoq-dc-quick .hoq-btn').forEach((b) => { if (!b.classList.contains('is-done')) b.disabled = !playing; });
+  hoqNpProgress(p);
   renderHoqStats();
+}
+// The card's progress bar, every second while the tab is open.
+function hoqNpProgress(p) {
+  p = p || document.querySelector('#hoq-discord.open');
+  if (!p) return;
+  const pr = playerProgress();
+  const bar = p.querySelector('.hoq-np-progress .hoq-dc-bar i');
+  if (bar) bar.style.width = (pr.dur > 0 ? Math.min(100, (pr.pos / pr.dur) * 100) : 0).toFixed(2) + '%';
+  const pos = p.querySelector('.hoq-np-progress .hoq-dc-pos'), dur = p.querySelector('.hoq-np-progress .hoq-dc-dur');
+  if (pos) pos.textContent = hoqClock(pr.pos || 0);
+  if (dur) dur.textContent = hoqClock(pr.dur || 0);
 }
 
 // The tab occupies the same band SoundCloud's own content does — under the
@@ -7394,7 +7719,7 @@ function rpcTick() {
     title: np.title, artist: np.artist, cover: np.cover,
     url, artistUrl: npPublicUrl('.playbackSoundBadge__lightLink'),
     pos: pr.pos, dur: pr.dur, paused: pr.paused, rate: (() => { try { return hoqFxState().speed; } catch (e) { return 1; } })(),
-    rp, jam,
+    rp, jam, ik: hoqInviteKey(),
   }));
   hoqNowPush(np.title, np.artist, url, np.cover, pr.paused);
 }
@@ -7598,6 +7923,57 @@ window.__hoqPlayResult = function (ok, reason) {
 const HOQ_Q_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.292a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg><span>Play in Discord</span>';
 const HOQ_Q_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" ' +
   'stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Queued</span>';
+
+// One small icon set for the Social panel and the Library extras, so buttons say
+// what they do with a picture as well as a word (no ＋ / ♪ / × text glyphs).
+const HOQ_IC_FILL = {
+  discord: (HOQ_Q_PLAY.match(/<path d="[^"]*"\/>/) || [''])[0],
+  play: '<path d="M8 5.7v12.6c0 .8.9 1.3 1.6.9l9.9-6.3c.6-.4.6-1.4 0-1.8L9.6 4.8C8.9 4.4 8 4.9 8 5.7z"/>',
+  pause: '<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2.5"/>',
+  more: '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>',
+};
+const HOQ_IC_LINE = {
+  link: '<path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/>',
+  headphones: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  repost: '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
+  comment: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  plays: '<path d="M8 5v14l11-7z"/>',
+  tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.4"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  leave: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  skip: '<path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/>',
+  shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+  queue: '<path d="M3 6h13M3 12h13M3 18h8M18 14v8M14 18h8"/>',
+  external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+  swap: '<path d="M17 3l4 4-4 4"/><path d="M21 7H9a4 4 0 0 0-4 4"/><path d="M7 21l-4-4 4-4"/><path d="M3 17h12a4 4 0 0 0 4-4"/>',
+  trash: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+  sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+};
+function hoqIc(name) {
+  if (HOQ_IC_FILL[name]) return '<svg class="hoq-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + HOQ_IC_FILL[name] + '</svg>';
+  return '<svg class="hoq-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (HOQ_IC_LINE[name] || '') + '</svg>';
+}
+// 1234 → "1.2K", 3400000 → "3.4M"
+function hoqNum(n) {
+  n = +n || 0;
+  if (n < 1000) return String(n);
+  const [d, s] = n < 1e6 ? [1e3, 'K'] : n < 1e9 ? [1e6, 'M'] : [1e9, 'B'];
+  const v = n / d;
+  return (v < 10 ? v.toFixed(1).replace(/\.0$/, '') : Math.round(v)) + s;
+}
+const hoqClock = (n) => { n = Math.max(0, Math.floor(+n || 0)); return (n >= 3600 ? Math.floor(n / 3600) + ':' + String(Math.floor(n % 3600 / 60)).padStart(2, '0') : Math.floor(n / 60)) + ':' + String(n % 60).padStart(2, '0'); };
 
 // A track permalink is exactly /<user>/<track> — two segments, no reserved first
 // segment, and not a /sets/ playlist.
@@ -7861,33 +8237,54 @@ window.__hoqFriends = function (list) {
   const me = myId();
   const all = (Array.isArray(list) ? list : []).filter((f) => f.title);
   const others = all.filter((f) => f.id !== me);
-  const mine = all.filter((f) => f.id === me);
-  // Show your own row too. "No friends listening" on its own is indistinguishable
-  // from the feed being broken; seeing yourself in it proves presence is live.
-  const rows = others.concat(mine);
-  if (!rows.length) {
-    el.innerHTML = '<div class="hoq-dc-hint">Nobody is reporting right now — not even you. ' +
-      'Presence only posts while a track is playing.</div>';
-    return;
-  }
+  const mine = all.find((f) => f.id === me);
   // Rebuilt from scratch every poll. This used to `+=` onto whatever was there,
   // so with anyone else listening the whole list stacked up again every 15 s.
   hoqFollowTick(others);
+  window.__hoqFriendsLast = list;
+  window.__hoqFriendsAt = Date.now();   // positions are "as of now": the 1 s tick moves them on
   const fol = window.__hoqFollow, jamS = hoqJamSess();
-  el.innerHTML = (mine.length && !mine[0].name ? '<div class="hoq-dc-hint">Your name isn’t reaching friends: log in to SoundCloud, open Discord, or set a name in Settings.</div>' : '') + (fol ? '<div class="hoq-dc-follow"><span>Listening along with <b>' + hoqEsc(fol.name) + '</b></span><button type="button" class="hoq-dc-unfollow">Stop</button></div>' : '') +
-    (others.length ? '' : '<div class="hoq-dc-hint">Only you are on right now.</div>') + rows.map((f) => '<div class="hoq-dc-friend' + (f.id === me ? ' is-me' : '') + '">' +
-    '<img class="hoq-dc-fcover" src="' + (hoqEsc(hoqSafeUrl(f.cover)) || HOQ_LOGO) + '">' +
-    '<div class="hoq-dc-ftext"><b>' + hoqEsc(f.name || 'Someone') +
-    (f.id === me ? '<em class="hoq-me">you</em>' : '') + '</b>' +
-    '<span>' + hoqEsc(f.title) + (f.artist ? ' · ' + hoqEsc(f.artist) : '') + '</span>' +
-    (hoqSafeUrl(f.sc) ? '<a class="hoq-dc-sclink" data-url="' + hoqEsc(hoqSafeUrl(f.sc)) + '">' + hoqEsc(hoqSafeUrl(f.sc).replace(/^https?:\/\//, '')) + '</a>' : '') +
-    '</div>' +
+  const esc = hoqEsc;
+  const sec = el.closest('.hoq-dc-sec');
+  const count = sec && sec.querySelector('.hoq-dc-count');
+  if (count) count.textContent = others.length ? String(others.length) : '';
+  const row = (f) => {
+    const path = hoqTrackPath(f.url), prof = hoqSafeUrl(f.sc);
+    const u = prof ? hoqScUser(prof, hoqFriendsAvatars) : null;
+    const dur = +f.dur || 0;
+    const inJam = !!(jamS && jamS.code === f.jam), along = !!(fol && fol.id === f.id);
     // Hosting a jam: join it. Otherwise listen along (needs their track link from
     // the server; not while you're in a jam, which already decides what plays).
-    (f.id !== me && f.jam ? '<button type="button" class="hoq-dc-along hoq-dc-jamjoin' + (jamS && jamS.code === f.jam ? ' on' : '') + '" data-code="' + hoqEsc(f.jam) + '">' + (jamS && jamS.code === f.jam ? 'In their jam' : 'Join jam') + '</button>'
-      : f.id !== me && !jamS && hoqTrackPath(f.url) ? '<button type="button" class="hoq-dc-along' + (fol && fol.id === f.id ? ' on' : '') + '" data-id="' + hoqEsc(f.id) + '" data-name="' + hoqEsc(f.name || 'Someone') + '">' + (fol && fol.id === f.id ? 'Listening' : 'Listen along') + '</button>' : '') +
-    '</div>').join('');
-  el.querySelectorAll('.hoq-dc-sclink').forEach((a) => a.addEventListener('click', () => scPost('open:' + a.dataset.url)));
+    const act = f.jam
+      ? '<button type="button" class="hoq-btn is-small hoq-dc-along hoq-dc-jamjoin' + (inJam ? ' is-on' : ' is-primary') + '" data-code="' + esc(f.jam) + '">' +
+        hoqIc('users') + '<span>' + (inJam ? 'In their jam' : 'Join jam') + '</span></button>'
+      : !jamS && path
+        ? '<button type="button" class="hoq-btn is-small hoq-dc-along' + (along ? ' is-on' : '') + '" data-id="' + esc(f.id) + '" title="' +
+          (along ? 'Stop listening along' : 'Play what ' + esc(f.name || 'they') + ' plays, in sync, until you pick something else') + '">' +
+          hoqIc('headphones') + '<span>' + (along ? 'Listening' : 'Listen along') + '</span></button>'
+        : '';
+    return '<div class="hoq-fr' + (f.paused ? ' is-paused' : '') + '" data-id="' + esc(f.id) + '" data-pos="' + (+f.pos || 0) + '" data-age="' + (+f.age || 0) +
+      '" data-rate="' + (+f.rate || 1) + '" data-dur="' + dur + '"' + (prof ? ' data-sc="' + esc(prof) + '"' : '') + '>' +
+      '<div class="hoq-fr-cover"' + (path ? ' data-path="' + esc(path) + '" title="Open the song"' : '') + '><img src="' + (esc(hoqSafeUrl(f.cover)) || HOQ_LOGO) + '" alt="">' +
+      '<span class="hoq-eq"><i></i><i></i><i></i></span></div>' +
+      '<div class="hoq-fr-body"><div class="hoq-fr-who"><img class="hoq-fr-av" alt=""' + (u && u.avatar ? ' src="' + esc(u.avatar) + '"' : ' hidden') + '>' +
+      '<span class="hoq-fr-name"' + (prof ? ' data-url="' + esc(prof) + '" title="Open their SoundCloud profile"' : '') + '>' + esc(f.name || 'Someone') + '</span>' +
+      '<span class="hoq-fr-state">' + (f.jam ? 'Hosting a jam' : f.paused ? 'Paused' : 'Listening') + '</span></div>' +
+      '<div class="hoq-fr-song"' + (path ? ' data-path="' + esc(path) + '" title="Open the song"' : '') + '>' + esc(f.title) + (f.artist ? '<i> · ' + esc(f.artist) + '</i>' : '') + '</div>' +
+      (dur > 0 ? '<div class="hoq-fr-prog"><span class="hoq-fr-pos">0:00</span><div class="hoq-dc-bar"><i></i></div><span>' + hoqClock(dur) + '</span></div>' : '') +
+      '</div><div class="hoq-fr-act">' + act + '</div></div>';
+  };
+  // Your own line last: "nobody's listening" on its own looks just like the list
+  // being broken, and seeing yourself in it proves presence is live.
+  const you = mine && !mine.name
+    ? '<div class="hoq-fr-note is-warn">Friends see you as “Someone”: sign in to SoundCloud, open Discord, or set a name in Settings → Your info.</div>'
+    : mine ? '<div class="hoq-fr-note">Friends see you listening to <b>' + esc(mine.title) + '</b> as <b>' + esc(mine.name) + '</b>.</div>'
+      : '<div class="hoq-fr-note">Friends see what you play here, while it plays.</div>';
+  el.innerHTML = (fol ? '<div class="hoq-dc-follow"><span>' + hoqIc('headphones') + 'Listening along with <b>' + esc(fol.name) + '</b></span>' +
+      '<button type="button" class="hoq-btn is-small hoq-dc-unfollow">' + hoqIc('stop') + '<span>Stop</span></button></div>' : '') +
+    (others.length ? others.map(row).join('') : '<div class="hoq-fr-empty">Nobody else is listening right now.</div>') + you;
+  el.querySelectorAll('.hoq-fr-name[data-url]').forEach((a) => a.addEventListener('click', () => hoqOpenSc(a.dataset.url)));
+  el.querySelectorAll('[data-path]').forEach((a) => a.addEventListener('click', () => hoqOpenSc('https://soundcloud.com' + a.dataset.path)));
   el.querySelectorAll('.hoq-dc-jamjoin').forEach((b) => b.addEventListener('click', () => {
     const s = hoqJamSess();
     if (!s || s.code !== b.dataset.code) hoqJamJoin(b.dataset.code);
@@ -7900,8 +8297,41 @@ window.__hoqFriends = function (list) {
   }));
   const un = el.querySelector('.hoq-dc-unfollow');
   if (un) un.addEventListener('click', () => { hoqFollowStop(''); window.__hoqFriends(window.__hoqFriendsLast || list); });
-  window.__hoqFriendsLast = list;
+  hoqFriendsTick();
+  try { hoqJamRender(); } catch (e) {}   // the Jam card lists friends' jams and who to invite
 };
+
+// Friends' positions between polls (every 15 s), so their bars move like yours.
+function hoqFriendsTick() {
+  const el = document.querySelector('#hoq-discord.open .hoq-dc-friends');
+  if (!el) return;
+  const since = Date.now() - (window.__hoqFriendsAt || Date.now());
+  el.querySelectorAll('.hoq-fr[data-dur]').forEach((r) => {
+    const dur = +r.dataset.dur;
+    if (!(dur > 0)) return;
+    const moving = !r.classList.contains('is-paused');
+    const pos = Math.min(dur, Math.max(0, +r.dataset.pos + (moving ? (+r.dataset.age + since) / 1000 * (+r.dataset.rate || 1) : 0)));
+    const bar = r.querySelector('.hoq-fr-prog .hoq-dc-bar i'), t = r.querySelector('.hoq-fr-pos');
+    if (bar) bar.style.width = (pos / dur * 100).toFixed(2) + '%';
+    if (t) t.textContent = hoqClock(pos);
+  });
+}
+// A friend's avatar arrived (hoqScUser): put it on their rows.
+function hoqFriendsAvatars() {
+  document.querySelectorAll('#hoq-discord .hoq-fr[data-sc]').forEach((r) => {
+    const u = _scUsers.get(hoqSafeUrl(r.dataset.sc).replace(/\/+$/, ''));
+    const img = r.querySelector('.hoq-fr-av');
+    if (u && u !== 'wait' && u.avatar && img && img.hidden) { img.src = u.avatar; img.hidden = false; }
+  });
+}
+// A soundcloud.com link from the Social tab opens in the app, the way SoundCloud's
+// own links do (the tab closes); anything else goes to the browser.
+function hoqOpenSc(url) {
+  const p = hoqScPath(url);
+  if (p == null) { scPost('open:' + url); return; }
+  closeDiscord();
+  hoqSoftNav(p);
+}
 
 // ---- Listen along ------------------------------------------------------------
 // Follow a friend: play what they're playing, where they are in it, and keep
@@ -8015,8 +8445,88 @@ async function hoqJamStart() {
   }
   hoqJamBegin({ code: r.body.code, key: r.body.key, id: myId(), host: true }, r.body.state);
 }
+// A jam code out of whatever was pasted: the code, an invite link
+// (…/jam/ABC234, holdonquietly://jam/ABC234) or a whole invite message.
+function hoqJamCodeFrom(t) {
+  t = String(t || '').trim();
+  const m = t.match(/jam[\/=:\s]+([A-Za-z0-9]{6})(?![A-Za-z0-9])/i) || t.match(/(?:^|[^A-Za-z0-9])([A-HJ-NP-Za-hj-np-z2-9]{6})(?![A-Za-z0-9])/);
+  return (m ? m[1] : t).toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+// The link an invite carries: it opens a page that hands the jam to the app.
+const hoqJamLink = (code) => 'https://sc.holdonquietly.com/jam/' + code;
+
+// ---- Invites ----
+// Anyone in a jam can invite a friend who's on now (Jam card → Invite). The friend's
+// app collects its invites every 20 s with a private key it sends along with its
+// presence (hoqIk), shows a heads-up with Join, and lists them in the Jam card.
+let _jamInvites = [];                 // [{ code, from, sc, at }] waiting for this app
+const _jamInvSeen = new Set();        // codes already announced
+const _jamInvGone = new Set();        // codes dismissed
+const _jamInvited = new Set();        // code|friend id: invites this app sent
+function hoqInviteKey() {
+  let k = '';
+  try { k = localStorage.getItem('hoqIk') || ''; } catch (e) {}
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(k)) {
+    const a = new Uint8Array(18);
+    crypto.getRandomValues(a);
+    k = Array.from(a, (b) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[b & 63]).join('');
+    try { localStorage.setItem('hoqIk', k); } catch (e) {}
+  }
+  return k;
+}
+async function hoqJamInvitesPoll() {
+  if (!hoqHasHost() || window.top !== window) return;
+  if (hoqJamSess()) { if (_jamInvites.length) { _jamInvites = []; hoqJamRender(); } return; }
+  const r = await hoqJamCall('invites', { id: myId(), ik: hoqInviteKey() });
+  if (r.status !== 200 || !r.body || !Array.isArray(r.body.invites)) return;
+  const next = r.body.invites.filter((iv) => iv && /^[A-HJ-NP-Z2-9]{6}$/.test(iv.code) && !_jamInvGone.has(iv.code)).slice(0, 5);
+  const was = _jamInvites.map((x) => x.code).join();
+  _jamInvites = next;
+  for (const iv of next) {
+    if (_jamInvSeen.has(iv.code)) continue;
+    _jamInvSeen.add(iv.code);
+    try { window.__hoqUpdate && window.__hoqUpdate('invite', iv.from || 'A friend', iv.code); } catch (e) {}
+  }
+  if (next.map((x) => x.code).join() !== was) hoqJamRender();
+}
+setInterval(() => { try { hoqJamInvitesPoll(); } catch (e) {} }, 20000);
+
+// A holdonquietly:// link reached the app (Program.cs OpenLink): join the jam. A
+// guest goes straight to the host's song, so a heads-up says where you are.
+window.__hoqOpenLink = async function (kind, code) {
+  if (kind !== 'jam' || !/^[A-HJ-NP-Z2-9]{6}$/.test(String(code || ''))) return;
+  const was = hoqJamSess();
+  if (was && was.code === code) return;
+  await hoqJamJoin(code);
+  const s = hoqJamSess();
+  const host = _jam && (_jam.members || []).find((m) => m.host);
+  try {
+    if (s && s.code === code) window.__hoqUpdate('notice', 'You’re in ' + (host && !s.host ? host.name + '’s' : 'the') + ' jam', 'Everyone in it hears the same song. Social → Jam shows who’s in and what’s next.');
+    else window.__hoqUpdate('notice', 'Couldn’t join that jam', (_jamMsg && _jamMsg.text) || 'It may have ended.');
+  } catch (e) {}
+};
+
+// Jams this app could join right now: invites first, then friends hosting one.
+function hoqJamOffers() {
+  const me = myId(), seen = new Set(), out = [];
+  for (const iv of _jamInvites) if (!seen.has(iv.code)) { seen.add(iv.code); out.push({ code: iv.code, name: iv.from || 'A friend', sc: iv.sc, invite: true }); }
+  for (const f of (window.__hoqFriendsLast || [])) {
+    if (f && f.jam && f.id !== me && !seen.has(f.jam)) { seen.add(f.jam); out.push({ code: f.jam, name: f.name || 'Someone', sc: f.sc, title: f.title }); }
+  }
+  return out;
+}
+// A person's round picture: their SoundCloud avatar once known, else their initial.
+function hoqJamAvatar(name, sc, cls) {
+  const n = String(name || '?').trim() || '?';
+  let h = 0;
+  for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  const u = sc ? hoqScUser(sc, () => hoqJamRender(null, true)) : null;
+  return '<span class="hoq-jam-av' + (cls ? ' ' + cls : '') + '" style="--h:' + h + '" title="' + hoqEsc(n) + '">' +
+    (u && u.avatar ? '<img src="' + hoqEsc(u.avatar) + '" alt="">' : hoqEsc(n.slice(0, 1).toUpperCase())) + '</span>';
+}
+
 async function hoqJamJoin(code, quiet) {
-  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  code = hoqJamCodeFrom(code);
   if (code.length !== 6) { if (!quiet) hoqJamNote('A jam code is 6 letters and numbers.'); return; }
   const old = hoqJamSess();
   if (old && old.code !== code) await hoqJamLeave();
@@ -8220,64 +8730,115 @@ function hoqJamTick() {
 
 // The Jam card in Social. `root`: the panel while it's still being built (not in
 // the page yet, so a page-wide lookup finds nothing).
-function hoqJamRender(root) {
+function hoqJamRender(root, force) {
   const box = (root || document).querySelector('.hoq-jam-sec .hoq-jam');
   if (!box) return;
-  const s = hoqJamSess();
+  const s = hoqJamSess(), esc = hoqEsc;
   const msg = _jamMsg && Date.now() < _jamMsg.until ? _jamMsg.text : '';
+  const on = (sel, fn) => box.querySelectorAll(sel).forEach((b) => b.addEventListener('click', fn));
   if (!s) {
-    if (!box.querySelector('.hoq-jam-idle')) {
+    // Idle: start one, or join with a code or a link; invites and friends' jams below.
+    const offers = hoqJamOffers();
+    const key = 'idle|' + offers.map((o) => o.code + (o.invite ? 'i' : '')).join(',');
+    if (force || box.dataset.k !== key || !box.querySelector('.hoq-jam-idle')) {
+      const old = box.querySelector('.hoq-jam-input'), typed = old ? old.value : '';
+      box.dataset.k = key;
       box.innerHTML = '<div class="hoq-jam-idle">' +
-        '<div class="hoq-jam-pitch">Listen together, like Spotify’s Jam. Everyone who joins hears what you play, and anyone in it can add songs to the queue.</div>' +
-        '<div class="hoq-jam-row"><button type="button" class="hoq-pair-btn hoq-jam-start">Start a jam</button>' +
-        '<span class="hoq-jam-or">or join one</span><input class="hoq-jam-input" maxlength="7" placeholder="CODE" spellcheck="false" autocomplete="off">' +
-        '<button type="button" class="hoq-pair-linkbtn hoq-jam-join">Join</button></div>' +
-        '<div class="hoq-dc-hint hoq-jam-msg"></div></div>';
+        '<div class="hoq-jam-hero"><div class="hoq-jam-icon">' + hoqIc('users') + '</div><div class="hoq-jam-htext"><b>Listen together</b>' +
+        '<span>Start a jam and friends who join hear what you play, in sync. Anyone in it can add songs.</span></div></div>' +
+        '<button type="button" class="hoq-btn is-primary hoq-jam-start">' + hoqIc('play') + '<span>Start a jam</span></button>' +
+        '<div class="hoq-jam-or">or join one</div>' +
+        '<div class="hoq-jam-joinrow"><input class="hoq-jam-input" placeholder="Jam code or invite link" spellcheck="false" autocomplete="off">' +
+        '<button type="button" class="hoq-btn hoq-jam-join">Join</button></div>' +
+        (offers.length ? '<div class="hoq-jam-list"><em>Jams you can join</em>' + offers.map((o) =>
+          '<div class="hoq-jam-pick' + (o.invite ? ' is-invite' : '') + '">' + hoqJamAvatar(o.name, o.sc) +
+          '<span><b>' + esc(o.name) + '</b> ' + (o.invite ? 'invited you' : 'is hosting' + (o.title ? ' · ' + esc(o.title) : '')) + '</span>' +
+          '<button type="button" class="hoq-btn is-small is-primary hoq-jam-pickjoin" data-code="' + esc(o.code) + '">Join</button>' +
+          (o.invite ? '<button type="button" class="hoq-btn is-small is-ghost is-icon hoq-jam-dismiss" data-code="' + esc(o.code) + '" title="Dismiss the invite">' + hoqIc('x') + '</button>' : '') +
+          '</div>').join('') + '</div>' : '') +
+        '<div class="hoq-jam-msg"></div></div>';
       const inp = box.querySelector('.hoq-jam-input');
-      box.querySelector('.hoq-jam-start').addEventListener('click', () => hoqJamStart());
-      box.querySelector('.hoq-jam-join').addEventListener('click', () => hoqJamJoin(inp.value));
+      inp.value = typed;
+      on('.hoq-jam-start', () => hoqJamStart());
+      on('.hoq-jam-join', () => hoqJamJoin(inp.value));
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') hoqJamJoin(inp.value); });
+      on('.hoq-jam-pickjoin', (e) => hoqJamJoin(e.currentTarget.dataset.code));
+      on('.hoq-jam-dismiss', (e) => {
+        const c = e.currentTarget.dataset.code;
+        _jamInvGone.add(c);
+        _jamInvites = _jamInvites.filter((x) => x.code !== c);
+        hoqJamRender();
+      });
     }
     box.querySelector('.hoq-jam-msg').textContent = msg;
     return;
   }
   if (!_jam) {
-    box.innerHTML = '<div class="hoq-jam-head"><div class="hoq-jam-code">' + hoqEsc(s.code) + '</div><div class="hoq-jam-meta"><b>Jam</b><span>Connecting…</span></div>' +
-      '<div class="hoq-jam-btns"><button type="button" class="hoq-pair-linkbtn hoq-jam-leave">' + (s.host ? 'End jam' : 'Leave') + '</button></div></div>';
-    box.querySelector('.hoq-jam-leave').addEventListener('click', () => hoqJamLeave());
+    box.dataset.k = '';
+    box.innerHTML = '<div class="hoq-jam-top"><div class="hoq-jam-title"><b>Jam ' + esc(s.code) + '</b><span>Connecting…</span></div>' +
+      '<button type="button" class="hoq-btn is-small is-danger hoq-jam-leave">' + hoqIc('leave') + '<span>' + (s.host ? 'End jam' : 'Leave') + '</span></button></div>';
+    on('.hoq-jam-leave', () => hoqJamLeave());
     return;
   }
   const me = myId(), J = _jam, members = J.members || [], queue = J.queue || [], n = J.now;
   const hostM = members.find((m) => m.host) || { name: 'Someone' };
   const others = members.length - 1;
+  const quiet = (+J.hostAge || 0) > 45000;
   let status;
-  if (s.host) status = others ? (others === 1 ? '1 person is listening with you' : others + ' people are listening with you') : 'Share the code, friends join with it';
-  else if ((+J.hostAge || 0) > 45000) status = hoqEsc(hostM.name) + ' hasn’t been heard from in a bit…';
+  if (s.host) status = others ? (others === 1 ? '1 person is listening with you' : others + ' people are listening with you') : 'Invite friends to listen with you';
+  else if (quiet) status = esc(hostM.name) + ' hasn’t been heard from in a bit…';
   else if (!_jamGuest.following) status = 'You’re playing something else. <button type="button" class="hoq-jam-back">Back to the jam</button>';
-  else status = n ? (n.paused ? hoqEsc(hostM.name) + ' paused' : 'Listening with ' + hoqEsc(hostM.name)) : 'Waiting for ' + hoqEsc(hostM.name) + ' to play something';
-  const cover = (u) => hoqEsc(hoqSafeUrl(u)) || HOQ_LOGO;
-  const nowRow = n ? '<div class="hoq-dc-friend hoq-jam-now"><img class="hoq-dc-fcover" src="' + cover(n.cover) + '"><div class="hoq-dc-ftext"><b>' + hoqEsc(n.title) + '</b><span>' +
-    hoqEsc(n.artist) + '</span></div><span class="hoq-jam-tag">' + (n.paused ? 'Paused' : 'Now playing') + '</span></div>' : '';
-  const qRow = (q) => '<div class="hoq-dc-friend hoq-jam-item"><img class="hoq-dc-fcover" src="' + cover(q.cover) + '"><div class="hoq-dc-ftext"><b>' + hoqEsc(q.title) + '</b><span>' +
-    hoqEsc(q.artist) + ' · added by ' + (q.byId === me ? 'you' : hoqEsc(q.by)) + '</span></div>' +
-    (s.host ? '<button type="button" class="hoq-dc-along hoq-jam-playq" data-qid="' + (+q.qid) + '">Play now</button>' : '') +
-    (s.host || q.byId === me ? '<button type="button" class="hoq-jam-x" data-qid="' + (+q.qid) + '" title="Take it out">×</button>' : '') + '</div>';
+  else status = n ? (n.paused ? esc(hostM.name) + ' paused' : 'Listening with ' + esc(hostM.name)) : 'Waiting for ' + esc(hostM.name) + ' to play something';
+  // friends who are on now and not in it yet: one click invites them
+  const inIt = new Set(members.map((m) => m.id));
+  const canInvite = (window.__hoqFriendsLast || []).filter((f) => f && f.title && f.id !== me && !inIt.has(f.id)).slice(0, 6);
   const page = pageTrackInfo(), mineNow = hoqJamNowInfo();
+  const key = [J.code, J.v, quiet, _jamGuest.following, msg, canInvite.map((f) => f.id + (_jamInvited.has(J.code + '|' + f.id) ? '+' : '')).join(','),
+    page ? page.url : '', mineNow ? mineNow.url : ''].join('|');
+  if (!force && box.dataset.k === key) return;
+  box.dataset.k = key;
+  const cover = (u) => esc(hoqSafeUrl(u)) || HOQ_LOGO;
+  const nowRow = n
+    ? '<div class="hoq-jam-row is-now' + (n.paused ? ' is-paused' : '') + '"><img src="' + cover(n.cover) + '" alt=""><div class="hoq-jam-rt"><b>' + esc(n.title) + '</b><small>' + esc(n.artist) + '</small></div>' +
+      '<span class="hoq-eq" title="' + (n.paused ? 'Paused' : 'Playing') + '"><i></i><i></i><i></i></span></div>'
+    : '<div class="hoq-jam-empty">' + (s.host ? 'Play something and everyone in the jam hears it.' : 'Waiting for ' + esc(hostM.name) + ' to play something.') + '</div>';
+  const qRow = (q) => '<div class="hoq-jam-row"><img src="' + cover(q.cover) + '" alt=""><div class="hoq-jam-rt"><b>' + esc(q.title) + '</b><small>' +
+    esc(q.artist) + ' · added by ' + (q.byId === me ? 'you' : esc(q.by)) + '</small></div>' +
+    (s.host ? '<button type="button" class="hoq-btn is-small is-ghost is-icon hoq-jam-playq" data-qid="' + (+q.qid) + '" title="Play it now">' + hoqIc('play') + '</button>' : '') +
+    (s.host || q.byId === me ? '<button type="button" class="hoq-btn is-small is-ghost is-icon hoq-jam-x" data-qid="' + (+q.qid) + '" title="Take it out">' + hoqIc('x') + '</button>' : '') + '</div>';
   box.innerHTML =
-    '<div class="hoq-jam-head"><div class="hoq-jam-code" title="Friends join with this code">' + hoqEsc(J.code) + '</div>' +
-    '<div class="hoq-jam-meta"><b>' + (s.host ? 'Your jam' : hoqEsc(hostM.name) + '’s jam') + '</b><span>' + status + '</span></div>' +
-    '<div class="hoq-jam-btns"><button type="button" class="hoq-pair-linkbtn hoq-jam-copy">Copy invite</button>' +
-    '<button type="button" class="hoq-pair-linkbtn hoq-jam-leave">' + (s.host ? 'End jam' : 'Leave') + '</button></div></div>' +
-    '<div class="hoq-jam-people">' + members.map((m) => '<span class="hoq-jam-chip">' + hoqEsc(m.id === me ? 'You' : m.name) + (m.host ? '<em>host</em>' : '') + '</span>').join('') + '</div>' +
-    nowRow +
-    '<div class="hoq-jam-sub"><span>Up next</span>' + (s.host && queue.length ? '<button type="button" class="hoq-jam-skip">Play next now</button>' : '') + '</div>' +
-    '<div class="hoq-jam-q">' + (queue.length ? queue.map(qRow).join('') : '<div class="hoq-dc-hint">Nothing queued yet. Hit + on any track, or right-click it, to add it here.</div>') + '</div>' +
-    '<div class="hoq-jam-add">' + (mineNow ? '<button type="button" class="hoq-pair-linkbtn hoq-jam-addnow">+ Add what’s playing</button>' : '') +
-    (page && (!mineNow || page.url !== mineNow.url) ? '<button type="button" class="hoq-pair-linkbtn hoq-jam-addpage">+ Add this page’s track</button>' : '') + '</div>' +
-    (s.host ? '<label class="hoq-jam-open"><input type="checkbox"' + (localStorage.getItem('hoqJamOpen') !== '0' ? ' checked' : '') + '>Friends can join from Friends listening</label>' : '') +
-    '<div class="hoq-dc-hint hoq-jam-msg">' + hoqEsc(msg) + '</div>';
-  const on = (sel, fn) => box.querySelectorAll(sel).forEach((b) => b.addEventListener('click', fn));
-  on('.hoq-jam-copy', () => { hoqCopy('Join my jam on holdonquietly: Social, then Jam, code ' + J.code); hoqJamNote('Invite copied. Send it to your friends.'); });
+    '<div class="hoq-jam-top"><div class="hoq-jam-title"><b>' + (s.host ? 'Your jam' : esc(hostM.name) + '’s jam') + '</b><span>' + status + '</span></div>' +
+    '<button type="button" class="hoq-btn is-small is-danger hoq-jam-leave">' + hoqIc('leave') + '<span>' + (s.host ? 'End jam' : 'Leave') + '</span></button></div>' +
+    '<div class="hoq-jam-people">' + members.map((m) => hoqJamAvatar(m.id === me ? 'You' : m.name, m.sc, m.host ? 'is-host' : '')).join('') +
+    '<em>' + esc(members.map((m) => (m.id === me ? 'You' : m.name) + (m.host ? ' (host)' : '')).join(', ')) + '</em></div>' +
+    '<div class="hoq-jam-invite"><span><small>Code</small><b class="hoq-jam-code">' + esc(J.code) + '</b></span>' +
+    '<button type="button" class="hoq-btn is-small hoq-jam-copy" title="Copy a link friends click to join">' + hoqIc('link') + '<span>Copy invite link</span></button></div>' +
+    (canInvite.length ? '<div class="hoq-jam-list"><em>Friends on now</em>' + canInvite.map((f) => {
+      const sent = _jamInvited.has(J.code + '|' + f.id);
+      return '<div class="hoq-jam-pick">' + hoqJamAvatar(f.name || 'Someone', f.sc) + '<span><b>' + esc(f.name || 'Someone') + '</b>' + (f.title ? ' · ' + esc(f.title) : '') + '</span>' +
+        '<button type="button" class="hoq-btn is-small hoq-jam-inv' + (sent ? ' is-done' : '') + '" data-id="' + esc(f.id) + '"' + (sent ? ' disabled' : '') + '>' +
+        (sent ? hoqIc('check') + '<span>Invited</span>' : hoqIc('send') + '<span>Invite</span>') + '</button></div>';
+    }).join('') + '</div>' : '') +
+    '<div class="hoq-jam-sub"><span>Now playing</span></div>' + nowRow +
+    '<div class="hoq-jam-sub"><span>Up next' + (queue.length ? ' · ' + queue.length : '') + '</span>' +
+    (s.host && queue.length ? '<button type="button" class="hoq-btn is-small is-ghost hoq-jam-skip">' + hoqIc('skip') + '<span>Play next now</span></button>' : '') + '</div>' +
+    '<div class="hoq-jam-q">' + (queue.length ? queue.map(qRow).join('') : '<div class="hoq-jam-empty">Nothing queued yet. Add songs with the + on any track, or right-click one.</div>') + '</div>' +
+    '<div class="hoq-jam-add">' + (mineNow ? '<button type="button" class="hoq-btn is-small hoq-jam-addnow">' + hoqIc('plus') + '<span>Add what’s playing</span></button>' : '') +
+    (page && (!mineNow || page.url !== mineNow.url) ? '<button type="button" class="hoq-btn is-small hoq-jam-addpage">' + hoqIc('plus') + '<span>Add this page’s track</span></button>' : '') + '</div>' +
+    (s.host ? '<label class="hoq-jam-open"><span>Friends can see it and join from Friends listening</span><input type="checkbox" class="hoq-rp-sw"' + (localStorage.getItem('hoqJamOpen') !== '0' ? ' checked' : '') + '></label>' : '') +
+    '<div class="hoq-jam-msg">' + esc(msg) + '</div>';
+  on('.hoq-jam-copy', () => {
+    hoqCopy('Join my jam on holdonquietly: ' + hoqJamLink(J.code) + '\n(or in the app: Social → Jam → code ' + J.code + ')');
+    hoqJamNote('Invite link copied. Paste it to your friends.');
+  });
+  on('.hoq-jam-inv', async (e) => {
+    const b = e.currentTarget, to = b.dataset.id;
+    b.disabled = true;
+    const r = await hoqJamCall('invite', Object.assign(hoqJamAuth(s), { to }));
+    if (r.status === 200) { _jamInvited.add(J.code + '|' + to); hoqJamRender(null, true); return; }
+    b.disabled = false;
+    hoqJamNote(r.status === 404 ? 'They’re not on right now.' : r.status === 429 ? 'Slow down a sec, then try again.' : 'Couldn’t send the invite.');
+  });
   on('.hoq-jam-leave', () => hoqJamLeave());
   on('.hoq-jam-skip', () => { if (queue[0]) hoqJamPlay(queue[0]); });
   on('.hoq-jam-playq', (e) => { const q = queue.find((x) => x.qid === +e.currentTarget.dataset.qid); if (q) hoqJamPlay(q); });
@@ -9776,7 +10337,44 @@ var _goNoPathSince = 0;  // when the player bar last lost its song link
 var _scPressAt = 0, _ytRid = 0, _ytVarRule = null;
 const HOQ_YT_HOST = 'https://www.youtube-nocookie.com';
 const _goInfo = new Map();   // track path → { snip, want } | null (not a track) | 'wait'
+const _trackMeta = new Map(); // track path → { plays, likes, reposts, comments, genre, year } (same lookup)
 const _ytWait = new Map();
+
+// Plays, likes and the rest for a track, from the lookup hoqGoLookup makes anyway
+// (asked here if nothing has asked yet). null until it's known.
+function hoqTrackMeta(path) {
+  if (!path || !hoqHasHost()) return null;
+  const m = _trackMeta.get(path);
+  if (m) return m;
+  if (_goInfo.get(path) === undefined) { try { hoqGoLookup(path); } catch (e) {} }
+  return null;
+}
+
+// A SoundCloud profile's avatar and name, for Friends listening (friends send only
+// their profile link). Asked once per profile; null until known.
+const _scUsers = new Map();   // profile url → { avatar, name } | null | 'wait'
+function hoqScUser(url, then) {
+  // the PC only: SoundCloud's API doesn't answer the phone site's address
+  if (!hoqHasHost()) return null;
+  const u = hoqSafeUrl(url).replace(/\/+$/, '');
+  if (!/^https:\/\/(www\.)?soundcloud\.com\/[^/?#]+$/i.test(u)) return null;
+  const v = _scUsers.get(u);
+  if (v !== undefined) return v === 'wait' ? null : v;
+  const cid = hoqPfClientId();
+  if (!cid) return null;
+  _scUsers.set(u, 'wait');
+  const opts = {};
+  try { opts.signal = AbortSignal.timeout(10000); } catch (e) {}
+  fetch('https://api-v2.soundcloud.com/resolve?url=' + encodeURIComponent(u) + '&client_id=' + cid, opts)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      const res = j && j.kind === 'user' ? { avatar: hoqSafeUrl(j.avatar_url || ''), name: String(j.username || '') } : null;
+      _scUsers.set(u, res);
+      if (res && then) then(res);
+    })
+    .catch(() => _scUsers.set(u, null));
+  return null;
+}
 
 function hoqGoOn() { try { return localStorage.getItem('hoqGoYT') !== '0'; } catch (e) { return true; } }
 // The song in SoundCloud's own bar (npPublicUrl would answer with a refused Go+ song
@@ -9811,6 +10409,13 @@ function hoqGoLookup(path) {
       if (t && t.kind === 'track') {
         const tc = (t.media && t.media.transcodings) || [];
         res = { snip: tc.length ? tc.every((x) => x && x.snipped) : t.policy === 'SNIP', want: hoqGoWant(t) };
+        // the same answer has what the Social tab's Now playing card shows under the title
+        _trackMeta.set(path, {
+          plays: +t.playback_count || 0, likes: +t.likes_count || 0, reposts: +t.reposts_count || 0, comments: +t.comment_count || 0,
+          genre: String(t.genre || '').trim().slice(0, 40),
+          year: String(t.release_date || t.display_date || t.created_at || '').slice(0, 4),
+        });
+        if (_trackMeta.size > 300) _trackMeta.delete(_trackMeta.keys().next().value);
       }
       _goInfo.set(path, res);
       if (_goInfo.size > 300) _goInfo.delete(_goInfo.keys().next().value);
@@ -11521,6 +12126,8 @@ function boot() {
   setInterval(() => { try { mountDiscordActions(); } catch (e) {} }, 1000);
   // Discord Rich Presence + live activity-card updates.
   setInterval(() => { try { rpcTick(); updateDiscordActivity(); } catch (e) {} }, 3000);
+  // the Social tab's progress bars (yours and friends'), only while it's open
+  setInterval(() => { try { if (document.querySelector('#hoq-discord.open')) { hoqNpProgress(); hoqFriendsTick(); } } catch (e) {} }, 1000);
 }
 
 // ---------------------------------------------------------------------------

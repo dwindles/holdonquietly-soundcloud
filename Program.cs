@@ -113,6 +113,12 @@ class Program
     [STAThread]
     static void Main()
     {
+        // A holdonquietly:// link (a jam invite) started this: if the app is already
+        // open, the link goes to it and this process stops here (no second window).
+        string link = LinkArg();
+        if (link != null && HandOffLink(link)) return;
+        pendingLink = link;
+        RegisterUrlScheme();
         // Give the process a stable app identity so Windows' "now playing" flyout
         // shows the app instead of "Unknown app".
         try { SetCurrentProcessExplicitAppUserModelID("holdonquietly.desktop.app"); } catch { }
@@ -214,6 +220,110 @@ class Program
     static void ShowFromTray()
     {
         try { win.Show(); win.WindowState = WindowState.Normal; win.Activate(); } catch { }
+    }
+
+    // ===== holdonquietly:// links (jam invites) =====
+    // A jam invite link (sc.holdonquietly.com/jam/ABC234) opens a page that hands
+    // holdonquietly://jam/ABC234 to Windows, which starts this exe with it. If the
+    // app is already running, that second process passes the link over a named pipe
+    // and quits. Only jam links are understood; anything else is ignored.
+    const string URL_SCHEME = "holdonquietly";
+    static string pendingLink;   // the link this launch started with, opened once the page is up
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int dwProcessId);
+
+    static string LinkArg()
+    {
+        foreach (var a in Environment.GetCommandLineArgs().Skip(1))
+            if (a.StartsWith(URL_SCHEME + "://", StringComparison.OrdinalIgnoreCase)) return a.Length > 300 ? a.Substring(0, 300) : a;
+        return null;
+    }
+
+    // One pipe per data folder, so a test copy (HOQ_DATADIR) never takes the app's links.
+    static string LinkPipeName()
+    {
+        string d = Environment.GetEnvironmentVariable("HOQ_DATADIR");
+        if (string.IsNullOrWhiteSpace(d)) d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SoundCloudApp");
+        string full;
+        try { full = Path.GetFullPath(d).TrimEnd('\\').ToLowerInvariant(); } catch { full = d.ToLowerInvariant(); }
+        string h = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(Environment.UserName + "|" + full))).Substring(0, 20);
+        return "holdonquietly-link-" + h;
+    }
+
+    // true: the running app took the link
+    static bool HandOffLink(string link)
+    {
+        try
+        {
+            using var c = new NamedPipeClientStream(".", LinkPipeName(), PipeDirection.Out);
+            c.Connect(800);
+            try { AllowSetForegroundWindow(-1); } catch { }   // let it come to the front
+            var b = Encoding.UTF8.GetBytes(link);
+            c.Write(b, 0, b.Length);
+            c.Flush();
+            return true;
+        }
+        catch { return false; }
+    }
+
+    static async Task LinkServerLoop()
+    {
+        string name = LinkPipeName();
+        int fails = 0;
+        while (fails < 20)
+        {
+            try
+            {
+                using var s = new NamedPipeServerStream(name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                await s.WaitForConnectionAsync();
+                var buf = new byte[400];
+                int n = 0, r;
+                while (n < buf.Length && (r = await s.ReadAsync(buf, n, buf.Length - n)) > 0) n += r;
+                string link = Encoding.UTF8.GetString(buf, 0, n).Trim();
+                await win.Dispatcher.InvokeAsync(() => OpenLink(link, true));
+                fails = 0;
+            }
+            catch (Exception ex) { fails++; Log("link pipe: " + ex.GetType().Name); await Task.Delay(1000); }
+        }
+    }
+
+    static void OpenLink(string link, bool raise)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(link ?? "", @"^holdonquietly://jam/([A-HJ-NP-Z2-9]{6})/?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (!m.Success) { Log("link ignored"); return; }
+        string code = m.Groups[1].Value.ToUpperInvariant();
+        Log("link: jam " + code);
+        if (raise) try { if (!win.IsVisible || win.WindowState == WindowState.Minimized) ShowFromTray(); else win.Activate(); } catch { }
+        try { _ = wv?.CoreWebView2?.ExecuteScriptAsync("window.__hoqOpenLink && window.__hoqOpenLink('jam'," + JsonSerializer.Serialize(code) + ")"); } catch { }
+    }
+
+    // The page is up: a link this launch started with can go to it now.
+    static void OpenPendingLink()
+    {
+        if (pendingLink == null) return;
+        string l = pendingLink; pendingLink = null;
+        OpenLink(l, false);
+    }
+
+    // Windows opens holdonquietly:// links with this exe. Only the released app (one
+    // file, no HOQ_DATADIR): a test copy or a dev build taking over the links would
+    // open them in the wrong app, the way the Start-menu pin once pointed at a dev build.
+    static void RegisterUrlScheme()
+    {
+        if (IsTestCopy || File.Exists(Path.Combine(AppContext.BaseDirectory, "holdonquietly.dll"))) return;
+        try
+        {
+            string exe = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(exe)) return;
+            string cmd = "\"" + exe + "\" \"%1\"";
+            using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + URL_SCHEME);
+            using var c = k.CreateSubKey(@"shell\open\command");
+            if ((c.GetValue("") as string) == cmd && (k.GetValue("URL Protocol") as string) != null) return;   // already this exe
+            k.SetValue("", "URL:holdonquietly");
+            k.SetValue("URL Protocol", "");
+            using (var ic = k.CreateSubKey("DefaultIcon")) ic.SetValue("", "\"" + exe + "\",0");
+            c.SetValue("", cmd);
+        }
+        catch { }
     }
 
     // Read an embedded resource as text (null if missing). Used so a lone .exe
@@ -478,6 +588,7 @@ class Program
         _ = FriendsLoop();          // poll the shared friends backend
         _ = ReadWebhook();          // warm the cache, so a later failed read still has a URL
         _ = FeedLoop();             // poll the community feed
+        _ = LinkServerLoop();       // holdonquietly:// links from a second launch (jam invites)
         LastFm.Load(userData);      // restore a saved Last.fm session if there is one
         // hoq account (holdonquietly.com): separate from the SoundCloud sign-in.
         HoqAccount.RunJs = js => win.Dispatcher.InvokeAsync(() => { try { _ = wv.CoreWebView2.ExecuteScriptAsync(js); } catch { } });
@@ -596,12 +707,13 @@ class Program
     static bool IsTestCopy => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("HOQ_DATADIR"));
 
     static async Task PostPresence(string id, string name, string sc, string title, string artist, string cover,
-        string url = "", int pos = 0, int dur = 0, bool paused = false, double rate = 1, string jam = "")
+        string url = "", int pos = 0, int dur = 0, bool paused = false, double rate = 1, string jam = "", string ik = "")
     {
         if (string.IsNullOrEmpty(id) || BackendSilent) return;
         try
         {
-            string payload = JsonSerializer.Serialize(new { id, name, sc, title, artist, cover, url, pos, dur, paused, rate, jam });
+            // ik: the app's private key for collecting jam invites (the server never lists it)
+            string payload = JsonSerializer.Serialize(new { id, name, sc, title, artist, cover, url, pos, dur, paused, rate, jam, ik });
             await http.PostAsync(BACKEND + "/presence", new StringContent(payload, Encoding.UTF8, "application/json"));
         }
         catch { }
@@ -868,7 +980,7 @@ class Program
     // jam:req:{rid,op,body} and hears back window.__hoqJamRes(rid, status, json).
     // jam:watch keeps one long-poll open on the jam and hands each change to
     // window.__hoqJam(state); {"ended":true,...} when it's over for this app.
-    static readonly string[] JAM_OPS = { "start", "join", "add", "remove", "now", "leave", "end" };
+    static readonly string[] JAM_OPS = { "start", "join", "add", "remove", "now", "leave", "end", "invite", "invites" };
     static System.Threading.CancellationTokenSource jamWatch;
 
     static async Task JamRequest(string json)
@@ -1625,10 +1737,56 @@ class Program
         catch { }
     }
 
-    static async Task AcctSave(string name)
+    // The page sends who is signed in now: {"name":"<profile slug>","user":"<display name>",
+    // "avatar":"https://…","url":"https://soundcloud.com/<slug>"} (an older page sent a
+    // bare name). The name is also the file name; the rest is public profile info,
+    // kept beside the sealed login so the list can show a picture and a real name.
+    static (string name, string meta) AcctWho(string arg)
     {
+        arg = (arg ?? "").Trim();
+        if (!arg.StartsWith("{")) return (arg, null);
         try
         {
+            using var d = JsonDocument.Parse(arg);
+            var r = d.RootElement;
+            string name = Prop(r, "name").Trim();
+            if (name.Length == 0 || name.Length > 80) return ("", null);
+            string av = Prop(r, "avatar"), url = Prop(r, "url");
+            var meta = new { user = Prop(r, "user").Trim(), avatar = av.StartsWith("https://") ? av : "", url = url.StartsWith("https://soundcloud.com/") ? url : "" };
+            return (name, JsonSerializer.Serialize(meta));
+        }
+        catch { return ("", null); }
+    }
+
+    // Add another account: keep the one signed in now (when there is one), then sign out
+    // to SoundCloud's sign-in. Saving first is what stops the current login being lost.
+    static async Task AcctAdd(string arg)
+    {
+        var (name, _) = AcctWho(arg);
+        if (name.Length > 0) await AcctSave(arg);
+        AcctNew();
+    }
+
+    // Switch: {"to":"<saved name>","cur":{…who is signed in now…}}. The current login is
+    // saved again first, so whatever SoundCloud refreshed in it since isn't lost.
+    static async Task AcctGo(string json)
+    {
+        string to = "", cur = "";
+        try { using var d = JsonDocument.Parse(json); to = Prop(d.RootElement, "to"); if (d.RootElement.TryGetProperty("cur", out var c) && c.ValueKind == JsonValueKind.Object) cur = c.GetRawText(); }
+        catch { return; }
+        if (to.Length == 0) return;
+        var (name, _) = AcctWho(cur);
+        if (name.Length > 0 && !name.Equals(to, StringComparison.OrdinalIgnoreCase)) await AcctSave(cur);
+        AcctSwitch(to);
+    }
+
+    static async Task AcctSave(string arg)
+    {
+        var (name, meta) = AcctWho(arg);
+        if (name.Length == 0) return;
+        try
+        {
+            if (meta != null) File.WriteAllText(AcctFile(name, ".meta"), meta);
             var cm = wv.CoreWebView2.CookieManager;
             var cookies = await cm.GetCookiesAsync("https://soundcloud.com");
             var list = new List<object>();
@@ -1674,6 +1832,7 @@ class Program
     {
         try { File.Delete(AcctFile(name)); } catch { }
         try { File.Delete(AcctFile(name, ".json")); } catch { }
+        try { File.Delete(AcctFile(name, ".meta")); } catch { }
         AcctList();
     }
 
@@ -1690,7 +1849,19 @@ class Program
             var names = Directory.GetFiles(AcctDir(), "*.acct").Concat(Directory.GetFiles(AcctDir(), "*.json"))
                 .Select(p => Path.GetFileNameWithoutExtension(p)).Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray();
-            string json = JsonSerializer.Serialize(names);
+            // each with its public profile info when there is some (accounts saved from v1.6.46 on)
+            var list = names.Select(n =>
+            {
+                string user = "", avatar = "", url = "";
+                try
+                {
+                    string mf = AcctFile(n, ".meta");
+                    if (File.Exists(mf)) { using var md = JsonDocument.Parse(File.ReadAllText(mf)); user = Prop(md.RootElement, "user"); avatar = Prop(md.RootElement, "avatar"); url = Prop(md.RootElement, "url"); }
+                }
+                catch { }
+                return new { name = n, user, avatar, url };
+            }).ToArray();
+            string json = JsonSerializer.Serialize(list);
             win.Dispatcher.InvokeAsync(() => { try { _ = wv.CoreWebView2.ExecuteScriptAsync("window.__hoqAccounts && window.__hoqAccounts(" + json + ")"); } catch { } });
         }
         catch { }
@@ -1779,6 +1950,8 @@ class Program
         if (m != null && m.StartsWith("acct:remove:")) { AcctRemove(m.Substring(12)); return; }
         if (m == "acct:list") { AcctList(); return; }
         if (m == "acct:new") { AcctNew(); return; }
+        if (m != null && m.StartsWith("acct:add:")) { await AcctAdd(m.Substring(9)); return; }
+        if (m != null && m.StartsWith("acct:go:")) { await AcctGo(m.Substring(8)); return; }
         if (m != null && m.StartsWith("rpc:"))
         {
             try
@@ -1812,7 +1985,7 @@ class Program
                 if (string.IsNullOrEmpty(who)) who = Prop(r, "scName").Trim();
                 double rate = r.TryGetProperty("rate", out var rv) && rv.ValueKind == JsonValueKind.Number ? rv.GetDouble() : 1;
                 _ = PostPresence(Prop(r, "id"), who, Prop(r, "sc"), title, artist, cover,
-                    Prop(r, "url"), PropI(r, "pos"), PropI(r, "dur"), PropB(r, "paused"), rate, Prop(r, "jam"));
+                    Prop(r, "url"), PropI(r, "pos"), PropI(r, "dur"), PropB(r, "paused"), rate, Prop(r, "jam"), Prop(r, "ik"));
                 bool toastOn = r.TryGetProperty("rp", out var rp2) && rp2.ValueKind == JsonValueKind.Object && PropBool(rp2, "toast", false);
                 SongToast.MaybeShow(title, artist, cover, toastOn, PropB(r, "paused"));
                 ThumbBar.SetPlaying(!string.IsNullOrEmpty(title) && !PropB(r, "paused"));
@@ -1845,7 +2018,7 @@ class Program
         if (m == "dcwidget") { _ = DcWidget(); return; }
         if (m == "update:apply") { Updater.ApplyAndRestart?.Invoke(); return; }
         if (m == "update:check") { Updater.CheckNow(); return; }   // the header's "Check for updates"
-        if (m == "update:status") { Updater.PageReady(); return; }   // the page has loaded: its update toasts can show now
+        if (m == "update:status") { Updater.PageReady(); OpenPendingLink(); return; }   // the page has loaded: its update toasts (and a link this launch started with) can go now
         if (m != null && m.StartsWith("jam:req:")) { _ = JamRequest(m.Substring(8)); return; }
         if (m != null && m.StartsWith("jam:watch:")) { JamWatch(m.Substring(10)); return; }
         if (m == "jam:unwatch") { JamWatch(null); return; }

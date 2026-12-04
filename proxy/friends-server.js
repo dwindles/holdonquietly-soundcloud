@@ -112,6 +112,22 @@ function newJamCode() {
   }
 }
 const newKey = () => crypto.randomBytes(18).toString('base64url');
+
+// Invites: someone in a jam asks a friend who's on right now to come in. The friend's
+// app collects them with the private key it sends along with its presence (ik), so
+// an id seen in the friends list isn't enough to read anyone's invites. An invite
+// carries the code, so it works even when the host keeps the jam off the friends list.
+const invites = new Map();                       // presence id -> [{ code, from, sc, fromId, at }]
+const INVITE_TTL = 15 * 60 * 1000, MAX_INVITES = 8;
+const allowInvite = limiter(30, 10 * 60 * 1000);
+const inviteKey = (v) => (typeof v === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(v) ? v : '');
+function liveInvites(id) {
+  const now = Date.now();
+  const list = (invites.get(id) || []).filter((iv) => now - iv.at < INVITE_TTL && jams.has(iv.code) && !jams.get(iv.code).members.has(id));
+  if (list.length) invites.set(id, list); else invites.delete(id);
+  return list;
+}
+setInterval(() => { for (const id of [...invites.keys()]) liveInvites(id); }, 60 * 1000).unref();
 function jamTrack(t) {
   if (!t || typeof t !== 'object') return null;
   const u = scUrl(t.url), title = s(t.title, 200).trim();
@@ -183,6 +199,17 @@ function jamRoute(req, res, ip) {
     res.on('close', () => { clearTimeout(timer); c.j.waiters.delete(done); });
     return;
   }
+  // GET /jam/peek?code: what the invite page shows (whose jam, how many are in,
+  // what's on). Anyone with the code can join anyway; counted like joins, so it's
+  // no way to guess codes either.
+  if (req.method === 'GET' && u.pathname === '/jam/peek') {
+    if (!allowJamJoin(ip)) return send(res, 429, { error: 'slow down' });
+    const j = jams.get(jamCode(u.searchParams.get('code')));
+    if (!j) return send(res, 404, { error: 'no jam', ended: true });
+    const host = j.members.get(j.host);
+    return send(res, 200, { code: j.code, host: host ? host.name : 'Someone', members: j.members.size,
+      now: j.now ? { title: j.now.t.title, artist: j.now.t.artist, cover: j.now.t.cover } : null });
+  }
   if (req.method !== 'POST') { res.writeHead(404); return res.end(); }
   const op = u.pathname.slice('/jam/'.length);
   if (op === 'start' && !allowJamStart(ip)) return send(res, 429, { error: 'slow down' });
@@ -204,6 +231,14 @@ function jamRoute(req, res, ip) {
         members: new Map([[id, { name, sc, key, ts: Date.now() }]]) };
       jams.set(code, j);
       return send(res, 200, { code, key, state: jamView(j) });
+    }
+
+    if (op === 'invites') {
+      // { id, ik }: the jams friends have invited this app to, newest first. A wrong
+      // or missing key gets the same empty answer as having none.
+      const p = presences.get(id), ik = inviteKey(d.ik);
+      if (!id || !ik || !p || p.ik !== ik) return send(res, 200, { invites: [] });
+      return send(res, 200, { invites: liveInvites(id).map((iv) => ({ code: iv.code, from: iv.from, sc: iv.sc, at: iv.at })).reverse() });
     }
 
     if (op === 'join') {
@@ -258,6 +293,17 @@ function jamRoute(req, res, ip) {
       if (moved) jamTouch(j);
       return send(res, 200, { ok: true, v: j.v });
     }
+    if (op === 'invite') {
+      // anyone in the jam can ask a friend who's on now
+      const to = s(d.to, 64);
+      if (!to || to === c.id || !presences.has(to)) return send(res, 404, { error: 'not on' });
+      if (j.members.has(to)) return send(res, 200, { ok: true, already: true });
+      if (!allowInvite(ip)) return send(res, 429, { error: 'slow down' });
+      const list = liveInvites(to).filter((iv) => iv.code !== j.code);
+      list.push({ code: j.code, from: m.name, sc: m.sc, fromId: c.id, at: Date.now() });
+      invites.set(to, list.slice(-MAX_INVITES));
+      return send(res, 200, { ok: true });
+    }
     if (op === 'leave' || op === 'end') {
       if (isHost) { jamEnd(j.code); return send(res, 200, { ok: true, ended: true }); }
       if (op === 'end') return send(res, 403, { error: 'host only' });
@@ -293,6 +339,7 @@ const server = http.createServer((req, res) => {
               cover: url(d.cover, 400), url: scUrl(d.url),
               pos: num(d.pos, 0, 86400, 0), dur: num(d.dur, 0, 86400, 0), paused: d.paused === true, rate: num(d.rate, 0.5, 1.5, 1),
               jam: jamCode(d.jam),   // the jam this person hosts, so friends can join from the list
+              ik: inviteKey(d.ik),   // private: what this app shows to collect its jam invites (never listed)
               ts: Date.now(),
             });
           }
