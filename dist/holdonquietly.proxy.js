@@ -8111,6 +8111,308 @@ function addQueueButtons(d) {
   });
 }
 
+// ---- Tiles (Library grid, Discover) ----
+// SoundCloud puts like / follow / more on the cover, over the picture, on hover.
+// Those go, and a small row under the title does more: like, add to Next up, add
+// to playlist, play in Discord, more. The buttons drive SoundCloud's own (like, and
+// the items of its More menu), so what they do is what SoundCloud does. PC only:
+// the phone has its own tiles.
+function addTileActions(d) {
+  if (document.documentElement.classList.contains('hoq-mobile') || !hoqHasHost()) return;
+  let tiles;
+  try { tiles = d.querySelectorAll('.playableTile'); } catch (e) { return; }
+  if (!document.getElementById('hoq-ta-style')) {
+    const st = document.createElement('style');
+    st.id = 'hoq-ta-style';
+    st.textContent =
+      '.playableTile.hoq-ta-on .playableTile__actions{opacity:0!important;pointer-events:none!important}' +
+      '.hoq-ta{display:flex;align-items:center;gap:2px;margin:5px 0 0 -5px}' +
+      '.hoq-ta-b{width:26px;height:26px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;background:transparent;color:#9b9ba3;cursor:pointer;' +
+      'transition:background .12s ease,color .12s ease}' +
+      '.hoq-ta-b:hover{background:rgba(255,255,255,0.09);color:#fff}' +
+      '.hoq-ta-b svg{width:15px;height:15px}' +
+      '.hoq-ta-b.is-on{color:var(--sc-accent,#ff5500)}.hoq-ta-b.is-on svg{fill:currentColor}' +
+      '.hoq-ta-b.is-done{color:#7fd99b}.hoq-ta-b.is-fail{color:#e5484d}';
+    document.head.appendChild(st);
+  }
+  tiles.forEach((t) => {
+    if (t.querySelector('.hoq-ta')) { hoqTileSync(t); return; }
+    const desc = t.querySelector('.playableTile__description');
+    if (!desc || !t.querySelector('.playableTile__actions .sc-button-more')) return;
+    let info = null;
+    for (const a of t.querySelectorAll('a[href]')) { info = trackLinkInfo(a); if (info) break; }
+    const row = d.createElement('div');
+    row.className = 'hoq-ta';
+    const b = (cls, ic, title) => '<button type="button" class="hoq-ta-b ' + cls + '" title="' + title + '">' + hoqIc(ic) + '</button>';
+    row.innerHTML = (t.querySelector('.playableTile__actions .sc-button-like') ? b('hoq-ta-like', 'heart', 'Like') : '') +
+      b('hoq-ta-next', 'queue', 'Add to Next up') + (info ? b('hoq-ta-set', 'list', 'Add to playlist') : '') +
+      (info ? b('hoq-ta-dc', 'discord', 'Play in Discord') : '') + b('hoq-ta-more', 'more', 'More');
+    desc.appendChild(row);
+    t.classList.add('hoq-ta-on');
+    const flash = (btn, ok, title) => {
+      btn.classList.add(ok ? 'is-done' : 'is-fail');
+      const was = btn.title; btn.title = title;
+      setTimeout(() => { btn.classList.remove('is-done', 'is-fail'); btn.title = was; }, 1600);
+    };
+    row.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.hoq-ta-b');
+      if (!btn) return;
+      e.preventDefault(); e.stopPropagation();
+      const their = (sel) => t.querySelector('.playableTile__actions ' + sel);
+      if (btn.classList.contains('hoq-ta-like')) { const l = their('.sc-button-like'); if (l) { l.click(); setTimeout(() => hoqTileSync(t), 300); } }
+      else if (btn.classList.contains('hoq-ta-next')) flash(btn, await hoqTileMenu(t, '.addToNextUp, .sc-button-queue'), 'Added to Next up');
+      else if (btn.classList.contains('hoq-ta-set')) { if (!await hoqTileMenu(t, '.sc-button-addtoset')) flash(btn, false, 'Sign in to add to a playlist'); }
+      else if (btn.classList.contains('hoq-ta-dc')) { if (info && queueTrack(info)) flash(btn, true, 'Queued in Discord'); }
+      else if (btn.classList.contains('hoq-ta-more')) { const m = their('.sc-button-more'); if (m) m.click(); }
+    });
+    hoqTileSync(t);
+  });
+}
+// Our heart follows SoundCloud's.
+function hoqTileSync(t) {
+  const theirs = t.querySelector('.playableTile__actions .sc-button-like'), ours = t.querySelector('.hoq-ta-like');
+  if (theirs && ours) {
+    const on = theirs.classList.contains('sc-button-selected');
+    ours.classList.toggle('is-on', on);
+    ours.title = on ? 'Liked' : 'Like';
+  }
+}
+// Open the tile's More menu and press one of its items. false when it isn't there
+// (the menu is closed again).
+async function hoqTileMenu(t, sel) {
+  const more = t.querySelector('.playableTile__actions .sc-button-more');
+  if (!more) return false;
+  more.click();
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 40));
+    const menu = document.querySelector('.dropdownMenu');
+    const item = menu && menu.querySelector(sel);
+    if (item) { item.click(); setTimeout(() => { if (document.querySelector('.dropdownMenu')) document.body.click(); }, 60); return true; }
+  }
+  document.body.click();
+  return false;
+}
+
+// ---- Library extras (PC) ----
+// A "Friends' likes" tab in the Library, and Play all / Shuffle over Likes.
+function hoqLibraryExtras() {
+  if (window.top !== window || document.documentElement.classList.contains('hoq-mobile') || !hoqHasHost()) return;
+  hoqFlTab();
+  hoqLikesTools();
+}
+
+// Likes: play the list from the top, or shuffled. SoundCloud plays on through the
+// list it was started from, so pressing the first song's play is "play all".
+function hoqLikesTools() {
+  const top = document.querySelector('.collectionSection__top');
+  if (!top || top.querySelector('.hoq-lt')) return;
+  const head = top.querySelector('.collectionSection__subHeading');
+  if (!head) return;
+  if (!document.getElementById('hoq-lt-style')) {
+    const st = document.createElement('style');
+    st.id = 'hoq-lt-style';
+    st.textContent = '.hoq-lt{display:inline-flex;gap:8px;margin-left:16px;flex:none}' +
+      '.hoq-lt-b{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px;border:0;border-radius:99px;cursor:pointer;' +
+      'font:600 13px Inter,-apple-system,"Segoe UI",Arial,sans-serif;background:rgba(255,255,255,0.09);color:#f1f1f3}' +
+      '.hoq-lt-b:hover{background:rgba(255,255,255,0.15)}.hoq-lt-b svg{width:15px;height:15px}' +
+      '.hoq-lt-b.is-main{background:var(--sc-accent,#ff5500);color:#fff}.hoq-lt-b.is-main:hover{background:color-mix(in srgb,var(--sc-accent,#ff5500) 88%,#fff)}';
+    document.head.appendChild(st);
+  }
+  const box = document.createElement('div');
+  box.className = 'hoq-lt';
+  box.innerHTML = '<button type="button" class="hoq-lt-b is-main" data-a="play">' + hoqIc('play') + '<span>Play all</span></button>' +
+    '<button type="button" class="hoq-lt-b" data-a="shuffle">' + hoqIc('shuffle') + '<span>Shuffle</span></button>';
+  head.after(box);
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('.hoq-lt-b');
+    if (!b) return;
+    const scope = top.closest('.collectionSection') || top.closest('.l-main') || document;
+    const btns = [...scope.querySelectorAll('.playableTile__playButton .sc-button-play, .soundList__item .sc-button-play, .soundBadge .sc-button-play, .trackItem .sc-button-play')];
+    if (!btns.length) return;
+    const shuffle = b.dataset.a === 'shuffle';
+    const sh = document.querySelector('.playControls .shuffleControl');
+    const shOn = () => !!(sh && /m-shuffling|sc-button-selected/.test(sh.className));
+    if (!shuffle && shOn()) sh.click();
+    const p = shuffle ? btns[Math.floor(Math.random() * btns.length)] : btns[0];
+    if (!p.classList.contains('sc-button-pause')) p.click();
+    if (shuffle) { await new Promise((r) => setTimeout(r, 400)); if (sh && !shOn()) sh.click(); }
+  });
+}
+
+// Friends' likes: songs the people you follow liked lately that you haven't, most
+// shared first. From SoundCloud's own API with the page's sign-in: who you follow
+// (the latest 40), their last 20 likes each, your likes to leave out. Kept for half
+// an hour (hoqFlCache); Refresh asks again. A test copy (signed out) can set
+// localStorage.hoqFlAs to a profile link to see someone else's.
+let _fl = { state: 'idle', items: [] }, _flPath = '', _flWasActive = null;
+function hoqFlTab() {
+  const nav = document.querySelector('.l-nav .collectionNav');
+  const on = document.documentElement.classList.contains('hoq-fl-on');
+  if (!nav) { if (on) hoqFlClose(); return; }
+  if (on && location.pathname !== _flPath) hoqFlClose();
+  if (nav.querySelector('.hoq-fl-tab')) return;
+  const li = document.createElement('li');
+  li.className = 'g-tabs-item hoq-fl-tab';
+  li.innerHTML = '<a class="g-tabs-link" href="/you/library">Friends’ likes</a>';
+  // its icon, the way the other tabs get theirs (--hoq-ni, a mask)
+  li.querySelector('a').style.setProperty('--hoq-ni', 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + HOQ_IC_LINE.users + '</svg>') + '")');
+  const likes = nav.querySelector('.networkTabs__likes');
+  nav.insertBefore(li, likes ? likes.nextSibling : null);
+  li.querySelector('a').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); hoqFlOpen(); }, true);
+  // any other tab leaves it (Overview doesn't change the page address, so watch the clicks)
+  nav.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a && !a.closest('.hoq-fl-tab')) hoqFlClose(); }, true);
+}
+function hoqFlOpen() {
+  const main = document.querySelector('.l-collection .l-main');
+  if (!main) return;
+  _flPath = location.pathname;
+  if (!document.getElementById('hoq-fl-style')) {
+    const st = document.createElement('style');
+    st.id = 'hoq-fl-style';
+    st.textContent =
+      'html.hoq-fl-on .l-collection .l-main > :not(#hoq-fl){display:none!important}' +
+      '#hoq-fl{padding:4px 0 40px;font-family:Inter,-apple-system,"Segoe UI",Arial,sans-serif;color:#e8e8ec}' +
+      '#hoq-fl .hd{display:flex;align-items:flex-end;gap:16px;margin-bottom:16px}#hoq-fl .hd>div{flex:1;min-width:0}' +
+      '#hoq-fl h2{margin:0 0 4px;font-size:24px;font-weight:800;color:#fff;letter-spacing:-.2px}#hoq-fl .hd p{margin:0;color:#a3a3ab;font-size:13px}' +
+      '#hoq-fl .bt{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px;border:0;border-radius:99px;cursor:pointer;flex:none;' +
+      'font:600 13px Inter,-apple-system,"Segoe UI",Arial,sans-serif;background:rgba(255,255,255,0.09);color:#f1f1f3}#hoq-fl .bt:hover{background:rgba(255,255,255,0.15)}' +
+      '#hoq-fl .bt.is-main{background:var(--sc-accent,#ff5500);color:#fff}#hoq-fl .bt svg{width:15px;height:15px}' +
+      '#hoq-fl .msg{padding:40px 0;color:#a3a3ab;font-size:14px}' +
+      '#hoq-fl .row{display:grid;grid-template-columns:28px 48px minmax(0,1.4fr) minmax(0,1fr) 48px auto;align-items:center;gap:14px;padding:8px 10px;border-radius:10px;cursor:pointer}' +
+      '#hoq-fl .row:hover{background:rgba(255,255,255,0.05)}#hoq-fl .n{color:#8d8d95;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}' +
+      '#hoq-fl .row img{width:48px;height:48px;border-radius:6px;object-fit:cover;background:rgba(255,255,255,0.06)}' +
+      '#hoq-fl .t{min-width:0;display:flex;flex-direction:column;gap:2px}#hoq-fl .t b{color:#fff;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '#hoq-fl .t span,#hoq-fl .by{color:#a3a3ab;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#hoq-fl .by b{color:#d8d8dd;font-weight:600}' +
+      '#hoq-fl .d{color:#8d8d95;font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}' +
+      '#hoq-fl .ac{display:flex;gap:2px}#hoq-fl .ac button{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#b8b8bf;cursor:pointer}' +
+      '#hoq-fl .ac button:hover{background:rgba(255,255,255,0.1);color:#fff}#hoq-fl .ac svg{width:16px;height:16px}#hoq-fl .ac .is-done{color:#7fd99b}' +
+      '#hoq-fl .row:hover .pl{background:var(--sc-accent,#ff5500);color:#fff}';
+    document.head.appendChild(st);
+  }
+  // our tab looks current while it's open; the page's own one comes back after
+  const links = [...document.querySelectorAll('.collectionNav .g-tabs-link')];
+  _flWasActive = links.find((a) => a.classList.contains('active') && !a.closest('.hoq-fl-tab')) || _flWasActive;
+  links.forEach((a) => a.classList.toggle('active', !!a.closest('.hoq-fl-tab')));
+  document.documentElement.classList.add('hoq-fl-on');
+  let box = document.getElementById('hoq-fl');
+  if (!box) { box = document.createElement('div'); box.id = 'hoq-fl'; main.prepend(box); }
+  hoqFlRender();
+  hoqFlLoad(false);
+}
+function hoqFlClose() {
+  document.documentElement.classList.remove('hoq-fl-on');
+  const box = document.getElementById('hoq-fl');
+  if (box) box.remove();
+  const ours = document.querySelector('.collectionNav .hoq-fl-tab .g-tabs-link');
+  if (ours) ours.classList.remove('active');
+  if (_flWasActive && _flWasActive.isConnected && !document.querySelector('.collectionNav .g-tabs-link.active')) _flWasActive.classList.add('active');
+  _flWasActive = null;
+}
+async function hoqFlLoad(force) {
+  if (_fl.state === 'loading') return;
+  if (!force) {
+    try {
+      const c = JSON.parse(localStorage.getItem('hoqFlCache') || 'null');
+      if (c && Array.isArray(c.items) && Date.now() - c.at < 30 * 60 * 1000 && c.as === (localStorage.getItem('hoqFlAs') || '')) { _fl = Object.assign({ state: 'done' }, c); hoqFlRender(); return; }
+    } catch (e) {}
+  }
+  const cid = hoqPfClientId();
+  if (!cid) { _fl = { state: 'error', err: 'SoundCloud is still loading. Try again in a moment.', items: [] }; hoqFlRender(); return; }
+  _fl = { state: 'loading', items: [] };
+  hoqFlRender();
+  const tok = hoqScAuth(), as = localStorage.getItem('hoqFlAs') || '';
+  const get = (u) => {
+    const opts = !as && tok ? { headers: { Authorization: 'OAuth ' + tok } } : {};
+    try { opts.signal = AbortSignal.timeout(12000); } catch (e) {}
+    return fetch((u.startsWith('http') ? u : 'https://api-v2.soundcloud.com' + u) + (u.includes('?') ? '&' : '?') + 'client_id=' + cid, opts)
+      .then((r) => { if (r.status === 429) throw new Error('busy'); return r.ok ? r.json() : null; });
+  };
+  try {
+    const me = as ? await get('/resolve?url=' + encodeURIComponent(as)) : tok ? await get('/me') : null;
+    if (!me || !me.id) { _fl = { state: 'signin', items: [] }; hoqFlRender(); return; }
+    const fol = await get('/users/' + me.id + '/followings?limit=200');
+    const people = ((fol && fol.collection) || []).filter((u) => u && u.id).slice(0, 40);
+    // what you've liked already (your latest 1,000)
+    const mine = new Set();
+    let next = '/users/' + me.id + '/track_likes?limit=200';
+    for (let i = 0; i < 5 && next; i++) {
+      const p = await get(next);
+      for (const it of (p && p.collection) || []) if (it && it.track) mine.add(it.track.id);
+      next = p && p.next_href ? p.next_href : '';
+    }
+    const byId = new Map();
+    let k = 0, busy = false;
+    const worker = async () => {
+      while (k < people.length && !busy) {
+        const u = people[k++];
+        let p = null;
+        try { p = await get('/users/' + u.id + '/track_likes?limit=20'); } catch (e) { if (e.message === 'busy') busy = true; }
+        for (const it of (p && p.collection) || []) {
+          const t = it && it.track;
+          if (!t || !t.id || t.kind !== 'track' || mine.has(t.id) || (t.user && t.user.id === me.id) || !hoqSafeUrl(t.permalink_url)) continue;
+          let e = byId.get(t.id);
+          if (!e) {
+            e = { id: t.id, title: String(t.title || ''), artist: String((t.publisher_metadata && t.publisher_metadata.artist) || (t.user && t.user.username) || ''),
+              url: t.permalink_url, cover: hoqSafeUrl(String(t.artwork_url || (t.user && t.user.avatar_url) || '').replace('-large.', '-t200x200.')),
+              dur: Math.round((t.full_duration || t.duration || 0) / 1000), plays: +t.playback_count || 0, by: [], at: 0 };
+            byId.set(t.id, e);
+          }
+          if (!e.by.includes(u.username)) e.by.push(String(u.username || ''));
+          e.at = Math.max(e.at, Date.parse(it.created_at) || 0);
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    const items = [...byId.values()].sort((a, b) => b.by.length - a.by.length || b.at - a.at).slice(0, 120);
+    _fl = { state: 'done', items, at: Date.now(), n: people.length, as };
+    try { localStorage.setItem('hoqFlCache', JSON.stringify(_fl)); } catch (e) {}
+  } catch (e) {
+    _fl = { state: 'error', err: 'Couldn’t load it just now. Try again in a minute.', items: [] };
+  }
+  hoqFlRender();
+}
+function hoqFlRender() {
+  const box = document.getElementById('hoq-fl');
+  if (!box) return;
+  const esc = hoqEsc, F = _fl;
+  const ago = F.at ? Math.max(0, Math.round((Date.now() - F.at) / 60000)) : 0;
+  const head = '<div class="hd"><div><h2>Friends’ likes</h2><p>Songs the people you follow liked lately that you haven’t' +
+    (F.state === 'done' ? ' · from ' + (F.n || 0) + ' people · ' + (ago ? ago + ' min ago' : 'just now') : '') + '</p></div>' +
+    '<button type="button" class="bt" data-a="refresh">' + hoqIc('repost') + '<span>Refresh</span></button></div>';
+  let body;
+  if (F.state === 'loading' || F.state === 'idle') body = '<div class="msg">Looking through what the people you follow liked…</div>';
+  else if (F.state === 'signin') body = '<div class="msg">Sign in to SoundCloud to see what the people you follow are liking.</div>';
+  else if (F.state === 'error') body = '<div class="msg">' + esc(F.err) + '</div>';
+  else if (!F.items.length) body = '<div class="msg">Nothing new right now: you’ve liked everything the people you follow liked lately.</div>';
+  else {
+    const inJam = !!hoqJamSess();
+    body = F.items.map((it, i) => {
+      const who = it.by.slice(0, 2).map((n) => '<b>' + esc(n) + '</b>').join(', ') + (it.by.length > 2 ? ' +' + (it.by.length - 2) : '');
+      return '<div class="row" data-i="' + i + '"><span class="n">' + (i + 1) + '</span><img src="' + (esc(it.cover) || HOQ_LOGO) + '" alt="" loading="lazy">' +
+        '<div class="t"><b>' + esc(it.title) + '</b><span>' + esc(it.artist) + (it.plays ? ' · ' + hoqNum(it.plays) + ' plays' : '') + '</span></div>' +
+        '<div class="by" title="Liked by ' + esc(it.by.join(', ')) + '">Liked by ' + who + '</div>' +
+        '<span class="d">' + (it.dur ? hoqClock(it.dur) : '') + '</span>' +
+        '<div class="ac"><button type="button" class="pl" data-a="play" title="Play">' + hoqIc('play') + '</button>' +
+        (inJam ? '<button type="button" data-a="jam" title="Add to the jam">' + hoqIc('plus') + '</button>' : '') +
+        '<button type="button" data-a="dc" title="Play in Discord">' + hoqIc('discord') + '</button></div></div>';
+    }).join('');
+  }
+  box.innerHTML = head + body;
+  box.onclick = (e) => {
+    const b = e.target.closest('button[data-a]'), row = e.target.closest('.row');
+    const it = row ? F.items[+row.dataset.i] : null;
+    const path = it ? (() => { try { return new URL(it.url).pathname; } catch (er) { return ''; } })() : '';
+    if (b && b.dataset.a === 'refresh') { hoqFlLoad(true); return; }
+    if (b && b.dataset.a === 'all') { const f = F.items[0]; if (f) { try { hoqPfOpenAndPlay(new URL(f.url).pathname, 0); } catch (er) {} } return; }
+    if (!it) return;
+    const info = { url: it.url, title: it.title, artist: it.artist, cover: it.cover, dur: it.dur };
+    if (b && b.dataset.a === 'play') { if (path) hoqPfOpenAndPlay(path, 0); return; }
+    if (b && b.dataset.a === 'dc') { if (queueTrack(info)) b.classList.add('is-done'); return; }
+    if (b && b.dataset.a === 'jam') { hoqJamAdd(info).then((ok) => { if (ok) b.classList.add('is-done'); }); return; }
+    if (path) hoqSoftNav(path);   // the row itself: open the song
+  };
+}
+
 // The Discord actions belong beside the other now-playing actions, not floating
 // over the page — as fixed FABs they parked on top of whatever sat bottom-right
 // (the Reposts stat on the new track page). appendChild MOVES them, so their
@@ -12088,7 +12390,7 @@ function boot() {
   setInterval(() => { try { themeFrames(); } catch (e) {} }, 1000);
   // Same cadence for the top frame's own rows (feed, search, library, legacy pages).
   addQueueButtons(document);
-  setInterval(() => { try { addQueueButtons(document); addJamButtons(document); } catch (e) {} }, 1200);
+  setInterval(() => { try { addQueueButtons(document); addJamButtons(document); addTileActions(document); hoqLibraryExtras(); } catch (e) {} }, 1200);
   setInterval(() => { try { tuneNowPlayingMarquee(); } catch (e) {} }, 1500);
   setInterval(() => { try { hoqStatsTick(); } catch (e) {} }, 4000);
   // ask who's signed in to the hoq account at boot (the Settings bar may never open)
