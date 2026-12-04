@@ -5101,6 +5101,12 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'jam-fixes', title: 'Jam fixes', when: 'Dec 4, 2026', items: [
+    ['fix', 'pc', 'Jams play again when you\'re signed in: guests start the host\'s song, and the host\'s queue plays. The song opened but never started, because SoundCloud\'s newer song page hides its play button in a frame.'],
+    ['fix', 'pc', 'Listen along starts your friend\'s song for the same reason.'],
+    ['fix', 'pc', 'A song that doesn\'t start right away gets another try, instead of the jam deciding you went off to play something else.'],
+    ['fix', '', 'Songs added to a jam (or queued in Discord) have clean titles: no "Verified" or the artist stuck on the end.'],
+  ] },
   { id: 'phone-beta', title: 'Phone: a beta switch', when: 'Nov 23, 2026', items: [
     ['new', 'phone', 'Settings → Home Screen app → Phone beta: testers get new changes on their phone before everyone else. It needs a beta code.'],
   ] },
@@ -7561,6 +7567,16 @@ const HOQ_Q_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 
 // A track permalink is exactly /<user>/<track> — two segments, no reserved first
 // segment, and not a /sets/ playlist.
+// A link's own words: no badge (a Verified badge's SVG has a <title> that reads
+// "Verified"), whitespace collapsed (SoundCloud's markup is full of newlines).
+function hoqLinkText(el) {
+  if (!el) return '';
+  let n = el;
+  const BADGE = 'svg, .verifiedBadge, [class*="erifiedBadge"]';
+  if (el.querySelector && el.querySelector(BADGE)) { n = el.cloneNode(true); n.querySelectorAll(BADGE).forEach((x) => x.remove()); }
+  return (n.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
 function trackLinkInfo(link) {
   if (!link || !link.getAttribute) return null;
   let href = link.getAttribute('href') || '';
@@ -7573,7 +7589,7 @@ function trackLinkInfo(link) {
   if (seg.length !== 2 || NOT_A_TRACK.test(seg[0]) || seg[1] === 'sets') return null;
   const row = link.closest && link.closest(
     '[role="listitem"], .soundBadge, .trackItem, .soundList__item, .compactTrackListItem, li');
-  const title = (link.textContent || '').trim() || seg[1].replace(/-/g, ' ');
+  const title = hoqLinkText(link) || seg[1].replace(/-/g, ' ');
   let artist = seg[0], cover = '';
   if (row) {
     // The uploader link in the same row is the one with a single path segment.
@@ -7588,7 +7604,7 @@ function trackLinkInfo(link) {
       const p = pu.pathname.split('/').filter(Boolean);
       return p.length === 1 && !NOT_A_TRACK.test(p[0]);
     });
-    if (prof && (prof.textContent || '').trim()) artist = prof.textContent.trim();
+    if (prof && hoqLinkText(prof)) artist = hoqLinkText(prof);
     const img = row.querySelector('img[src*="sndcdn"]');
     if (img && img.src) cover = img.src.replace(/-t\d+x\d+\./, '-t500x500.');
   }
@@ -7607,16 +7623,18 @@ function pageTrackInfo() {
     if (!d) continue;
     const h = d.querySelector('section[aria-label="Track header"] h1');
     if (!h) continue;
-    title = (h.textContent || '').trim();
+    title = hoqLinkText(h);
     const a = d.querySelector('section[aria-label="Track header"] a[href$="/' + seg[0] + '"]');
-    if (a) artist = (a.textContent || '').trim();
+    if (a) artist = hoqLinkText(a);
     break;
   }
   if (!title) {                                               // legacy page
-    const h = document.querySelector('.fullHero__title, .soundTitle__title');
-    if (h) title = (h.textContent || '').trim();
-    const a = document.querySelector('.soundTitle__username, .fullHero__uploader a');
-    if (a) artist = (a.textContent || '').trim();
+    // The title's own span: the whole .fullHero__title also holds the uploader
+    // and its Verified badge, and "Add this page's track" queued all of that.
+    const h = document.querySelector('.fullHero__title .soundTitle__title') || document.querySelector('.soundTitle__title, .fullHero__title');
+    if (h) title = hoqLinkText(h);
+    const a = document.querySelector('.fullHero__title .soundTitle__username, .soundTitle__username, .fullHero__uploader a');
+    if (a) artist = hoqLinkText(a);
   }
   if (!title) return null;
   return {
@@ -8068,7 +8086,12 @@ function hoqJamHostTick(s) {
   if (H.pending) {
     if (url && hoqSamePath(hoqTrackPath(url), hoqTrackPath(H.pending.url))) H.pending = null;
     else if (now < H.pending.until) return;
-    else H.pending = null;
+    else if (!H.pending.retried) {
+      // it didn't start: once more, before going back to reporting what plays
+      H.pending.retried = true; H.pending.until = now + 15000;
+      hoqPfOpenAndPlay(hoqTrackPath(H.pending.url), 0);
+      return;
+    } else H.pending = null;
   }
   const q = (_jam && _jam.queue) || [];
   if (q.length && url && pr.dur > 0 && pr.pos >= pr.dur - 3 && now - H.playingAt < 5000 && H.adv !== url) {
@@ -8102,6 +8125,7 @@ function hoqJamFollow(force) {
   if (!A || A.url !== n.url || (!A.open && !n.paused)) {
     if (!onIt) {
       if (n.paused) { G.applied = { url: n.url, paused: true, anchor, open: false }; return; }   // starts when they press play
+      G.before = mine; G.tries = 0;   // what was on, to tell "it didn't start" from "you changed it"
       hoqPfOpenAndPlay(path, want); G.at = Date.now();
       G.applied = { url: n.url, paused: false, anchor, open: true };
       return;
@@ -8124,8 +8148,22 @@ function hoqJamFollow(force) {
 function hoqJamGuestTick() {
   const G = _jamGuest, A = G.applied;
   if (!G.following || !A || !A.open || !_jam || !_jam.now) return;
-  if (Date.now() - G.at < 20000) return;   // we only just put this song on
+  const since = Date.now() - G.at;
+  if (since < 12000) return;   // we only just put this song on
   const mine = hoqJamMyUrl();
+  // Still on what was playing before (or nothing), not the jam's song: it didn't
+  // start. Put it on again, twice at most, rather than deciding you'd gone off
+  // on your own and dropping you out of the jam.
+  // (Not while a Go+ song is being found on YouTube: opening it again starts that over.)
+  if (!_jam.now.paused && (G.tries || 0) < 2 && (!mine || hoqSamePath(hoqTrackPath(mine), hoqTrackPath(G.before || '')))
+      && !(mine && hoqSamePath(hoqTrackPath(mine), hoqTrackPath(A.url)))
+      && !(_yt && hoqSamePath(_yt.path, hoqTrackPath(A.url)))) {
+    G.tries = (G.tries || 0) + 1; G.at = Date.now();
+    const path = hoqTrackPath(A.url);
+    if (path) hoqPfOpenAndPlay(path, hoqJamWant(_jam.now));
+    return;
+  }
+  if (since < 20000) return;
   // Off on your own for 8 s straight. Shorter, and your own autoplay at the end
   // of a song (before the host's next one lands) looked like leaving.
   if (mine && !hoqSamePath(hoqTrackPath(mine), hoqTrackPath(A.url))) {
@@ -9386,7 +9424,8 @@ const hoqPfDur = (ms) => { const s = Math.round(ms / 1000); return Math.floor(s 
 const hoqPfSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Open a track page through SoundCloud's own router (the player keeps going),
-// then press its play button once it shows up.
+// then press its play button once it shows up. Listen along and jams start every
+// song this way.
 function hoqPfOpenAndPlay(path, seek) {
   try { sessionStorage.setItem('hoqPfAuto', JSON.stringify({ path, t: Date.now(), seek: seek > 0 ? seek : 0 })); } catch (e) {}
   // a Go+ song that ends up playing from YouTube starts there too (listen along, jams)
@@ -9394,16 +9433,45 @@ function hoqPfOpenAndPlay(path, seek) {
   const a = document.createElement('a');
   a.href = path; a.style.display = 'none';
   document.body.appendChild(a); a.click(); a.remove();
+  hoqPfAutoWatch();
+}
+// Keep looking for the play button until it's pressed or the job runs out.
+// Signed in, someone else's song page is SoundCloud's newer app in a frame, and
+// that frame's changes never reach the page's own observer, which is what used
+// to call hoqPfAutoPlay: the button turned up and nothing pressed it.
+let _pfAutoTimer = 0;
+function hoqPfAutoWatch() {
+  clearInterval(_pfAutoTimer);
+  _pfAutoTimer = setInterval(() => {
+    if (!sessionStorage.getItem('hoqPfAuto')) { clearInterval(_pfAutoTimer); return; }
+    try { hoqPfAutoPlay(); } catch (e) {}
+  }, 400);
+}
+// The play button of SoundCloud's newer song page (/n/<user>/<track> in a frame),
+// for this song only: in its Track header, not the related tracks' below.
+function hoqWebiHeroPlay(path) {
+  for (const f of document.querySelectorAll('iframe')) {
+    let d = null, p = '';
+    try { d = f.contentDocument; p = f.contentWindow.location.pathname; } catch (e) { continue; }
+    if (!d || !hoqSamePath(p.replace(/\/+$/, ''), '/n' + path)) continue;
+    const head = d.querySelector('section[aria-label="Track header"]');
+    if (!head) return null;
+    const b = head.querySelector('button[aria-label="Play"], button[aria-label="Pause"], [role="button"][aria-label="Play"], [role="button"][aria-label="Pause"]')
+      || head.querySelector('.MuiButton-outlined.MuiButton-colorContrast');
+    return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' ? b : null;
+  }
+  return null;
 }
 function hoqPfAutoPlay() {
   let job = null; try { job = JSON.parse(sessionStorage.getItem('hoqPfAuto')); } catch (e) {}
   if (!job) return;
   if (Date.now() - job.t > 15000) { sessionStorage.removeItem('hoqPfAuto'); return; }
   if (decodeURIComponent(location.pathname).toLowerCase() !== decodeURIComponent(job.path).toLowerCase()) return;
-  const b = document.querySelector('.fullHero__title .soundTitle__playButton .sc-button-play, .fullListenHero .sc-button-play');
+  const b = document.querySelector('.fullHero__title .soundTitle__playButton .sc-button-play, .fullListenHero .sc-button-play')
+    || hoqWebiHeroPlay(job.path);
   if (!b) return;
   sessionStorage.removeItem('hoqPfAuto');
-  if (!b.classList.contains('sc-button-pause')) b.click();
+  if (!b.classList.contains('sc-button-pause') && !/^pause/i.test(b.getAttribute('aria-label') || '')) b.click();
   if (job.seek > 0) {
     // once this track is actually playing, jump to the position (listen along)
     const want = job.seek + 1, t0 = Date.now();
@@ -11392,6 +11460,8 @@ function boot() {
   // either picks it up or says it ended.
   if (hoqHasHost()) setTimeout(() => { const s = hoqJamSess(); if (s) scPost('jam:watch:' + JSON.stringify(hoqJamAuth(s))); }, 1400);
   setInterval(() => { try { hoqJamTick(); } catch (e) {} }, 1000);
+  // a song that was being opened when the page reloaded: keep pressing for it
+  try { if (sessionStorage.getItem('hoqPfAuto')) hoqPfAutoWatch(); } catch (e) {}
   setInterval(() => { try { hoqSearchTick(); } catch (e) {} }, 700);   // Best match / Lyrics in search
   setInterval(() => { try { hoqGoTick(); } catch (e) {} }, 500);       // Go+ songs from YouTube
   setInterval(() => { try { if (_yt) hoqYtPaint(); } catch (e) {} }, 250);   // its time on SoundCloud's bar

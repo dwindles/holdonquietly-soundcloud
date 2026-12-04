@@ -1150,7 +1150,8 @@ class Program
             using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(8));
             var resp = await http.PostAsync(PROXY_ORIGIN + "/__hoq/pair", new StringContent(body, Encoding.UTF8, "application/json"), cts.Token);
             if (!resp.IsSuccessStatusCode) return ("", "The pairing service answered " + (int)resp.StatusCode + ".");
-            string id = JsonDocument.Parse(await resp.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString() ?? "";
+            using var reply = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+            string id = reply.RootElement.GetProperty("id").GetString() ?? "";
             if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9_-]{16,64}$")) return ("", "The pairing service sent a bad id.");
             Log("pair: one-time link made");
             return (PROXY_ORIGIN + "/__hoq/pair/" + id, "");

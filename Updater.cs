@@ -143,7 +143,8 @@ static class Updater
             req.Headers.Accept.ParseAdd("application/vnd.github+json");
             using var resp = await http.SendAsync(req);
             if (!resp.IsSuccessStatusCode) { Program.Log("update: GitHub answered " + (int)resp.StatusCode); if (manual || reportNext) Page("error", ""); return; }
-            var root = JsonDocument.Parse(await resp.Content.ReadAsStringAsync()).RootElement;
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+            var root = doc.RootElement;
 
             Version remote = ParseVer(root.TryGetProperty("tag_name", out var t) ? t.GetString() : null);
             if (remote == null) { if (manual || reportNext) Page("error", ""); return; }
