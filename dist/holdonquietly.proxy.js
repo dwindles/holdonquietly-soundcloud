@@ -5265,7 +5265,7 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
-  { id: 'social-redo', title: 'Social, jams and the Library, redone', when: 'Dec 4, 2026', items: [
+  { id: 'v1.6.46', title: 'v1.6.46: Social, jams and the Library, redone', when: 'Dec 4, 2026', items: [
     ['new', 'pc', 'Now playing in Social shows the song’s plays, likes, genre and year, and what Discord shows, with the progress bar the full width.'],
     ['new', '', 'Friends listening shows how far each friend is into their song, live, with their SoundCloud picture. Songs and names open right here.'],
     ['new', 'pc', 'Jams: invite a friend who’s on with one click (they get a pop-up with Join), or send an invite link that opens the app straight into the jam. Joining takes a code or a link.'],
