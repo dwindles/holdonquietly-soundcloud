@@ -528,6 +528,12 @@ as a script file (PowerShell mangles quotes on the way to ssh).
 
 ## 7. Traps (each one cost a bug)
 
+- **On the PC the page code starts before `<html>` exists.** preload.js is added
+  at document creation, so `document.documentElement` (and `body`) is null while
+  its top level runs; a top-level `classList.add` throws, and in a `try` it fails
+  silently (the Changes dot never showed on the PC). Do DOM work from `boot()` or
+  wait for the element. The phone loads the same code from a script tag, after
+  `<html>` exists, so a phone test won't catch it.
 - **Never set the audio element's `currentTime` directly.** Signed-in playback is
   SoundCloud's own chunked stream, and an outside seek leaves it buffering forever.
   Seek with `hoqSeek()`, which presses SoundCloud's progress bar at the right spot.

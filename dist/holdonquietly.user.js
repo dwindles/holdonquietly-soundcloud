@@ -5303,6 +5303,7 @@ const HOQ_CHANGES = [
     ['fix', 'pc', 'Listen along starts your friend\'s song for the same reason.'],
     ['fix', 'pc', 'A song that doesn\'t start right away gets another try, instead of the jam deciding you went off to play something else.'],
     ['fix', '', 'Songs added to a jam (or queued in Discord) have clean titles: no "Verified" or the artist stuck on the end.'],
+    ['fix', 'pc', 'The dot that says something\'s new in Changes shows on the PC too. It only ever showed on the phone.'],
   ] },
   { id: 'phone-beta', title: 'Phone: a beta switch', when: 'Nov 23, 2026', items: [
     ['new', 'phone', 'Settings → Home Screen app → Phone beta: testers get new changes on their phone before everyone else. It needs a beta code.'],
@@ -5370,7 +5371,11 @@ const HOQ_CHANGES = [
 function hoqChangesLatest() { return (HOQ_CHANGES[0] && HOQ_CHANGES[0].id) || ''; }
 try {
   if (window.top === window && localStorage.getItem('hoqChangesSeen') !== hoqChangesLatest()) {
-    document.documentElement.classList.add('hoq-chg-new');
+    // The PC app runs this before <html> exists (the phone's script tag runs after
+    // it), so the dot never showed on the PC: mark <html> as soon as there is one.
+    const mark = () => document.documentElement.classList.add('hoq-chg-new');
+    if (document.documentElement) mark();
+    else new MutationObserver((_, mo) => { if (document.documentElement) { mo.disconnect(); mark(); } }).observe(document, { childList: true });
   }
 } catch (e) {}
 function hoqChangesSeen() {
