@@ -5356,6 +5356,12 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'v1.6.50', title: 'v1.6.50: jam reactions and vote-skip, ListenBrainz', when: 'Dec 5, 2026', items: [
+    ['new', 'pc', 'Jams: tap a reaction under the song (🔥 ❤️ 😂 😮 👏 💀) and everyone in the jam sees it float by. Vote to skip a song: it skips once half the jam agrees (the host needs this version).'],
+    ['new', 'pc', 'Discord: a “Join my jam” button on your status while you host a jam, so anyone who sees it can join in one click. Off unless you switch it on (Settings → Discord Rich Presence).'],
+    ['new', 'pc', 'ListenBrainz: send everything you play there too (Settings → Scrobbling, paste your user token).'],
+    ['fix', 'pc', 'Scrobbles aren’t lost when you’re offline or Last.fm is down: they wait and go out when it answers. If Last.fm stops taking your sign-in, Settings says so and asks you to reconnect.'],
+  ] },
   { id: 'v1.6.49', title: 'v1.6.49: updates on slow internet, safer jams', when: 'Dec 4, 2026', items: [
     ['fix', 'pc', 'Updates download on slower connections. The app gave each download 100 seconds, so below about 15 Mbit/s every update failed and the app stayed on its old version. Only a complete download that matches the release gets installed.'],
     ['fix', 'pc', 'An app left open for days still finds new versions: it checks again every few hours, not only when it starts.'],
@@ -5835,6 +5841,21 @@ function ensureDiscordPanel() {
         font-weight: 700; font-size: 13px; background: #d51007; color: #fff; flex: none;
         transition: filter .12s ease, background .12s ease; }
       #hoq-discord .hoq-lf-btn:hover { filter: brightness(1.12); }
+      #hoq-discord .hoq-lf-btn:disabled { opacity: .6; cursor: default; filter: none; }
+      #hoq-discord .hoq-lf-state.is-warn { color: #ffb36b; }
+      /* ListenBrainz, under Last.fm */
+      #hoq-discord .hoq-lb { margin-top: 10px; align-items: flex-start; }
+      #hoq-discord .hoq-lb > .hoq-lf-btn { margin-top: 4px; }
+      #hoq-discord .hoq-lb-logo { background: linear-gradient(180deg,#eb743b,#c4532a); box-shadow: 0 3px 10px rgba(235,116,59,0.3);
+        color: #fff; font: 800 15px/1 Inter,-apple-system,"Segoe UI",Arial,sans-serif; letter-spacing: -.5px; }
+      #hoq-discord .hoq-lb-btn { background: #353070; }
+      #hoq-discord .hoq-lb-form { display: flex; align-items: center; gap: 10px; margin-top: 9px; flex-wrap: wrap; }
+      #hoq-discord .hoq-lb-form[hidden] { display: none; }
+      #hoq-discord .hoq-lb-token { flex: 1 1 200px; min-width: 0; background: rgba(255,255,255,0.06); color: #fff;
+        border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 7px 10px; font: 12.5px ui-monospace,Consolas,monospace; outline: none; }
+      #hoq-discord .hoq-lb-token:focus { border-color: color-mix(in srgb, var(--sc-accent,#ff5500) 70%, transparent); }
+      #hoq-discord .hoq-lb-link { color: #a9a9b2; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+      #hoq-discord .hoq-lb-link:hover { color: #fff; }
       #hoq-discord .hoq-lf-btn.is-off { background: rgba(255,255,255,0.08); color: #d8d8db;
         border: 1px solid rgba(255,255,255,0.12); }
       #hoq-discord .hoq-lf-btn.is-off:hover { background: rgba(255,255,255,0.14); filter: none; }
@@ -6062,6 +6083,12 @@ function ensureDiscordPanel() {
       #hoq-discord .hoq-jam-sub { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 6px;
         color: #a7a7af; font-size: 12.5px; font-weight: 600; }
       #hoq-discord .hoq-jam-row { display: flex; align-items: center; gap: 11px; padding: 6px; border-radius: 9px; }
+      #hoq-discord .hoq-jam-react { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 6px 0 2px; }
+      #hoq-discord .hoq-jam-rx { border: 0; background: rgba(255,255,255,0.06); border-radius: 999px; width: 36px; height: 30px;
+        font-size: 16px; line-height: 1; cursor: pointer; transition: transform .12s ease, background .12s ease; }
+      #hoq-discord .hoq-jam-rx:hover { background: rgba(255,255,255,0.13); transform: translateY(-1px) scale(1.08); }
+      #hoq-discord .hoq-jam-rx:active { transform: scale(.94); }
+      #hoq-discord .hoq-jam-vote { margin-left: auto; }
       #hoq-discord .hoq-jam-row:hover { background: rgba(255,255,255,0.035); }
       #hoq-discord .hoq-jam-row img { flex: none; width: 40px; height: 40px; border-radius: 7px; object-fit: cover; background: rgba(255,255,255,0.06); }
       #hoq-discord .hoq-jam-row.is-now img { width: 48px; height: 48px; }
@@ -6137,8 +6164,8 @@ function ensureDiscordPanel() {
           <div class="hoq-hoq-pubs"><span>On my profile</span><label class="hoq-hoq-pub" hidden title="Show my listening stats on my profile"><input type="checkbox">Listening stats</label><label class="hoq-hoq-pub hoq-hoq-nowpub" hidden title="Show what I'm playing on my profile"><input type="checkbox">Now playing</label></div>
         </div>
       </div>
-      <div class="hoq-dc-sec">
-        <div class="hoq-dc-label">Last.fm scrobbling</div>
+      <div class="hoq-dc-sec hoq-lf-sec">
+        <div class="hoq-dc-label">Scrobbling</div>
         <div class="hoq-lf">
           <div class="hoq-lf-logo">
             <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
@@ -6148,10 +6175,22 @@ function ensureDiscordPanel() {
             </svg>
           </div>
           <div class="hoq-lf-text">
-            <div class="hoq-lf-state">Not connected</div>
+            <div class="hoq-lf-state">Last.fm</div>
             <div class="hoq-lf-sub">Scrobble everything you play to Last.fm.</div>
           </div>
           <button class="hoq-lf-btn">Connect</button>
+        </div>
+        <div class="hoq-lf hoq-lb">
+          <div class="hoq-lf-logo hoq-lb-logo" aria-hidden="true">LB</div>
+          <div class="hoq-lf-text">
+            <div class="hoq-lf-state hoq-lb-state">ListenBrainz</div>
+            <div class="hoq-lf-sub hoq-lb-sub">Send everything you play to ListenBrainz too.</div>
+            <div class="hoq-lb-form">
+              <input type="password" class="hoq-lb-token" placeholder="Paste your user token" autocomplete="off" spellcheck="false" aria-label="ListenBrainz user token">
+              <a href="#" class="hoq-lb-link">Where's my token?</a>
+            </div>
+          </div>
+          <button class="hoq-lf-btn hoq-lb-btn">Connect</button>
         </div>
       </div>
       <div class="hoq-dc-sec hoq-rp-sec">
@@ -6176,6 +6215,10 @@ function ensureDiscordPanel() {
           <label class="hoq-rp-row">
             <span><b>Hide when paused</b><em>Steps off Discord after 5 minutes paused.</em></span>
             <input type="checkbox" class="hoq-rp-sw" data-k="hoqRpPauseHide">
+          </label>
+          <label class="hoq-rp-row hoq-rp-jam">
+            <span><b>Join my jam button</b><em>While you host a jam, your status gets a button that opens its invite link, so anyone who sees it can join in one click.</em></span>
+            <input type="checkbox" class="hoq-rp-sw" data-k="hoqRpJamBtn">
           </label>
         </div>
         <div class="hoq-dc-hint">Discord never shows you your own buttons — friends see them. Private (secret-link) tracks never get a link.</div>
@@ -6266,7 +6309,7 @@ function ensureDiscordPanel() {
       </div>
     </div>`;
   // Configuration lives behind the Settings sub-tab; everything else is Social.
-  const SET_SECS = ['settings', 'holdonquietly account', 'accounts', 'last.fm scrobbling', 'discord rich presence', 'discord webhook', 'phone', 'your info'];
+  const SET_SECS = ['settings', 'holdonquietly account', 'accounts', 'scrobbling', 'last.fm scrobbling', 'discord rich presence', 'discord webhook', 'phone', 'your info'];
   p.querySelectorAll('.hoq-dc-sec').forEach((sec) => {
     const lab = sec.querySelector('.hoq-dc-label');
     const t = lab ? lab.textContent.trim().toLowerCase() : '';
@@ -6300,6 +6343,9 @@ function ensureDiscordPanel() {
   // Jam goes through the desktop host; the phone builds have none.
   const jamSec = p.querySelector('.hoq-jam-sec');
   if (jamSec) { if (!hoqHasHost()) jamSec.remove(); else hoqJamRender(p); }
+  if (!hoqHasHost()) p.querySelectorAll('.hoq-rp-jam').forEach((e) => e.remove());   // a phone hosts no jams
+  // Scrobbling runs in the desktop host (it signs Last.fm calls, keeps the queue).
+  if (!hoqHasHost()) p.querySelectorAll('.hoq-lf-sec').forEach((e) => e.remove());
   // Desktop-only switches (the host draws the pop-up), sent along with presence.
   const deskSec = p.querySelector('.hoq-desk-sec');
   if (deskSec) {
@@ -6415,16 +6461,34 @@ function ensureDiscordPanel() {
   p.querySelector('.hoq-dc-open').addEventListener('click', () => scPost('open:https://discord.com/channels/' + HOQ_SERVER));
 
   // Last.fm connect/disconnect (auth + scrobbling handled in the C# host).
-  const lfBtn = p.querySelector('.hoq-lf-btn');
-  lfBtn.addEventListener('click', () => {
+  const lfBtn = p.querySelector('.hoq-lf:not(.hoq-lb) .hoq-lf-btn');   // none on the phone
+  if (lfBtn) lfBtn.addEventListener('click', () => {
     if (lfBtn.dataset.connected === '1') { scPost('lastfm:disconnect'); }
     else {
       lfBtn.textContent = 'Waiting…'; lfBtn.disabled = true;
-      p.querySelector('.hoq-lf-sub').textContent = 'Approve holdonquietly in the Last.fm tab that just opened…';
+      p.querySelector('.hoq-lf:not(.hoq-lb) .hoq-lf-sub').textContent = 'Approve holdonquietly in the Last.fm tab that just opened…';
       scPost('lastfm:connect');
     }
   });
   scPost('lastfm:status'); // ask the host for the current connection state
+
+  // ListenBrainz: the pasted token goes to the host once (it checks and keeps it,
+  // sealed) and never comes back to this page; the field is emptied straight away.
+  const lbBtn = p.querySelector('.hoq-lb-btn'), lbTok = p.querySelector('.hoq-lb-token');
+  if (lbBtn && lbTok) {
+    const lbGo = () => {
+      if (lbBtn.dataset.connected === '1') { scPost('lb:disconnect'); return; }
+      const t = (lbTok.value || '').trim();
+      if (!t) { lbTok.focus(); return; }
+      lbTok.value = '';
+      lbBtn.disabled = true; lbBtn.textContent = 'Checking…';
+      scPost('lb:connect:' + t);
+    };
+    lbBtn.addEventListener('click', lbGo);
+    lbTok.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lbGo(); } });
+    p.querySelector('.hoq-lb-link').addEventListener('click', (e) => { e.preventDefault(); scPost('open:https://listenbrainz.org/settings/'); });
+    scPost('lb:status');
+  }
 
   // Accounts: add another (the one you're on is kept first) / switch / remove.
   p.querySelector('.hoq-acct-new').addEventListener('click', async (e) => {
@@ -6525,27 +6589,64 @@ window.__hoqAccounts = function (list) {
   }));
 };
 
-// The C# host reports Last.fm connection status here.
-window.__hoqLastfm = function (connected, user) {
-  const p = document.getElementById('hoq-discord');
-  if (!p) return;
-  const btn = p.querySelector('.hoq-lf-btn');
-  const state = p.querySelector('.hoq-lf-state');
-  const sub = p.querySelector('.hoq-lf-sub');
-  if (!btn) return;
+const hoqWaiting = (n) => (n === 1 ? '1 play' : n + ' plays');
+
+// The C# host reports Last.fm connection status here. info: { queued, dead }. dead:
+// Last.fm refused the saved sign-in (access removed): the plays wait for a reconnect.
+window.__hoqLastfm = function (connected, user, info) {
+  const card = document.querySelector('#hoq-discord .hoq-lf:not(.hoq-lb)');
+  if (!card) return;
+  const btn = card.querySelector('.hoq-lf-btn');
+  const state = card.querySelector('.hoq-lf-state');
+  const sub = card.querySelector('.hoq-lf-sub');
+  const q = info && +info.queued > 0 ? +info.queued : 0;
   btn.disabled = false;
-  if (connected) {
+  state.classList.toggle('is-warn', !!(connected && info && info.dead));
+  if (connected && info && info.dead) {
+    btn.dataset.connected = '0';   // pressing it signs in again
+    btn.textContent = 'Reconnect';
+    btn.classList.remove('is-off');
+    state.textContent = 'Last.fm needs you to reconnect';
+    sub.textContent = 'It stopped taking plays' + (user ? ' for ' + user : '') + ' (access was removed or ran out). ' +
+      (q ? hoqWaiting(q) + ' will go once you reconnect.' : 'Reconnect to keep scrobbling.');
+  } else if (connected) {
     btn.dataset.connected = '1';
     btn.textContent = 'Disconnect';
     btn.classList.add('is-off');
-    state.textContent = 'Connected' + (user ? ' as ' + user : '');
-    sub.textContent = 'Everything you play is scrobbled to your Last.fm.';
+    state.textContent = 'Last.fm: connected' + (user ? ' as ' + user : '');
+    sub.textContent = q ? hoqWaiting(q) + ' waiting to send. They go as soon as Last.fm answers.' : 'Everything you play is scrobbled to your Last.fm.';
   } else {
     btn.dataset.connected = '0';
     btn.textContent = 'Connect';
     btn.classList.remove('is-off');
-    state.textContent = 'Not connected';
+    state.textContent = 'Last.fm';
     sub.textContent = 'Scrobble everything you play to your Last.fm.';
+  }
+};
+
+// ListenBrainz state from the host: { connected, user, queued, dead, busy, note }.
+window.__hoqLb = function (s) {
+  const card = document.querySelector('#hoq-discord .hoq-lb');
+  if (!card || !s || typeof s !== 'object') return;
+  const btn = card.querySelector('.hoq-lb-btn'), state = card.querySelector('.hoq-lb-state');
+  const sub = card.querySelector('.hoq-lb-sub'), form = card.querySelector('.hoq-lb-form');
+  const q = +s.queued > 0 ? +s.queued : 0, user = String(s.user || '');
+  const on = !!s.connected && !s.dead;
+  btn.disabled = !!s.busy;
+  btn.dataset.connected = on ? '1' : '0';
+  btn.textContent = s.busy ? 'Checking…' : on ? 'Disconnect' : 'Connect';
+  btn.classList.toggle('is-off', on);
+  form.hidden = on;
+  state.classList.toggle('is-warn', !!(s.connected && s.dead));
+  if (s.connected && s.dead) {
+    state.textContent = 'ListenBrainz needs a new token';
+    sub.textContent = 'It stopped taking your token' + (user ? ' for ' + user : '') + '. Paste a fresh one. ' + (q ? hoqWaiting(q) + ' will go once it works.' : '');
+  } else if (on) {
+    state.textContent = 'ListenBrainz: connected' + (user ? ' as ' + user : '');
+    sub.textContent = q ? hoqWaiting(q) + ' waiting to send. They go as soon as ListenBrainz answers.' : 'Everything you play is sent to ListenBrainz.';
+  } else {
+    state.textContent = 'ListenBrainz';
+    sub.textContent = s.note ? String(s.note) : 'Send everything you play to ListenBrainz too.';
   }
 };
 
@@ -7407,6 +7508,7 @@ function rpPrefs() {
     status: g('hoqRpStatus', 'artist'),
     buttons: g('hoqRpButtons', '1') === '1',
     pauseHide: g('hoqRpPauseHide', '1') === '1',
+    jamBtn: g('hoqRpJamBtn', '0') === '1',   // "Join my jam" while hosting one (off by default)
     toast: g('hoqToast', '0') === '1',   // desktop song pop-up (off by default)
   };
 }
@@ -7466,7 +7568,7 @@ function setupRpSettings(sec) {
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const sync = () => {
     const rp = rpPrefs();
-    const val = { hoqRpOn: rp.on, hoqRpButtons: rp.buttons, hoqRpPauseHide: rp.pauseHide };
+    const val = { hoqRpOn: rp.on, hoqRpButtons: rp.buttons, hoqRpPauseHide: rp.pauseHide, hoqRpJamBtn: rp.jamBtn };
     sec.querySelectorAll('.hoq-rp-sw').forEach((sw) => { sw.checked = !!val[sw.dataset.k]; });
     sec.querySelectorAll('.hoq-rp-seg button').forEach((b) => b.classList.toggle('on', b.dataset.v === rp.status));
     box.classList.toggle('is-off', !rp.on);
@@ -7938,7 +8040,7 @@ function rpcTick() {
   const url = npPublicUrl('.playbackSoundBadge__titleLink');
   const jam = hoqJamAdvert();
   const key = [np.title, url, pr.paused, Math.round(pr.pos / 8),
-    rp.on, rp.status, rp.buttons, rp.pauseHide, rp.toast, jam].join('|');
+    rp.on, rp.status, rp.buttons, rp.pauseHide, rp.jamBtn, rp.toast, jam].join('|');
   if (key === _lastRpc) return;
   _lastRpc = key;
   const me = hoqMe(); // SoundCloud name/profile: the fallback when Discord isn't running
@@ -9119,6 +9221,82 @@ function hoqJamCodeFrom(t) {
 // The link an invite carries: it opens a page that hands the jam to the app.
 const hoqJamLink = (code) => 'https://sc.holdonquietly.com/jam/' + code;
 
+// ---- Reactions and vote-skip ----
+// Anyone in a jam can tap a reaction (a fixed few, the server checks) that floats by
+// on everyone's screen, or vote to skip the song that's on; the host's app skips once
+// half the jam agrees (hoqJamHostTick). The host's app says it can (caps), so guests
+// of a host on an older app don't get a button that does nothing.
+const HOQ_JAM_REACTS = ['🔥', '❤️', '😂', '😮', '👏', '💀'];
+const HOQ_JAM_CAPS = ['skip', 'react'];
+let _jamRxCode = '', _jamRxSeen = 0, _jamRxAt = 0;
+
+function hoqJamFxCss() {
+  if (document.getElementById('hoq-jam-fx-css')) return;
+  const st = document.createElement('style');
+  st.id = 'hoq-jam-fx-css';
+  st.textContent =
+    '#hoq-jam-fx{position:fixed;right:24px;bottom:170px;z-index:2147483500;pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}' +
+    '#hoq-jam-fx .hoq-jam-bub{display:flex;align-items:center;gap:7px;max-width:260px;padding:5px 12px 5px 7px;border-radius:999px;' +
+    'background:rgba(20,20,24,.8);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.12);' +
+    'box-shadow:0 8px 24px rgba(0,0,0,.4);color:#fff;font:600 12.5px/1.2 Inter,-apple-system,"Segoe UI",Arial,sans-serif;animation:hoqJamBub 2.8s ease-out forwards}' +
+    '#hoq-jam-fx .hoq-jam-bub .e{font-size:21px;line-height:1}' +
+    '#hoq-jam-fx .hoq-jam-bub .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '@keyframes hoqJamBub{0%{opacity:0;transform:translate(var(--x,0),14px) scale(.85)}12%{opacity:1;transform:translate(var(--x,0),0) scale(1)}' +
+    '75%{opacity:1;transform:translate(var(--x,0),-24px)}100%{opacity:0;transform:translate(var(--x,0),-38px)}}' +
+    '@media (prefers-reduced-motion:reduce){#hoq-jam-fx .hoq-jam-bub{animation:hoqJamBubFade 2.8s linear forwards}}' +
+    '@keyframes hoqJamBubFade{0%,80%{opacity:1}100%{opacity:0}}';
+  (document.head || document.documentElement).appendChild(st);
+}
+
+// One reaction floating up over the player, then gone.
+function hoqJamBubble(e, who) {
+  if (window.top !== window || !document.body) return;
+  hoqJamFxCss();
+  let box = document.getElementById('hoq-jam-fx');
+  if (!box) { box = document.createElement('div'); box.id = 'hoq-jam-fx'; document.body.appendChild(box); }
+  while (box.children.length >= 6) box.firstChild.remove();
+  const b = document.createElement('div');
+  b.className = 'hoq-jam-bub';
+  b.style.setProperty('--x', Math.round(Math.random() * 30 - 15) + 'px');
+  const em = document.createElement('span'); em.className = 'e'; em.textContent = e;
+  const nm = document.createElement('span'); nm.className = 'n'; nm.textContent = who;
+  b.append(em, nm);
+  box.appendChild(b);
+  setTimeout(() => b.remove(), 2900);
+}
+
+// New reactions in a jam state: each once. On joining (or a new jam) the ones already
+// there are skipped, and your own showed when you tapped.
+function hoqJamReactsShow(st) {
+  const list = Array.isArray(st && st.reacts) ? st.reacts : [];
+  const newest = list.reduce((m, r) => Math.max(m, +r.n || 0), 0);
+  if (_jamRxCode !== st.code) { _jamRxCode = st.code; _jamRxSeen = newest; return; }
+  const me = myId();
+  for (const r of list) {
+    if (!(+r.n > _jamRxSeen)) continue;
+    if (r.byId !== me && +r.age < 6000 && HOQ_JAM_REACTS.indexOf(r.e) !== -1) hoqJamBubble(r.e, String(r.by || 'Someone'));
+  }
+  _jamRxSeen = Math.max(_jamRxSeen, newest);
+}
+
+async function hoqJamReact(e) {
+  const s = hoqJamSess();
+  if (!s || HOQ_JAM_REACTS.indexOf(e) === -1 || Date.now() - _jamRxAt < 650) return;
+  _jamRxAt = Date.now();
+  hoqJamBubble(e, 'You');
+  const r = await hoqJamCall('react', Object.assign(hoqJamAuth(s), { e }));
+  if (r.status !== 200 && r.status !== 429) hoqJamNote('Couldn’t send that reaction.');
+}
+
+// on: true votes to skip the song that's on, false takes the vote back.
+async function hoqJamVote(on) {
+  const s = hoqJamSess();
+  if (!s) return;
+  const r = await hoqJamCall('skip', Object.assign(hoqJamAuth(s), { on }));
+  if (r.status === 200 && r.body && r.body.code === s.code) { _jam = r.body; _jamAt = Date.now(); hoqJamRender(null, true); return; }
+  hoqJamNote(r.status === 409 ? 'Nothing’s playing to skip.' : 'Couldn’t vote right now.');
+}
+
 // ---- Invites ----
 // Anyone in a jam can invite a friend who's on now (Jam card → Invite). The friend's
 // app collects its invites every 20 s with a private key it sends along with its
@@ -9243,6 +9421,7 @@ window.__hoqJam = function (st) {
   }
   if (st.code !== s.code) return;
   _jam = st; _jamAt = Date.now();
+  try { hoqJamReactsShow(st); } catch (e) {}
   hoqJamRender();
   hoqJamFollow(false);
 };
@@ -9282,6 +9461,7 @@ function hoqJamPlay(item) {
   hoqPfOpenAndPlay(path, 0);
   hoqJamCall('now', Object.assign(hoqJamAuth(s), {
     qid: item.qid, now: { url: item.url, title: item.title, artist: item.artist, cover: item.cover, pos: 0, dur: item.dur || 0, paused: false, rate: 1 },
+    caps: HOQ_JAM_CAPS,
   }));
 }
 
@@ -9304,6 +9484,18 @@ function hoqJamHostTick(s) {
     } else H.pending = null;
   }
   const q = (_jam && _jam.queue) || [];
+  // Half the jam voted to skip the song that's on: the next queued one, else
+  // SoundCloud's own next song. Once per song.
+  const sk = _jam && _jam.skip, cur = _jam && _jam.now;
+  if (sk && cur && url && Array.isArray(sk.votes) && sk.votes.length >= (+sk.need || 1) && H.skipped !== cur.url &&
+      hoqSamePath(hoqTrackPath(url), hoqTrackPath(cur.url))) {
+    H.skipped = cur.url;
+    hoqJamBubble('⏭', 'Skipped by vote');
+    if (q.length) return hoqJamPlay(q[0]);
+    const nb = document.querySelector('.playControls__next, .skipControl__next');
+    if (nb) nb.click();
+    return;
+  }
   if (q.length && url && pr.dur > 0 && pr.pos >= pr.dur - 3 && now - H.playingAt < 5000 && H.adv !== url) {
     H.adv = url;
     return hoqJamPlay(q[0]);
@@ -9315,6 +9507,7 @@ function hoqJamHostTick(s) {
   H.sent = sig; H.sentAt = now;
   hoqJamCall('now', Object.assign(hoqJamAuth(s), {
     now: sig === 'none' ? null : { url, title: np.title, artist: np.artist, cover: np.cover, pos: pr.pos, dur: pr.dur, paused: pr.paused, rate },
+    caps: HOQ_JAM_CAPS,
   }));
 }
 
@@ -9472,6 +9665,14 @@ function hoqJamRender(root, force) {
     esc(q.artist) + ' · added by ' + (q.byId === me ? 'you' : esc(q.by)) + '</small></div>' +
     (s.host ? '<button type="button" class="hoq-btn is-small is-ghost is-icon hoq-jam-playq" data-qid="' + (+q.qid) + '" title="Play it now">' + hoqIc('play') + '</button>' : '') +
     (s.host || q.byId === me ? '<button type="button" class="hoq-btn is-small is-ghost is-icon hoq-jam-x" data-qid="' + (+q.qid) + '" title="Take it out">' + hoqIc('x') + '</button>' : '') + '</div>';
+  // under the song: reactions, and a vote to skip it (when the host's app can act on votes)
+  const sk = J.skip, votes = sk && Array.isArray(sk.votes) ? sk.votes : [], voted = votes.indexOf(me) !== -1;
+  const reactBar = n
+    ? '<div class="hoq-jam-react">' + HOQ_JAM_REACTS.map((e) => '<button type="button" class="hoq-jam-rx" data-e="' + e + '" title="React with ' + e + '">' + e + '</button>').join('') +
+      (sk && sk.on ? '<button type="button" class="hoq-btn is-small hoq-jam-vote' + (voted ? ' is-done' : ' is-ghost') + '" title="' +
+        (voted ? 'Take back your vote' : 'Skips once half the jam votes') + '">' + hoqIc('skip') + '<span>' + (voted ? 'Voted to skip' : 'Vote to skip') +
+        ' · ' + votes.length + '/' + (+sk.need || 1) + '</span></button>' : '') + '</div>'
+    : '';
   box.innerHTML =
     '<div class="hoq-jam-top"><div class="hoq-jam-title"><b>' + (s.host ? 'Your jam' : esc(hostM.name) + '’s jam') + '</b><span>' + status + '</span></div>' +
     '<button type="button" class="hoq-btn is-small is-danger hoq-jam-leave">' + hoqIc('leave') + '<span>' + (s.host ? 'End jam' : 'Leave') + '</span></button></div>' +
@@ -9485,7 +9686,7 @@ function hoqJamRender(root, force) {
         '<button type="button" class="hoq-btn is-small hoq-jam-inv' + (sent ? ' is-done' : '') + '" data-id="' + esc(f.id) + '"' + (sent ? ' disabled' : '') + '>' +
         (sent ? hoqIc('check') + '<span>Invited</span>' : hoqIc('send') + '<span>Invite</span>') + '</button></div>';
     }).join('') + '</div>' : '') +
-    '<div class="hoq-jam-sub"><span>Now playing</span></div>' + nowRow +
+    '<div class="hoq-jam-sub"><span>Now playing</span></div>' + nowRow + reactBar +
     '<div class="hoq-jam-sub"><span>Up next' + (queue.length ? ' · ' + queue.length : '') + '</span>' +
     (s.host && queue.length ? '<button type="button" class="hoq-btn is-small is-ghost hoq-jam-skip">' + hoqIc('skip') + '<span>Play next now</span></button>' : '') + '</div>' +
     '<div class="hoq-jam-q">' + (queue.length ? queue.map(qRow).join('') : '<div class="hoq-jam-empty">Nothing queued yet. Add songs with the + on any track, or right-click one.</div>') + '</div>' +
@@ -9512,6 +9713,8 @@ function hoqJamRender(root, force) {
   on('.hoq-jam-addnow', () => hoqJamAdd(hoqJamNowInfo()));
   on('.hoq-jam-addpage', () => hoqJamAdd(pageTrackInfo()));
   on('.hoq-jam-back', () => { hoqJamFollow(true); hoqJamRender(); });
+  on('.hoq-jam-rx', (e) => hoqJamReact(e.currentTarget.dataset.e));
+  on('.hoq-jam-vote', () => hoqJamVote(!voted));
   const open = box.querySelector('.hoq-jam-open input');
   if (open) open.addEventListener('change', () => { try { localStorage.setItem('hoqJamOpen', open.checked ? '1' : '0'); } catch (e) {} _lastRpc = ''; });
 }

@@ -179,9 +179,26 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   on two PCs would otherwise knock each other out forever. The
   server side is `/jam/*` in `proxy/friends-server.js`: a key per person, 50
   people, 100 queued songs, ends 10 min after the host's app goes quiet.
+  - **Reactions:** six buttons under the song (`HOQ_JAM_REACTS`, the server takes
+    only those: `JAM_REACTS`). POST `/jam/react {e}`, at most one per member every
+    0.6 s. The state carries the last 12 s of them with a growing `n`, and each app
+    floats each one by once (`#hoq-jam-fx`, `hoqJamReactsShow`). Your own shows as
+    you tap.
+  - **Vote-skip:** POST `/jam/skip {on}` votes to skip the song that's on (`on:
+    false` takes it back). The state's `skip` has `votes` (ids still in the jam),
+    `need` (half the jam, rounded up) and `on`. The host's app skips once the votes
+    reach `need`: the next queued song, else SoundCloud's own Next
+    (`hoqJamHostTick`). Votes clear when the song changes. `on` means the host's app
+    can do this: apps from 1.6.50 send `caps: ['skip','react']` with every `now`,
+    and guests of an older host get no button.
 - **Discord Rich Presence:** what you're playing, progress and cover on your
   Discord profile. The status line can show the artist, the song, or
   "holdonquietlySC". Optional buttons, and it hides after 5 min paused.
+  **Join my jam** (Settings switch `hoqRpJamBtn`, off by default): while you host a
+  jam that's open to the friends list, the first button opens
+  `sc.holdonquietly.com/jam/<CODE>` in place of "Get holdonquietly". A test copy
+  never talks to Discord; it logs `RP preview (test copy, not sent): …` with the
+  activity it would send, so buttons can be checked there.
 - **Play in Discord:** asks the Quiet bot to play a track (per-row icon in each
   track's action row, and in the player bar). See PLAY-IN-DISCORD.md.
 - **Share to Discord:** posts the current track to your webhook (kept locally in
@@ -197,7 +214,24 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
 - **holdonquietly account (optional):** log in to holdonquietly.com and your stats
   and settings sync across PCs. The stats can come back if lost locally, and can show
   on your holdonquietly profile along with "Listening now". Not needed to use the app.
-- **Last.fm scrobbling:** done by the host, so the login never touches the page.
+- **Scrobbling** (Settings → Scrobbling, PC only): Last.fm and ListenBrainz, done by
+  the host, so neither login is ever handed to the page.
+  - A play counts at half the song or 4 minutes, whichever comes first, on songs of
+    30 s or more (`PlayWatch` in `Scrobbling.cs`, one per service).
+  - Every counted play goes into a queue on disk first (`lastfm-queue.json`,
+    `listenbrainz-queue.json`, oldest first, plays older than 14 days dropped). It
+    leaves only when the service took it, in batches (Last.fm 50, ListenBrainz 100).
+    Sending is tried again after a "now playing" that worked, on each new play, and
+    every 5 minutes. A batch the service calls invalid is retried one play at a
+    time, so only the bad play is dropped.
+  - A sign-in the service refuses (Last.fm error 9/4, ListenBrainz 401) shows as
+    "reconnect" / "needs a new token" in Settings and keeps the queue until then.
+  - ListenBrainz: the person pastes their user token. The host checks it
+    (`/1/validate-token`), keeps it DPAPI-sealed in `listenbrainz.dat` and never
+    sends it back to the page.
+  - Testing: `HOQ_LASTFM_ROOT` and `HOQ_LB_ROOT` point the host at stand-in
+    services. With them set, a test copy scrobbles there, and Last.fm sign-in skips
+    the browser. Without them, a test copy never scrobbles.
 - **Several SoundCloud accounts:** save logins and switch without logging out. Saved
   logins are DPAPI-sealed (`accounts\<name>.acct`), like the Last.fm and holdonquietly ones.
 - **Changes** (a tab in Social/Settings, desktop and phone): what changed, newest
@@ -269,6 +303,8 @@ Three ways to get the theme on a phone, all built from the same `preload.js` by
 | `Updater.cs` | GitHub-release self-updater (download, swap on quit) |
 | `HoqAccount.cs` | holdonquietly.com account (login, stats/settings sync) |
 | `LastFm.cs` | Last.fm auth + scrobbling |
+| `ListenBrainz.cs` | ListenBrainz token + listens |
+| `Scrobbling.cs` | what Last.fm and ListenBrainz share: when a play counts, the queue on disk |
 | `ShortcutHelper.cs` | Start-menu shortcut / app identity |
 | `tools/build-userscript.js` | builds the phone versions into `dist/` from `preload.js` and the three files below |
 | `tools/mobile.css` | the phone layout (top bar, tab bar, players, every page at phone width) |

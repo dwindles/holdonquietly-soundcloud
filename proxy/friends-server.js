@@ -101,6 +101,9 @@ const MAX_JAMS = 300, MAX_MEMBERS = 50, MAX_QUEUE = 100, MAX_WAITERS = 120;
 const JAM_HOST_IDLE = 10 * 60 * 1000;            // ends 10 min after the host's app was last heard
 const JAM_GUEST_IDLE = 90 * 1000;                // a guest drops out 90 s after their app last checked in
 const JAM_WAIT = 20 * 1000;                      // a state request waits this long for a change
+// Reactions: a fixed few (no free text), shown to everyone for a moment, kept 12 s.
+const JAM_REACTS = ['🔥', '❤️', '😂', '😮', '👏', '💀'];
+const REACT_KEEP = 12 * 1000;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O or 1/I to misread
 const jamCode = (v) => { const c = s(v, 12).trim().toUpperCase(); return /^[A-HJ-NP-Z2-9]{6}$/.test(c) ? c : ''; };
 const allowJamStart = limiter(6, 10 * 60 * 1000);
@@ -150,6 +153,15 @@ function jamView(j) {
     queue: j.queue.map((q) => ({ qid: q.qid, url: q.url, title: q.title, artist: q.artist, cover: q.cover, dur: q.dur, by: q.by, byId: q.byId })),
     // age: how long ago the host's app sampled pos, so a guest adds that on
     now: j.now ? Object.assign({}, j.now.t, { pos: j.now.pos, paused: j.now.paused, rate: j.now.rate, age: now - j.now.at }) : null,
+    // the last few seconds of reactions; n only grows, so an app shows each one once
+    reacts: j.reacts.filter((r) => now - r.at < REACT_KEEP).map((r) => ({ n: r.n, by: r.by, byId: r.byId, e: r.e, age: now - r.at })),
+    // votes to skip the song that's on (members still in the jam); the host's app skips
+    // at `need`. on: the host's app can (apps before 1.6.50 don't).
+    skip: j.now ? {
+      votes: j.skipFor === j.now.t.url ? [...j.skips].filter((id) => j.members.has(id)) : [],
+      need: Math.max(1, Math.ceil(j.members.size / 2)),
+      on: j.caps.indexOf('skip') !== -1,
+    } : null,
   };
 }
 function jamEnd(code) {
@@ -231,6 +243,7 @@ function jamRoute(req, res, ip) {
       if (jams.size >= MAX_JAMS) return send(res, 503, { error: 'full' });
       const code = newJamCode(), key = newKey();
       const j = { code, host: id, v: 1, qn: 0, queue: [], now: null, waiters: new Set(),
+        reacts: [], rn: 0, skips: new Set(), skipFor: '', caps: [],
         members: new Map([[id, { name, sc, key, ts: Date.now() }]]) };
       jams.set(code, j);
       return send(res, 200, { code, key, state: jamView(j) });
@@ -302,9 +315,34 @@ function jamRoute(req, res, ip) {
         const expect = was.paused ? was.pos : was.pos + (at - was.at) / 1000 * was.rate;
         if (was.t.url !== next.t.url || was.paused !== next.paused || was.rate !== next.rate || Math.abs(next.pos - expect) > 4) moved = true;
       }
+      // another song (or none): skip votes were for the one before
+      if (!next || !was || was.t.url !== next.t.url) { j.skips = new Set(); j.skipFor = next ? next.t.url : ''; }
+      // what the host's app can do with the room's votes (apps from 1.6.50 send caps)
+      if (Array.isArray(d.caps)) j.caps = d.caps.filter((x) => x === 'skip' || x === 'react').slice(0, 4);
       j.now = next;
       if (moved) jamTouch(j);
       return send(res, 200, { ok: true, v: j.v });
+    }
+    if (op === 'react') {
+      // { e }: a quick reaction everyone in the jam sees float by for a moment
+      const e = typeof d.e === 'string' && JAM_REACTS.indexOf(d.e) !== -1 ? d.e : '';
+      if (!e) return send(res, 400, { error: 'not a reaction' });
+      const at = Date.now();
+      if (at - (m.reactAt || 0) < 600) return send(res, 429, { error: 'slow down' });
+      m.reactAt = at;
+      j.reacts = j.reacts.filter((r) => at - r.at < REACT_KEEP).slice(-15);
+      j.reacts.push({ n: ++j.rn, by: m.name, byId: c.id, e, at });
+      jamTouch(j);
+      return send(res, 200, { ok: true });
+    }
+    if (op === 'skip') {
+      // { on }: vote to skip the song that's on (on: false takes it back). The host's
+      // app skips once half the jam agrees (skip.need in the state).
+      if (!j.now) return send(res, 409, { error: 'nothing playing' });
+      if (j.skipFor !== j.now.t.url) { j.skips = new Set(); j.skipFor = j.now.t.url; }
+      if (d.on === false) j.skips.delete(c.id); else j.skips.add(c.id);
+      jamTouch(j);
+      return send(res, 200, jamView(j));
     }
     if (op === 'invite') {
       // anyone in the jam can ask a friend who's on now

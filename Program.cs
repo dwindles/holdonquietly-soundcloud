@@ -593,10 +593,13 @@ class Program
         // hoq account (holdonquietly.com): separate from the SoundCloud sign-in.
         HoqAccount.RunJs = js => win.Dispatcher.InvokeAsync(() => { try { _ = wv.CoreWebView2.ExecuteScriptAsync(js); } catch { } });
         HoqAccount.Load(userData);
-        LastFm.OnStatus = (connected, u) => win.Dispatcher.InvokeAsync(() =>
+        LastFm.OnStatus = (connected, u, queued, dead) => win.Dispatcher.InvokeAsync(() =>
         {
-            try { _ = wv.CoreWebView2.ExecuteScriptAsync("window.__hoqLastfm && window.__hoqLastfm(" + (connected ? "true" : "false") + ",\"" + (u ?? "").Replace("\\", "").Replace("\"", "") + "\")"); } catch { }
+            try { _ = wv.CoreWebView2.ExecuteScriptAsync("window.__hoqLastfm && window.__hoqLastfm(" + (connected ? "true" : "false") + "," + JsonSerializer.Serialize(u ?? "") + "," + JsonSerializer.Serialize(new { queued, dead }) + ")"); } catch { }
         });
+        // ListenBrainz: the same, with a token pasted in Settings instead of a browser sign-in.
+        ListenBrainz.RunJs = js => win.Dispatcher.InvokeAsync(() => { try { _ = wv.CoreWebView2.ExecuteScriptAsync(js); } catch { } });
+        ListenBrainz.Load(userData);
 
         // Silent auto-update: check GitHub Releases in the background, stage a swap
         // if newer. RunJs lets the updater show a page toast; ApplyAndRestart does a
@@ -980,7 +983,7 @@ class Program
     // jam:req:{rid,op,body} and hears back window.__hoqJamRes(rid, status, json).
     // jam:watch keeps one long-poll open on the jam and hands each change to
     // window.__hoqJam(state); {"ended":true,...} when it's over for this app.
-    static readonly string[] JAM_OPS = { "start", "join", "add", "remove", "now", "leave", "end", "invite", "invites" };
+    static readonly string[] JAM_OPS = { "start", "join", "add", "remove", "now", "leave", "end", "invite", "invites", "react", "skip" };
     static System.Threading.CancellationTokenSource jamWatch;
 
     static async Task JamRequest(string json)
@@ -1964,24 +1967,30 @@ class Program
                 string title = Prop(r, "title"), artist = Prop(r, "artist"), cover = Prop(r, "cover");
                 // Presence preferences from Settings → Discord Rich Presence. A page
                 // that predates them sends none, which reads as the defaults.
-                bool rpOn = true, rpButtons = true, rpPauseHide = true;
+                bool rpOn = true, rpButtons = true, rpPauseHide = true, rpJamBtn = false;
                 string rpStatus = "artist";
                 if (r.TryGetProperty("rp", out var rp) && rp.ValueKind == JsonValueKind.Object)
                 {
                     rpOn = PropBool(rp, "on", true);
                     rpButtons = PropBool(rp, "buttons", true);
                     rpPauseHide = PropBool(rp, "pauseHide", true);
+                    rpJamBtn = PropBool(rp, "jamBtn", false);   // "Join my jam" (off unless switched on)
                     rpStatus = Prop(rp, "status") is var s && s.Length > 0 ? s : "artist";
                 }
-                if (IsTestCopy) { }
-                else if (string.IsNullOrEmpty(title) || !rpOn) DiscordRpc.Clear(!rpOn);
-                else DiscordRpc.Update(new DiscordRpc.Track
+                // The jam you host and show friends (the page sends one only then), as a button.
+                string rpJam = Prop(r, "jam");
+                if (!rpJamBtn || !System.Text.RegularExpressions.Regex.IsMatch(rpJam, "^[A-HJ-NP-Z2-9]{6}$")) rpJam = "";
+                var rpTrack = new DiscordRpc.Track
                 {
                     Title = title, Artist = artist, Cover = cover,
                     Url = Prop(r, "url"), ArtistUrl = Prop(r, "artistUrl"),
                     Pos = PropI(r, "pos"), Dur = PropI(r, "dur"), Paused = PropB(r, "paused"),
-                    Status = rpStatus, Buttons = rpButtons, PauseHide = rpPauseHide,
-                });
+                    Status = rpStatus, Buttons = rpButtons, PauseHide = rpPauseHide, Jam = rpJam,
+                };
+                // A test copy never touches Discord: it logs what it would show instead.
+                if (IsTestCopy) { if (!string.IsNullOrEmpty(title) && rpOn) DiscordRpc.LogPreview(rpTrack); }
+                else if (string.IsNullOrEmpty(title) || !rpOn) DiscordRpc.Clear(!rpOn);
+                else DiscordRpc.Update(rpTrack);
                 Log("RP <- title=\"" + title + "\" paused=" + PropB(r, "paused") + " pos=" + PropI(r, "pos"));
                 // Friends-list name: one typed in Settings, else the Discord name, else SoundCloud's.
                 string who = Prop(r, "name").Trim();
@@ -1993,7 +2002,9 @@ class Program
                 bool toastOn = r.TryGetProperty("rp", out var rp2) && rp2.ValueKind == JsonValueKind.Object && PropBool(rp2, "toast", false);
                 SongToast.MaybeShow(title, artist, cover, toastOn, PropB(r, "paused"));
                 ThumbBar.SetPlaying(!string.IsNullOrEmpty(title) && !PropB(r, "paused"));
-                if (!IsTestCopy) LastFm.Track(title, artist, PropI(r, "pos"), PropI(r, "dur"), PropB(r, "paused"));
+                // (a test copy scrobbles only to a stand-in service: HOQ_LASTFM_ROOT / HOQ_LB_ROOT)
+                if (!IsTestCopy || LastFm.TestRoot) LastFm.Track(title, artist, PropI(r, "pos"), PropI(r, "dur"), PropB(r, "paused"));
+                if (!IsTestCopy || ListenBrainz.TestRoot) ListenBrainz.Track(title, artist, PropI(r, "pos"), PropI(r, "dur"), PropB(r, "paused"), Prop(r, "url"));
             }
             catch { }
             return;
@@ -2009,6 +2020,9 @@ class Program
         if (m == "lastfm:connect") { _ = LastFm.Connect(); return; }
         if (m == "lastfm:disconnect") { LastFm.Disconnect(); return; }
         if (m == "lastfm:status") { LastFm.Status(); return; }
+        if (m != null && m.StartsWith("lb:connect:")) { _ = ListenBrainz.Connect(m.Substring(11)); return; }
+        if (m == "lb:disconnect") { ListenBrainz.Disconnect(); return; }
+        if (m == "lb:status") { ListenBrainz.Status(); return; }
         if (m == "hoqacct:status") { HoqAccount.Status(); return; }
         if (m != null && m.StartsWith("hoqacct:stats:")) { _ = HoqStatsPush(m.Substring(14)); return; }
         if (m == "hoqacct:pull") { _ = HoqStatsPull(); return; }
@@ -2315,6 +2329,7 @@ static class DiscordRpc
     const string LOGO_URL = RAW + "logo.png";
     const string PAUSED_URL = RAW + "assets/rpc/paused.png";
     const string RELEASE_URL = "https://github.com/dwindles/holdonquietly-soundcloud/releases/latest";
+    const string JAM_URL = "https://sc.holdonquietly.com/jam/";   // the invite page (proxy/jam.html)
     static readonly TimeSpan PAUSE_HIDE_AFTER = TimeSpan.FromMinutes(5);
 
     public sealed class Track
@@ -2326,6 +2341,7 @@ static class DiscordRpc
         public bool Buttons = true;
         public bool PauseHide = true;       // clear the presence after a while paused
         public bool Phone;                  // relayed from the phone build (PhoneNowPlayingLoop)
+        public string Jam = "";             // a jam code: "Join my jam" button (Settings switch, off by default)
         internal long At;                   // unix time Pos was sampled
         internal long LastPlaying;          // unix time it was last heard playing
     }
@@ -2410,6 +2426,23 @@ static class DiscordRpc
             desk = t;
             relayOff = false;
             Choose(false);
+        }
+    }
+
+    // Test copies: what this track would show on Discord, in the log (once per change),
+    // so the activity can be checked without touching anyone's Discord.
+    static string previewLogged;
+    public static void LogPreview(Track t)
+    {
+        lock (gate)
+        {
+            t.At = Now();
+            string json = Build(t, 0);
+            int i = json.IndexOf("\"activity\":", StringComparison.Ordinal);
+            string act = i >= 0 ? json.Substring(i) : json;
+            if (act == previewLogged) return;
+            previewLogged = act;
+            Program.Log("RP preview (test copy, not sent): " + act);
         }
     }
 
@@ -2504,7 +2537,7 @@ static class DiscordRpc
         bool timed = !t.Paused && t.Dur > 0 && t.Pos >= 0 && t.Pos <= t.Dur;
         long start = timed ? t.At - t.Pos : 0;
         string key = string.Join("\u001f", t.Title, t.Artist, t.Url, t.ArtistUrl, t.Cover, t.Paused,
-            t.Status, t.Buttons, compat, timed ? t.Dur : 0, t.Phone);
+            t.Status, t.Buttons, compat, timed ? t.Dur : 0, t.Phone, t.Jam);
         // The page ticks every few seconds while playing; only a seek moves the
         // start time by more than a second or two, so anything less is a repeat.
         // NOTE: never put a per-song "name" in the activity — Discord treats a new
@@ -2554,12 +2587,16 @@ static class DiscordRpc
         }
         act["assets"] = assets;
 
-        // Discord shows these to everyone except you — that's normal, not a bug.
-        if (t.Buttons && compat < 2)
+        // Discord shows these to everyone except you — that's normal, not a bug. At most
+        // two. Hosting a jam with "Join my jam" on: that one first, in place of "Get
+        // holdonquietly" (the invite page links the download for anyone without the app).
+        bool jamBtn = !t.Phone && !string.IsNullOrEmpty(t.Jam);
+        if ((t.Buttons || jamBtn) && compat < 2)
         {
             var buttons = new List<object>();
-            if (IsUrl(t.Url, 512)) buttons.Add(new Dictionary<string, object> { ["label"] = "Listen on SoundCloud", ["url"] = t.Url });
-            buttons.Add(new Dictionary<string, object> { ["label"] = "Get holdonquietly", ["url"] = RELEASE_URL });
+            if (jamBtn) buttons.Add(new Dictionary<string, object> { ["label"] = "Join my jam", ["url"] = JAM_URL + t.Jam });
+            if (t.Buttons && IsUrl(t.Url, 512)) buttons.Add(new Dictionary<string, object> { ["label"] = "Listen on SoundCloud", ["url"] = t.Url });
+            if (t.Buttons && !jamBtn) buttons.Add(new Dictionary<string, object> { ["label"] = "Get holdonquietly", ["url"] = RELEASE_URL });
             act["buttons"] = buttons;
         }
 
