@@ -155,6 +155,12 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   - **Lyrics:** a line you remember → Genius's site search names the song (fetched
     by the host through the WebView's own network stack, see §7) → its best
     SoundCloud upload is found the same way.
+- **Fresh from favorites** (a Library tab next to Friends' likes, PC only): what
+  your 20 most-played artists (this app's counts, last 30 days, all time if thin)
+  posted in the last 60 days that you haven't liked or played, newest first. The
+  artists are found among the people you follow and the uploaders of your likes,
+  else by a search for that exact name. Kept a week (`hoqFrCache`). It shares
+  Friends' likes' view and player (`_flKind`, `hoqFlList`, `hoqFlClick`).
 - **Notifications / messages / "…" menu:** same card style as the other menus.
   The "…" menu scrolls instead of running off small windows.
 
@@ -199,6 +205,25 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   `sc.holdonquietly.com/jam/<CODE>` in place of "Get holdonquietly". A test copy
   never talks to Discord; it logs `RP preview (test copy, not sent): …` with the
   activity it would send, so buttons can be checked there.
+  **Discord's own Join** (`hoqRpJoinNative`, on by default, only matters with Join
+  my jam on): instead of the link button, the activity gets a `party` (id
+  `hoqjam-<CODE>`, size = people in the jam / 50) and `secrets.join` =
+  `hoqjam:<CODE>`. Discord refuses secrets together with buttons (error 5005,
+  "secrets cannot currently be sent with buttons"; osu! does the same), so the
+  buttons step aside while it shows; if Discord refuses it anyway, `joinRefused`
+  drops it for the run and the link button comes back. Every app subscribes to
+  `ACTIVITY_JOIN` and `ACTIVITY_JOIN_REQUEST` after READY: a join hands over the
+  secret and the app opens the jam like an invite link (`OpenLink`); an ask to join
+  is let in (`SEND_ACTIVITY_JOIN_INVITE`), since the jam is open to anyone who sees
+  the status. The released app registers `discord-<app id>://` (HKCU) to run
+  itself with `holdonquietly://discord`, so Discord can start it for a join (an app
+  that's already open takes that over the link pipe). Tested in the lab with
+  `rpctest:frame:<json>` (test copies only: a Discord message handed in); **not yet
+  tried on real Discord.**
+- **Mix tracklists on Discord:** with Mix tracklists on (below), a mix shows the
+  song inside it: details/state = that song and artist, `large_text` = "in <mix>",
+  the time bar runs over that song, and Listen on SoundCloud opens the mix at it
+  (`#t=m:ss`).
 - **Play in Discord:** asks the Quiet bot to play a track (per-row icon in each
   track's action row, and in the player bar). See PLAY-IN-DISCORD.md.
 - **Share to Discord:** posts the current track to your webhook (kept locally in
@@ -234,6 +259,19 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   - ListenBrainz: the person pastes their user token. The host checks it
     (`/1/validate-token`), keeps it DPAPI-sealed in `listenbrainz.dat` and never
     sends it back to the page.
+  - **Love what you like** (`hoqLove`, on by default while either is connected): a
+    song you like on SoundCloud (anywhere: here, the phone, soundcloud.com) is loved
+    on Last.fm (`track.love`) and ListenBrainz (recording feedback, score 1), and
+    unloved when the like goes. The page looks at your newest 50 likes every 3 min
+    and a few seconds after a like button is pressed here (`hoqLoveCheck`, state in
+    `hoqLoveSeen`): new = liked after the newest one seen before (a like taken back
+    lets an older one slide into the 50, and that isn't new); the first look loves
+    nothing. ListenBrainz needs a recording: the `recording_msid` of your own listen
+    of it, else MusicBrainz's `recording_mbid` when `/1/metadata/lookup` names the
+    same song; a song liked before its play counted is looked for again 10 min later.
+  - **Scrobble the songs in mixes** (`hoqMixScrobble`, off): with Mix tracklists on,
+    the host scrobbles the song inside the mix (its own start and length) instead of
+    the mix.
   - Testing: `HOQ_LASTFM_ROOT` and `HOQ_LB_ROOT` point the host at stand-in
     services. With them set, a test copy scrobbles there, and Last.fm sign-in skips
     the browser. Without them, a test copy never scrobbles.
@@ -255,7 +293,32 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
 - **Taskbar buttons:** previous / play / next on the taskbar thumbnail.
 - **Song pop-up** (Settings → Desktop, off by default): a small cover-and-title card
   in the corner of whatever screen you're on when the song changes. It never takes
-  focus and clicks go through it. There's a Preview button.
+  focus and clicks go through it. There's a Preview button. (The Desktop section
+  sat under Social until Dec 5: "desktop" was missing from `SET_SECS`.)
+- **New uploads** (`hoqUploads`, off): the page looks at SoundCloud's stream every
+  10 min (`hoqUploadsCheck`, state `hoqUpSeen`); a song someone you follow posted
+  since the last look (not reposts, not your own, at most 3, from the last 2 days)
+  shows the same card, "New from <artist>", for 8 s. That one takes clicks
+  (`SongToast.ShowUpload`, no WS_EX_TRANSPARENT): a click brings the app up and
+  plays it (`Program.PlayFromToast` → `window.__hoqPlayPath`). Several queue up.
+  The click itself isn't checked by a test (WPF ignores posted mouse messages and a
+  real click would take the mouse); `__hoqPlayPath` is.
+- **Timed comments** (`hoqComments`, off): comments left at a moment of the song
+  float up bottom left as playback gets there, 3 at most at a time (`hoqCommentsTick`,
+  the song's comments asked for once, up to 200). A seek skips what it jumps over.
+- **Mix tracklists** (`hoqMixList`, off): a mix of 10 min+ whose description reads as
+  a tracklist (`hoqMixParse`: 3+ lines with a time, at the start or end of the line,
+  times going up, the first within 10 min, all inside the mix) gets a bar above the
+  player, bottom left: the song that's on, previous/next (`hoqSeek`), and the whole
+  list. The track's description comes from SoundCloud's player when it has it, else
+  `/resolve` (`hoqCurTrack`).
+- **Lyrics** (`hoqLyrics`, off): a mic button in the player's actions opens a panel
+  with the song's lyrics from LRCLIB (lrclib.net), the line that's on lit when
+  they're timed. The host asks (`lyrics:get:` → `LyricsGet`, `/api/search`, same
+  length ±3 s, synced first; User-Agent `holdonquietly/<version> (repo url)`), only
+  while the panel is open, with the song's own name and artist (`hoqLyricsNames`:
+  "Artist - Song (Free Download)" by a label → Song by Artist). `HOQ_LRCLIB_ROOT`
+  points it at a stand-in.
 - **Right-click menu:** Copy, Copy link, Save image, Like, Play in Discord,
   Previous / Next, Reload, Inspect element. Ctrl+Shift+C opens the real element
   inspector.
@@ -574,6 +637,20 @@ in place, `pm2 restart hoq-friends --update-env`, `pm2 save`, then
 From Windows use `C:\Windows\System32\OpenSSH\ssh.exe` / `scp.exe` with
 `-i ~/.ssh/root_155_138_222_253_ballerina -p 2222`, and send multi-line commands
 as a script file (PowerShell mangles quotes on the way to ssh).
+
+### Server alarms
+
+`proxy/alarms.js` → `/opt/hoq-alarms/alarms.js`, pm2 `hoq-alarms` (`pm2 start
+/opt/hoq-alarms/alarms.js --name hoq-alarms`, `pm2 save`). Hourly: pm2 apps online
+and not restarting in a loop; the last hour of the nginx access log (the phone
+relay refusing over half of 30+ asks, 10+ 5xx on `/__hoq/`); the friends list, a
+throwaway jam, the relay (a made-up sign-in must get 401) and `/hoq.js` from
+outside; the certificates (14 days) and the disk (90%). It posts to the Discord
+webhook in `/opt/hoq-alarms/webhook.txt` (one line, chmod 600; the user makes one
+for it) when a problem starts and when it's fine again, and logs everything else.
+Counts only, no addresses. `node alarms.js --once` prints one look and posts
+nothing (run that way from Windows: `ssh … 'cd /tmp && node - --once' < proxy/alarms.js`).
+On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
 
 ---
 

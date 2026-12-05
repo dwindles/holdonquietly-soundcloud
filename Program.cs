@@ -119,6 +119,7 @@ class Program
         if (link != null && HandOffLink(link)) return;
         pendingLink = link;
         RegisterUrlScheme();
+        RegisterDiscordScheme();
         // Give the process a stable app identity so Windows' "now playing" flyout
         // shows the app instead of "Unknown app".
         try { SetCurrentProcessExplicitAppUserModelID("holdonquietly.desktop.app"); } catch { }
@@ -222,6 +223,13 @@ class Program
         try { win.Show(); win.WindowState = WindowState.Normal; win.Activate(); } catch { }
     }
 
+    // A new-upload pop-up was clicked: the app comes up and plays the song.
+    internal static void PlayFromToast(string path)
+    {
+        try { if (!win.IsVisible || win.WindowState == WindowState.Minimized) ShowFromTray(); else win.Activate(); } catch { }
+        RunPageJs("window.__hoqPlayPath && window.__hoqPlayPath(" + JsonSerializer.Serialize(path) + ")");
+    }
+
     // ===== holdonquietly:// links (jam invites) =====
     // A jam invite link (sc.holdonquietly.com/jam/ABC234) opens a page that hands
     // holdonquietly://jam/ABC234 to Windows, which starts this exe with it. If the
@@ -286,8 +294,46 @@ class Program
         }
     }
 
+    // Discord's own Join brought this app into a friend's jam (DiscordRpc, ACTIVITY_JOIN):
+    // the same as opening the jam's invite link.
+    internal static void DiscordJoin(string code)
+    {
+        Log("RP: joining a jam from Discord");
+        try { win?.Dispatcher.InvokeAsync(() => OpenLink(URL_SCHEME + "://jam/" + code, true)); } catch { }
+    }
+
+    // Discord's own Join can start the app when it isn't running: Discord opens
+    // discord-<app id>://, which runs this exe with holdonquietly://discord (so an app
+    // that's already open takes it over the link pipe instead of a second window
+    // opening), and the join itself then comes from Discord (ACTIVITY_JOIN). Like the
+    // holdonquietly:// links, only the released app registers it.
+    static void RegisterDiscordScheme()
+    {
+        if (IsTestCopy || File.Exists(Path.Combine(AppContext.BaseDirectory, "holdonquietly.dll"))) return;
+        try
+        {
+            string exe = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(exe)) return;
+            string cmd = "\"" + exe + "\" \"" + URL_SCHEME + "://discord\"";
+            using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\discord-" + DiscordRpc.ClientId);
+            using var c = k.CreateSubKey(@"shell\open\command");
+            if ((c.GetValue("") as string) == cmd && (k.GetValue("URL Protocol") as string) != null) return;   // already this exe
+            k.SetValue("", "URL:Run game " + DiscordRpc.ClientId + " protocol");
+            k.SetValue("URL Protocol", "");
+            using (var ic = k.CreateSubKey("DefaultIcon")) ic.SetValue("", "\"" + exe + "\",0");
+            c.SetValue("", cmd);
+        }
+        catch { }
+    }
+
     static void OpenLink(string link, bool raise)
     {
+        // started (or handed over) by Discord's own Join: the join itself comes from Discord
+        if (string.Equals((link ?? "").TrimEnd('/'), URL_SCHEME + "://discord", StringComparison.OrdinalIgnoreCase))
+        {
+            if (raise) try { if (!win.IsVisible || win.WindowState == WindowState.Minimized) ShowFromTray(); else win.Activate(); } catch { }
+            return;
+        }
         var m = System.Text.RegularExpressions.Regex.Match(link ?? "", @"^holdonquietly://jam/([A-HJ-NP-Z2-9]{6})/?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         if (!m.Success) { Log("link ignored"); return; }
         string code = m.Groups[1].Value.ToUpperInvariant();
@@ -798,6 +844,65 @@ class Program
         }
         catch (Exception ex) { Log("lyrics search failed: " + ex.GetType().Name); }
         string js = "window.__hoqLyricsRes && window.__hoqLyricsRes(" + JsonSerializer.Serialize(rid) + "," + list + ")";
+        await win.Dispatcher.InvokeAsync(() => { try { _ = wv.CoreWebView2.ExecuteScriptAsync(js); } catch { } });
+    }
+
+    // Lyrics while a song plays (Settings → Desktop → Lyrics, off by default): from
+    // LRCLIB, an open lyrics database (lrclib.net, no account or key), asked from here
+    // because the page can't reach other sites. Only the song's name, artist and length
+    // go there. The pick: the same length give or take 3 s, synced lyrics first.
+    static readonly string LRCLIB = Environment.GetEnvironmentVariable("HOQ_LRCLIB_ROOT") is string lr && lr.Length > 0 ? lr.TrimEnd('/') : "https://lrclib.net";
+    static readonly HttpClient lyrHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+    static readonly Dictionary<string, string> lyrCache = new Dictionary<string, string>();
+    static async Task LyricsGet(string json)
+    {
+        string rid = "", res = "null";
+        try
+        {
+            using var d = JsonDocument.Parse(json);
+            rid = Prop(d.RootElement, "rid");
+            string artist = Prop(d.RootElement, "artist").Trim(), title = Prop(d.RootElement, "title").Trim();
+            int dur = PropI(d.RootElement, "dur");
+            if (title.Length > 0 && title.Length <= 200 && artist.Length <= 200)
+            {
+                string key = (artist + "\u001f" + title + "\u001f" + dur).ToLowerInvariant();
+                string hit;
+                lock (lyrCache) lyrCache.TryGetValue(key, out hit);
+                if (hit != null) res = hit;
+                else
+                {
+                    using var req = new HttpRequestMessage(HttpMethod.Get, LRCLIB + "/api/search?track_name=" + Uri.EscapeDataString(title) +
+                        (artist.Length > 0 ? "&artist_name=" + Uri.EscapeDataString(artist) : ""));
+                    req.Headers.TryAddWithoutValidation("User-Agent", "holdonquietly/" + DiscordRpc.Version + " (https://github.com/dwindles/holdonquietly-soundcloud)");
+                    using var resp = await lyrHttp.SendAsync(req);
+                    if (!resp.IsSuccessStatusCode) Log("lyrics: lrclib answered " + (int)resp.StatusCode);
+                    else
+                    {
+                        using var g = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+                        JsonElement best = default; int bestScore = -1;
+                        if (g.RootElement.ValueKind == JsonValueKind.Array)
+                            foreach (var it in g.RootElement.EnumerateArray())
+                            {
+                                if (it.ValueKind != JsonValueKind.Object || (it.TryGetProperty("instrumental", out var ins) && ins.ValueKind == JsonValueKind.True)) continue;
+                                double len = it.TryGetProperty("duration", out var du) && du.ValueKind == JsonValueKind.Number ? du.GetDouble() : 0;
+                                bool near = dur <= 0 || len <= 0 || Math.Abs(len - dur) <= 3;
+                                if (!near) continue;
+                                int score = (Prop(it, "syncedLyrics").Length > 0 ? 2 : 0) + (Prop(it, "plainLyrics").Length > 0 ? 1 : 0);
+                                if (score > bestScore) { best = it; bestScore = score; }
+                            }
+                        if (bestScore > 0)
+                            res = JsonSerializer.Serialize(new Dictionary<string, string>
+                            {
+                                ["synced"] = Prop(best, "syncedLyrics"), ["plain"] = Prop(best, "plainLyrics"),
+                                ["artist"] = Prop(best, "artistName"), ["title"] = Prop(best, "trackName"),
+                            });
+                        lock (lyrCache) { if (lyrCache.Count > 200) lyrCache.Clear(); lyrCache[key] = res; }
+                    }
+                }
+            }
+        }
+        catch (Exception ex) { Log("lyrics: " + ex.GetType().Name); }
+        string js = "window.__hoqLyricsGot && window.__hoqLyricsGot(" + JsonSerializer.Serialize(rid) + "," + res + ")";
         await win.Dispatcher.InvokeAsync(() => { try { _ = wv.CoreWebView2.ExecuteScriptAsync(js); } catch { } });
     }
 
@@ -1977,7 +2082,7 @@ class Program
                 string title = Prop(r, "title"), artist = Prop(r, "artist"), cover = Prop(r, "cover");
                 // Presence preferences from Settings → Discord Rich Presence. A page
                 // that predates them sends none, which reads as the defaults.
-                bool rpOn = true, rpButtons = true, rpPauseHide = true, rpJamBtn = false;
+                bool rpOn = true, rpButtons = true, rpPauseHide = true, rpJamBtn = false, rpJoinNative = false;
                 string rpStatus = "artist";
                 if (r.TryGetProperty("rp", out var rp) && rp.ValueKind == JsonValueKind.Object)
                 {
@@ -1985,17 +2090,31 @@ class Program
                     rpButtons = PropBool(rp, "buttons", true);
                     rpPauseHide = PropBool(rp, "pauseHide", true);
                     rpJamBtn = PropBool(rp, "jamBtn", false);   // "Join my jam" (off unless switched on)
+                    rpJoinNative = PropBool(rp, "joinNative", false);   // ...as Discord's own Join
                     rpStatus = Prop(rp, "status") is var s && s.Length > 0 ? s : "artist";
                 }
                 // The jam you host and show friends (the page sends one only then), as a button.
                 string rpJam = Prop(r, "jam");
                 if (!rpJamBtn || !System.Text.RegularExpressions.Regex.IsMatch(rpJam, "^[A-HJ-NP-Z2-9]{6}$")) rpJam = "";
+                // The song inside a mix with a tracklist (Settings → Desktop → Mix tracklists).
+                string inTitle = "", inArtist = "";
+                int inStart = 0, inEnd = 0;
+                bool inScrobble = false;
+                if (r.TryGetProperty("mix", out var mx) && mx.ValueKind == JsonValueKind.Object)
+                {
+                    inTitle = Prop(mx, "title").Trim(); inArtist = Prop(mx, "artist").Trim();
+                    inStart = PropI(mx, "start"); inEnd = PropI(mx, "end");
+                    inScrobble = PropBool(mx, "scrobble", false);
+                    if (inTitle.Length == 0 || inTitle.Length > 200 || inArtist.Length > 200 || inStart < 0 || inEnd <= inStart) { inTitle = inArtist = ""; inScrobble = false; }
+                }
                 var rpTrack = new DiscordRpc.Track
                 {
                     Title = title, Artist = artist, Cover = cover,
                     Url = Prop(r, "url"), ArtistUrl = Prop(r, "artistUrl"),
                     Pos = PropI(r, "pos"), Dur = PropI(r, "dur"), Paused = PropB(r, "paused"),
                     Status = rpStatus, Buttons = rpButtons, PauseHide = rpPauseHide, Jam = rpJam,
+                    JoinCode = rpJoinNative ? rpJam : "", JoinSize = Math.Clamp(PropI(r, "jamSize"), 1, 50),
+                    InnerTitle = inTitle, InnerArtist = inArtist, InnerStart = inStart, InnerEnd = inEnd,
                 };
                 // A test copy never touches Discord: it logs what it would show instead.
                 if (IsTestCopy) { if (!string.IsNullOrEmpty(title) && rpOn) DiscordRpc.LogPreview(rpTrack); }
@@ -2013,8 +2132,16 @@ class Program
                 SongToast.MaybeShow(title, artist, cover, toastOn, PropB(r, "paused"));
                 ThumbBar.SetPlaying(!string.IsNullOrEmpty(title) && !PropB(r, "paused"));
                 // (a test copy scrobbles only to a stand-in service: HOQ_LASTFM_ROOT / HOQ_LB_ROOT)
-                if (!IsTestCopy || LastFm.TestRoot) LastFm.Track(title, artist, PropI(r, "pos"), PropI(r, "dur"), PropB(r, "paused"), rate);
-                if (!IsTestCopy || ListenBrainz.TestRoot) ListenBrainz.Track(title, artist, PropI(r, "pos"), PropI(r, "dur"), PropB(r, "paused"), Prop(r, "url"), rate);
+                // "Scrobble the songs in mixes": the song inside the mix, timed from where it starts.
+                string sTitle = title, sArtist = artist, sUrl = Prop(r, "url");
+                int sPos = PropI(r, "pos"), sDur = PropI(r, "dur");
+                if (inScrobble && inTitle.Length > 0)
+                {
+                    sTitle = inTitle; sArtist = inArtist.Length > 0 ? inArtist : artist;
+                    sPos = Math.Max(0, sPos - inStart); sDur = inEnd - inStart; sUrl = "";
+                }
+                if (!IsTestCopy || LastFm.TestRoot) LastFm.Track(sTitle, sArtist, sPos, sDur, PropB(r, "paused"), rate);
+                if (!IsTestCopy || ListenBrainz.TestRoot) ListenBrainz.Track(sTitle, sArtist, sPos, sDur, PropB(r, "paused"), sUrl, rate);
             }
             catch { }
             return;
@@ -2027,12 +2154,45 @@ class Program
         if (m != null && m.StartsWith("feed:post:")) { _ = PostFeed(m.Substring(10), true); return; }
         if (m == "feed:get") { _ = PushFeed(); return; }
         if (m == "rpcclear") { DiscordRpc.Clear(); return; }
+        // tests only (a test copy never connects to Discord): a frame as if Discord sent it
+        if (IsTestCopy && m != null && m.StartsWith("rpctest:frame:")) { DiscordRpc.TestFrame(m.Substring(14)); return; }
         if (m == "lastfm:connect") { _ = LastFm.Connect(); return; }
         if (m == "lastfm:disconnect") { LastFm.Disconnect(); return; }
         if (m == "lastfm:status") { LastFm.Status(); return; }
         if (m != null && m.StartsWith("lb:connect:")) { _ = ListenBrainz.Connect(m.Substring(11)); return; }
         if (m == "lb:disconnect") { ListenBrainz.Disconnect(); return; }
         if (m == "lb:status") { ListenBrainz.Status(); return; }
+        if (m != null && m.StartsWith("love:"))
+        {
+            // a like on SoundCloud (the page saw it in your likes): love it where you scrobble
+            try
+            {
+                using var d = JsonDocument.Parse(m.Substring(5));
+                string la = Prop(d.RootElement, "artist").Trim(), lt = Prop(d.RootElement, "track").Trim();
+                bool on = PropBool(d.RootElement, "on", true);
+                if (la.Length > 0 && lt.Length > 0 && la.Length <= 300 && lt.Length <= 300)
+                {
+                    if (!IsTestCopy || LastFm.TestRoot) _ = LastFm.Love(la, lt, on);
+                    if (!IsTestCopy || ListenBrainz.TestRoot) _ = ListenBrainz.Love(la, lt, on);
+                }
+            }
+            catch { }
+            return;
+        }
+        if (m != null && m.StartsWith("lyrics:get:")) { _ = LyricsGet(m.Substring(11)); return; }
+        if (m != null && m.StartsWith("upload:toast:"))
+        {
+            try
+            {
+                using var d = JsonDocument.Parse(m.Substring(13));
+                var r = d.RootElement;
+                string path = Prop(r, "path");
+                if (System.Text.RegularExpressions.Regex.IsMatch(path, @"^/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$"))
+                    SongToast.ShowUpload(Prop(r, "title"), Prop(r, "artist"), Prop(r, "cover"), path);
+            }
+            catch { }
+            return;
+        }
         if (m == "hoqacct:status") { HoqAccount.Status(); return; }
         if (m != null && m.StartsWith("hoqacct:stats:")) { _ = HoqStatsPush(m.Substring(14)); return; }
         if (m == "hoqacct:pull") { _ = HoqStatsPull(); return; }
@@ -2332,6 +2492,7 @@ class Program
 static class DiscordRpc
 {
     const string CLIENT_ID = "1523891530417442916";
+    internal const string ClientId = CLIENT_ID;
     // Images are external URLs: the Discord app has no uploaded art assets, so the
     // "logo" asset key the old code used never rendered. raw.githubusercontent
     // serves image/png, which Discord proxies.
@@ -2352,6 +2513,10 @@ static class DiscordRpc
         public bool PauseHide = true;       // clear the presence after a while paused
         public bool Phone;                  // relayed from the phone build (PhoneNowPlayingLoop)
         public string Jam = "";             // a jam code: "Join my jam" button (Settings switch, off by default)
+        public string JoinCode = "";        // ...as Discord's own Join instead (party + join secret)
+        public int JoinSize = 1;            // how many are in that jam
+        public string InnerTitle = "", InnerArtist = "";   // the song inside a mix with a tracklist
+        public int InnerStart, InnerEnd;    // where it starts and ends in the mix (seconds)
         internal long At;                   // unix time Pos was sampled
         internal long LastPlaying;          // unix time it was last heard playing
     }
@@ -2372,7 +2537,13 @@ static class DiscordRpc
     // Discord rejects an update we step down and resend instead of going dark:
     // 0 = everything, 1 = no status line / clickable links, 2 = also no buttons.
     static int compat = 0;
+    // Discord's own Join (a party and a join secret) can't go with buttons: Discord
+    // refuses an activity with both ("secrets cannot currently be sent with buttons"),
+    // so while it shows, the buttons step aside. If Discord refuses it anyway, it's
+    // dropped for this run and the "Join my jam" link button comes back.
+    static bool joinRefused, sentSecrets;
     static readonly string AppVersion = AppVer();
+    internal static string Version => AppVersion;
     // Display name of whoever is signed in to Discord ("" until Discord answers).
     public static volatile string UserName = "";
 
@@ -2447,6 +2618,7 @@ static class DiscordRpc
         lock (gate)
         {
             t.At = Now();
+            sentSecrets = Joinable(t);   // as if it went to Discord (so a test can refuse the join)
             string json = Build(t, 0);
             int i = json.IndexOf("\"activity\":", StringComparison.Ordinal);
             string act = i >= 0 ? json.Substring(i) : json;
@@ -2547,25 +2719,34 @@ static class DiscordRpc
         bool timed = !t.Paused && t.Dur > 0 && t.Pos >= 0 && t.Pos <= t.Dur;
         long start = timed ? t.At - t.Pos : 0;
         string key = string.Join("\u001f", t.Title, t.Artist, t.Url, t.ArtistUrl, t.Cover, t.Paused,
-            t.Status, t.Buttons, compat, timed ? t.Dur : 0, t.Phone, t.Jam);
+            t.Status, t.Buttons, compat, timed ? t.Dur : 0, t.Phone, t.Jam, t.JoinCode, t.JoinSize, joinRefused,
+            t.InnerTitle, t.InnerArtist, t.InnerStart, t.InnerEnd);
         // The page ticks every few seconds while playing; only a seek moves the
         // start time by more than a second or two, so anything less is a repeat.
         // NOTE: never put a per-song "name" in the activity — Discord treats a new
         // name as a new activity and caches it, sticking presence on the old song.
         if (!force && key == sentKey && Math.Abs(start - sentStart) <= 2) return;
         sentKey = key; sentStart = start;
+        sentSecrets = Joinable(t);
         if (ready) Send(1, Build(t, start));
     }
 
+    static bool Joinable(Track t) => !t.Phone && !joinRefused && !string.IsNullOrEmpty(t.JoinCode);
+
     static string Build(Track t, long start)
     {
-        bool hasArtist = !string.IsNullOrWhiteSpace(t.Artist);
+        // A mix with a tracklist: the song inside it is what shows, timed on its own,
+        // with the mix's name on the line under it.
+        bool inner = !string.IsNullOrWhiteSpace(t.InnerTitle) && t.InnerEnd > t.InnerStart;
+        string song = inner ? t.InnerTitle : t.Title;
+        string who = inner && !string.IsNullOrWhiteSpace(t.InnerArtist) ? t.InnerArtist : t.Artist;
+        bool hasArtist = !string.IsNullOrWhiteSpace(who);
         string cover = BigCover(t.Cover);
-        bool linkTrack = IsUrl(t.Url), linkArtist = hasArtist && IsUrl(t.ArtistUrl);
+        bool linkTrack = IsUrl(t.Url), linkArtist = hasArtist && !inner && IsUrl(t.ArtistUrl);
 
         var act = new Dictionary<string, object> { ["type"] = 2 };   // Listening
-        act["details"] = Fit(t.Title);
-        if (hasArtist) act["state"] = Fit(t.Artist);
+        act["details"] = Fit(song);
+        if (hasArtist) act["state"] = Fit(who);
         if (compat == 0)
         {
             // The member list reads "Listening to …" the artist (like a music app
@@ -2574,13 +2755,18 @@ static class DiscordRpc
             if (linkTrack) act["details_url"] = t.Url;
             if (linkArtist) act["state_url"] = t.ArtistUrl;
         }
-        if (start > 0) act["timestamps"] = new Dictionary<string, object> { ["start"] = start, ["end"] = start + t.Dur };
+        if (start > 0)
+            act["timestamps"] = new Dictionary<string, object>
+            {
+                ["start"] = inner ? start + t.InnerStart : start,
+                ["end"] = inner ? start + t.InnerEnd : start + t.Dur,
+            };
 
         var assets = new Dictionary<string, object>
         {
             ["large_image"] = cover ?? LOGO_URL,
-            // the line under the artist: the app watermark
-            ["large_text"] = t.Phone ? "holdonquietly · on phone" : "holdonquietly",
+            // the line under the artist: the app watermark (a mix's name, inside a mix)
+            ["large_text"] = inner ? Fit("in " + t.Title) : t.Phone ? "holdonquietly · on phone" : "holdonquietly",
         };
         if (compat == 0 && linkTrack) assets["large_url"] = t.Url;
         if (t.Paused)
@@ -2601,11 +2787,20 @@ static class DiscordRpc
         // two. Hosting a jam with "Join my jam" on: that one first, in place of "Get
         // holdonquietly" (the invite page links the download for anyone without the app).
         bool jamBtn = !t.Phone && !string.IsNullOrEmpty(t.Jam);
-        if ((t.Buttons || jamBtn) && compat < 2)
+        if (Joinable(t))
+        {
+            // Discord's own Join: friends with the app get Join, and their app gets the
+            // secret (ACTIVITY_JOIN). No buttons with it (see joinRefused).
+            act["party"] = new Dictionary<string, object> { ["id"] = "hoqjam-" + t.JoinCode, ["size"] = new[] { Math.Clamp(t.JoinSize, 1, 50), 50 } };
+            act["secrets"] = new Dictionary<string, object> { ["join"] = JOIN_PREFIX + t.JoinCode };
+        }
+        else if ((t.Buttons || jamBtn) && compat < 2)
         {
             var buttons = new List<object>();
             if (jamBtn) buttons.Add(new Dictionary<string, object> { ["label"] = "Join my jam", ["url"] = JAM_URL + t.Jam });
-            if (t.Buttons && IsUrl(t.Url, 512)) buttons.Add(new Dictionary<string, object> { ["label"] = "Listen on SoundCloud", ["url"] = t.Url });
+            // inside a mix: the link starts it where the song does
+            string listen = inner ? t.Url + "#t=" + (t.InnerStart >= 3600 ? (t.InnerStart / 3600) + ":" + (t.InnerStart / 60 % 60).ToString("00") : (t.InnerStart / 60).ToString()) + ":" + (t.InnerStart % 60).ToString("00") : t.Url;
+            if (t.Buttons && IsUrl(listen, 512)) buttons.Add(new Dictionary<string, object> { ["label"] = "Listen on SoundCloud", ["url"] = listen });
             if (t.Buttons && !jamBtn) buttons.Add(new Dictionary<string, object> { ["label"] = "Get holdonquietly", ["url"] = RELEASE_URL });
             act["buttons"] = buttons;
         }
@@ -2706,24 +2901,80 @@ static class DiscordRpc
     // read and thrown away, so a field the client didn't accept silently took the
     // presence down. Now it's logged and the update is resent with fewer of the
     // newer fields (see `compat`).
+    const string JOIN_PREFIX = "hoqjam:";   // the join secret: this plus the jam's code
+
+    // Ask Discord to tell this app when someone joins through it (Discord's own Join).
+    // Caller holds `gate`.
+    static void Subscribe(string evt)
+    {
+        if (!ready) return;
+        Send(1, JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["cmd"] = "SUBSCRIBE", ["evt"] = evt, ["nonce"] = Guid.NewGuid().ToString(), ["args"] = new Dictionary<string, object>(),
+        }));
+    }
+
+    // A test copy never connects to Discord: its tests hand frames in here instead.
+    internal static void TestFrame(string json) { try { OnFrame(Encoding.UTF8.GetBytes(json)); } catch { } }
+
     static void OnFrame(byte[] payload)
     {
         try
         {
             var r = JsonDocument.Parse(payload).RootElement;
+            string cmdName = r.TryGetProperty("cmd", out var c0) && c0.ValueKind == JsonValueKind.String ? c0.GetString() : "";
+            string evtName = r.TryGetProperty("evt", out var e0) && e0.ValueKind == JsonValueKind.String ? e0.GetString() : "";
             // The handshake reply (DISPATCH/READY) names the Discord user — the
             // friends list shows that instead of "Someone" (display name first).
-            if (r.TryGetProperty("evt", out var ev) && ev.ValueKind == JsonValueKind.String && ev.GetString() == "READY" &&
+            if (evtName == "READY" &&
                 r.TryGetProperty("data", out var rd) && rd.ValueKind == JsonValueKind.Object &&
                 rd.TryGetProperty("user", out var du) && du.ValueKind == JsonValueKind.Object)
             {
                 string gn = du.TryGetProperty("global_name", out var g) && g.ValueKind == JsonValueKind.String ? g.GetString() : "";
                 string un = du.TryGetProperty("username", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : "";
                 UserName = (!string.IsNullOrWhiteSpace(gn) ? gn : un ?? "").Trim();
+                // Discord's own Join: a friend's Join (or an accepted ask) comes to this app
+                lock (gate) { Subscribe("ACTIVITY_JOIN"); Subscribe("ACTIVITY_JOIN_REQUEST"); }
                 return;
             }
-            if (!r.TryGetProperty("cmd", out var c) || c.ValueKind != JsonValueKind.String || c.GetString() != "SET_ACTIVITY") return;
-            bool error = r.TryGetProperty("evt", out var e) && e.ValueKind == JsonValueKind.String && e.GetString() == "ERROR";
+            if (cmdName == "DISPATCH" && r.TryGetProperty("data", out var dd) && dd.ValueKind == JsonValueKind.Object)
+            {
+                if (evtName == "ACTIVITY_JOIN")
+                {
+                    // Joined a friend's jam from Discord: the secret carries its code.
+                    string secret = dd.TryGetProperty("secret", out var sc) && sc.ValueKind == JsonValueKind.String ? sc.GetString() ?? "" : "";
+                    var m = System.Text.RegularExpressions.Regex.Match(secret, "^" + JOIN_PREFIX + "([A-HJ-NP-Z2-9]{6})$");
+                    if (m.Success) Program.DiscordJoin(m.Groups[1].Value);
+                    else Program.Log("RP: a Discord join that isn't a jam, ignored");
+                }
+                else if (evtName == "ACTIVITY_JOIN_REQUEST")
+                {
+                    // Someone asked to join from Discord. The jam is open to anyone who
+                    // sees the status (that's what the switch says), so they're let in.
+                    string uid = dd.TryGetProperty("user", out var ju) && ju.ValueKind == JsonValueKind.Object &&
+                                 ju.TryGetProperty("id", out var jid) && jid.ValueKind == JsonValueKind.String ? jid.GetString() ?? "" : "";
+                    lock (gate)
+                    {
+                        if (uid.Length > 0 && uid.Length <= 32 && uid.All(char.IsDigit) && cur != null && Joinable(cur) && ready)
+                        {
+                            Send(1, JsonSerializer.Serialize(new Dictionary<string, object>
+                            {
+                                ["cmd"] = "SEND_ACTIVITY_JOIN_INVITE", ["nonce"] = Guid.NewGuid().ToString(),
+                                ["args"] = new Dictionary<string, object> { ["user_id"] = uid },
+                            }));
+                            Program.Log("RP: someone asked to join the jam from Discord: let in");
+                        }
+                    }
+                }
+                return;
+            }
+            if (cmdName == "SUBSCRIBE" && evtName == "ERROR")
+            {
+                Program.Log("RP: Discord won't pass on joins (" + (r.TryGetProperty("data", out var sd) && sd.ValueKind == JsonValueKind.Object && sd.TryGetProperty("message", out var sm) ? sm.ToString() : "") + ")");
+                return;
+            }
+            if (cmdName != "SET_ACTIVITY") return;
+            bool error = evtName == "ERROR";
             lock (gate)
             {
                 if (error)
@@ -2731,7 +2982,9 @@ static class DiscordRpc
                     string msg = r.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.Object &&
                                  d.TryGetProperty("message", out var mm) ? mm.ToString() : "";
                     Program.Log("RP rejected (level " + compat + "): " + msg);
-                    if (compat < 2) { compat++; sentKey = null; Push(true); }
+                    // the join secret first: without it the update is the one that worked before
+                    if (sentSecrets && !joinRefused) { joinRefused = true; Program.Log("RP: Discord's own Join refused; the invite-link button instead"); sentKey = null; Push(true); }
+                    else if (compat < 2) { compat++; sentKey = null; Push(true); }
                 }
                 else if (sentKey != null && sentKey != loggedKey)
                 {

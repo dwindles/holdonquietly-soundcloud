@@ -230,6 +230,71 @@ static class ListenBrainz
         }
     }
 
+    // A song liked on SoundCloud is loved here too (score 1), and the love taken back
+    // (score 0) with the like. ListenBrainz loves a recording, not a name: the one your
+    // own listens of the song were filed under, else MusicBrainz's when its lookup names
+    // the same song. A song liked before its play counted has no listen yet, so it's
+    // looked for once more 10 minutes later.
+    public static async Task Love(string artist, string track, bool on)
+    {
+        if (!Connected || dead || string.IsNullOrWhiteSpace(artist) || string.IsNullOrWhiteSpace(track)) return;
+        for (int i = 0; i < 2; i++)
+        {
+            if (i > 0) await Task.Delay(TimeSpan.FromMinutes(10));
+            if (!Connected || dead) return;
+            try
+            {
+                var (kind, id) = await FindRecording(artist, track);
+                if (kind == null) continue;
+                using var req = Request(HttpMethod.Post, "/1/feedback/recording-feedback", token);
+                req.Content = new StringContent(JsonSerializer.Serialize(new Dictionary<string, object> { [kind] = id, ["score"] = on ? 1 : 0 }), Encoding.UTF8, "application/json");
+                using var resp = await http.SendAsync(req);
+                int st = (int)resp.StatusCode;
+                if (st == 200) { Program.Log("listenbrainz: " + (on ? "loved" : "unloved") + " a song"); return; }
+                if (st == 401) { MarkDead(); return; }
+                Program.Log("listenbrainz: love not taken (HTTP " + st + ")");
+                return;
+            }
+            catch (Exception ex) { Program.Log("listenbrainz: love failed (" + ex.GetType().Name + ")"); }
+        }
+    }
+
+    static bool Same(string a, string b) => string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+    static string Str(JsonElement e, string k) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+
+    static async Task<(string kind, string id)> FindRecording(string artist, string track)
+    {
+        if (user.Length > 0)
+        {
+            using var req = Request(HttpMethod.Get, "/1/user/" + Uri.EscapeDataString(user) + "/listens?count=100", token);
+            using var resp = await http.SendAsync(req);
+            if ((int)resp.StatusCode == 401) { MarkDead(); return (null, null); }
+            if (resp.IsSuccessStatusCode)
+            {
+                using var d = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+                if (d.RootElement.TryGetProperty("payload", out var p) && p.TryGetProperty("listens", out var ls) && ls.ValueKind == JsonValueKind.Array)
+                    foreach (var l in ls.EnumerateArray())
+                    {
+                        if (!l.TryGetProperty("track_metadata", out var m) || !Same(Str(m, "artist_name"), artist) || !Same(Str(m, "track_name"), track)) continue;
+                        string msid = Str(l, "recording_msid");
+                        if (msid.Length == 0 && m.TryGetProperty("additional_info", out var ai)) msid = Str(ai, "recording_msid");
+                        if (msid.Length > 0) return ("recording_msid", msid);
+                    }
+            }
+        }
+        using var lq = Request(HttpMethod.Get, "/1/metadata/lookup/?artist_name=" + Uri.EscapeDataString(artist) + "&recording_name=" + Uri.EscapeDataString(track), token);
+        using var lr = await http.SendAsync(lq);
+        if (lr.IsSuccessStatusCode)
+        {
+            using var d = JsonDocument.Parse(await lr.Content.ReadAsStringAsync());
+            var r = d.RootElement;
+            string mbid = Str(r, "recording_mbid");
+            // only the same song: the lookup answers its nearest guess
+            if (mbid.Length > 0 && Same(Str(r, "recording_name"), track) && Same(Str(r, "artist_credit_name"), artist)) return ("recording_mbid", mbid);
+        }
+        return (null, null);
+    }
+
     static string AppVer()
     {
         try { var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version; return v == null ? "" : v.ToString(3); }

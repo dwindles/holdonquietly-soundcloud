@@ -5659,6 +5659,7 @@ function ensureDiscordPanel() {
       #hoq-discord .hoq-lb-token:focus { border-color: color-mix(in srgb, var(--sc-accent,#ff5500) 70%, transparent); }
       #hoq-discord .hoq-lb-link { color: #a9a9b2; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
       #hoq-discord .hoq-lb-link:hover { color: #fff; }
+      #hoq-discord .hoq-love-box { margin-top: 10px; }
       #hoq-discord .hoq-lf-btn.is-off { background: rgba(255,255,255,0.08); color: #d8d8db;
         border: 1px solid rgba(255,255,255,0.12); }
       #hoq-discord .hoq-lf-btn.is-off:hover { background: rgba(255,255,255,0.14); filter: none; }
@@ -5995,6 +5996,12 @@ function ensureDiscordPanel() {
           </div>
           <button class="hoq-lf-btn hoq-lb-btn">Connect</button>
         </div>
+        <div class="hoq-rp hoq-love-box">
+          <label class="hoq-rp-row">
+            <span><b>Love what you like</b><em>A song you like on SoundCloud is loved on Last.fm and ListenBrainz too, and unloved if you take the like back.</em></span>
+            <input type="checkbox" class="hoq-rp-sw hoq-opt-sw" data-k="hoqLove" data-def="1">
+          </label>
+        </div>
       </div>
       <div class="hoq-dc-sec hoq-rp-sec">
         <div class="hoq-dc-label">Discord Rich Presence</div>
@@ -6023,6 +6030,10 @@ function ensureDiscordPanel() {
             <span><b>Join my jam button</b><em>While you host a jam, your status gets a button that opens its invite link, so anyone who sees it can join in one click.</em></span>
             <input type="checkbox" class="hoq-rp-sw" data-k="hoqRpJamBtn">
           </label>
+          <label class="hoq-rp-row hoq-rp-jam">
+            <span><b>Discord's own Join</b><em>With the Join my jam button on, friends who have holdonquietly get Discord's Join instead and land in your jam in one click. Discord shows no other buttons with it, so the invite link and Listen on SoundCloud step aside while you host.</em></span>
+            <input type="checkbox" class="hoq-rp-sw" data-k="hoqRpJoinNative">
+          </label>
         </div>
         <div class="hoq-dc-hint">Discord never shows you your own buttons — friends see them. Private (secret-link) tracks never get a link.</div>
       </div>
@@ -6036,6 +6047,26 @@ function ensureDiscordPanel() {
           <label class="hoq-rp-row">
             <span><b>Full Go+ songs</b><em>When a song would only play SoundCloud's 30-second Go+ preview, the full song plays in a small player instead.</em></span>
             <input type="checkbox" class="hoq-rp-sw hoq-desk-sw" data-k="hoqGoYT" data-def="1">
+          </label>
+          <label class="hoq-rp-row">
+            <span><b>Timed comments</b><em>Comments left at a moment of the song pop up over the page as it plays there.</em></span>
+            <input type="checkbox" class="hoq-rp-sw hoq-desk-sw" data-k="hoqComments">
+          </label>
+          <label class="hoq-rp-row">
+            <span><b>Mix tracklists</b><em>A long mix that lists its songs with times in its description shows the one that's on above the player (with previous and next), and on Discord.</em></span>
+            <input type="checkbox" class="hoq-rp-sw hoq-desk-sw" data-k="hoqMixList">
+          </label>
+          <label class="hoq-rp-row">
+            <span><b>Scrobble the songs in mixes</b><em>With Mix tracklists on, Last.fm and ListenBrainz get each song of a mix instead of the mix.</em></span>
+            <input type="checkbox" class="hoq-rp-sw hoq-desk-sw" data-k="hoqMixScrobble">
+          </label>
+          <label class="hoq-rp-row">
+            <span><b>Lyrics</b><em>A button by the player shows the song's lyrics, timed when they can be, from LRCLIB (lrclib.net, an open lyrics site). Only the song's name, artist and length go there.</em></span>
+            <input type="checkbox" class="hoq-rp-sw hoq-desk-sw" data-k="hoqLyrics">
+          </label>
+          <label class="hoq-rp-row">
+            <span><b>New uploads</b><em>When someone you follow posts a song, it pops up in the corner of your screen. Click it to play it here.</em></span>
+            <input type="checkbox" class="hoq-rp-sw hoq-desk-sw" data-k="hoqUploads">
           </label>
         </div>
       </div>
@@ -6112,7 +6143,8 @@ function ensureDiscordPanel() {
       </div>
     </div>`;
   // Configuration lives behind the Settings sub-tab; everything else is Social.
-  const SET_SECS = ['settings', 'holdonquietly account', 'accounts', 'scrobbling', 'last.fm scrobbling', 'discord rich presence', 'discord webhook', 'phone', 'your info'];
+  // ('desktop' was missing: its switches sat under Social)
+  const SET_SECS = ['settings', 'holdonquietly account', 'accounts', 'scrobbling', 'last.fm scrobbling', 'discord rich presence', 'desktop', 'discord webhook', 'phone', 'your info'];
   p.querySelectorAll('.hoq-dc-sec').forEach((sec) => {
     const lab = sec.querySelector('.hoq-dc-label');
     const t = lab ? lab.textContent.trim().toLowerCase() : '';
@@ -6149,6 +6181,11 @@ function ensureDiscordPanel() {
   if (!hoqHasHost()) p.querySelectorAll('.hoq-rp-jam').forEach((e) => e.remove());   // a phone hosts no jams
   // Scrobbling runs in the desktop host (it signs Last.fm calls, keeps the queue).
   if (!hoqHasHost()) p.querySelectorAll('.hoq-lf-sec').forEach((e) => e.remove());
+  // switches that are only a saved setting (data-def="1": on until switched off)
+  p.querySelectorAll('.hoq-opt-sw').forEach((sw) => {
+    try { const v = localStorage.getItem(sw.dataset.k); sw.checked = v === null ? sw.dataset.def === '1' : v === '1'; } catch (e) {}
+    sw.addEventListener('change', () => { try { localStorage.setItem(sw.dataset.k, sw.checked ? '1' : '0'); } catch (e) {} });
+  });
   // Desktop-only switches (the host draws the pop-up), sent along with presence.
   const deskSec = p.querySelector('.hoq-desk-sec');
   if (deskSec) {
@@ -6397,6 +6434,7 @@ const hoqWaiting = (n) => (n === 1 ? '1 play' : n + ' plays');
 // The C# host reports Last.fm connection status here. info: { queued, dead }. dead:
 // Last.fm refused the saved sign-in (access removed): the plays wait for a reconnect.
 window.__hoqLastfm = function (connected, user, info) {
+  _love.lf = !!connected && !(info && info.dead);   // for Love what you like (Settings may never open)
   const card = document.querySelector('#hoq-discord .hoq-lf:not(.hoq-lb)');
   if (!card) return;
   const btn = card.querySelector('.hoq-lf-btn');
@@ -6429,6 +6467,7 @@ window.__hoqLastfm = function (connected, user, info) {
 
 // ListenBrainz state from the host: { connected, user, queued, dead, busy, note }.
 window.__hoqLb = function (s) {
+  _love.lb = !!(s && s.connected && !s.dead);
   const card = document.querySelector('#hoq-discord .hoq-lb');
   if (!card || !s || typeof s !== 'object') return;
   const btn = card.querySelector('.hoq-lb-btn'), state = card.querySelector('.hoq-lb-state');
@@ -6724,7 +6763,8 @@ setInterval(() => { try { hoqCloudPush(false); } catch (e) {} }, 120000);
 // local: volume, the output device, and custom background pictures over 150 KB.
 const HOQ_SYNC_KEYS = ['scAccent', 'scMatchCover', 'scCoverBg', 'scCustomBg', 'scZoom', 'hoqEQ', 'hoqEQOn',
   'hoqStatsRange', 'hoqStatsPublic', 'hoqNowPublic', 'hoqBoost', 'hoqLevel', 'hoqSpace', 'hoqSpaceAmt',
-  'hoqMiniLayout', 'hoqMiniPin', 'hoqMiniFade', 'hoqSpeed', 'hoqXfade', 'hoqToast', 'hoqGoYT'];
+  'hoqMiniLayout', 'hoqMiniPin', 'hoqMiniFade', 'hoqSpeed', 'hoqXfade', 'hoqToast', 'hoqGoYT',
+  'hoqLove', 'hoqComments', 'hoqMixList', 'hoqMixScrobble', 'hoqLyrics', 'hoqUploads', 'hoqRpJoinNative'];
 function hoqSettingsSnap() {
   const o = {};
   for (const k of HOQ_SYNC_KEYS) {
@@ -7312,6 +7352,7 @@ function rpPrefs() {
     buttons: g('hoqRpButtons', '1') === '1',
     pauseHide: g('hoqRpPauseHide', '1') === '1',
     jamBtn: g('hoqRpJamBtn', '0') === '1',   // "Join my jam" while hosting one (off by default)
+    joinNative: g('hoqRpJoinNative', '1') === '1',   // ...as Discord's own Join (friends with the app)
     toast: g('hoqToast', '0') === '1',   // desktop song pop-up (off by default)
   };
 }
@@ -7371,7 +7412,7 @@ function setupRpSettings(sec) {
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const sync = () => {
     const rp = rpPrefs();
-    const val = { hoqRpOn: rp.on, hoqRpButtons: rp.buttons, hoqRpPauseHide: rp.pauseHide, hoqRpJamBtn: rp.jamBtn };
+    const val = { hoqRpOn: rp.on, hoqRpButtons: rp.buttons, hoqRpPauseHide: rp.pauseHide, hoqRpJamBtn: rp.jamBtn, hoqRpJoinNative: rp.joinNative };
     sec.querySelectorAll('.hoq-rp-sw').forEach((sw) => { sw.checked = !!val[sw.dataset.k]; });
     sec.querySelectorAll('.hoq-rp-seg button').forEach((b) => b.classList.toggle('on', b.dataset.v === rp.status));
     box.classList.toggle('is-off', !rp.on);
@@ -7842,8 +7883,11 @@ function rpcTick() {
   const rp = rpPrefs();
   const url = npPublicUrl('.playbackSoundBadge__titleLink');
   const jam = hoqJamAdvert();
+  // how many are in it (Discord's own Join shows it as the party's size)
+  const jamSize = jam && _jam && Array.isArray(_jam.members) ? _jam.members.length : 1;
+  const mix = hoqMixNow();   // the song inside a mix with a tracklist (Discord shows it, maybe scrobbled)
   const key = [np.title, url, pr.paused, Math.round(pr.pos / 8),
-    rp.on, rp.status, rp.buttons, rp.pauseHide, rp.jamBtn, rp.toast, jam].join('|');
+    rp.on, rp.status, rp.buttons, rp.pauseHide, rp.jamBtn, rp.joinNative, rp.toast, jam, jamSize, mix ? mix.i + '/' + mix.n + '/' + mix.scrobble : ''].join('|');
   if (key === _lastRpc) return;
   _lastRpc = key;
   const me = hoqMe(); // SoundCloud name/profile: the fallback when Discord isn't running
@@ -7855,7 +7899,7 @@ function rpcTick() {
     title: np.title, artist: np.artist, cover: np.cover,
     url, artistUrl: npPublicUrl('.playbackSoundBadge__lightLink'),
     pos: pr.pos, dur: pr.dur, paused: pr.paused, rate: (() => { try { return hoqFxState().speed; } catch (e) { return 1; } })(),
-    rp, jam, ik: hoqInviteKey(),
+    rp, jam, jamSize, mix, ik: hoqInviteKey(),
   }));
   hoqNowPush(np.title, np.artist, url, np.cover, pr.paused);
 }
@@ -8096,6 +8140,8 @@ const HOQ_IC_LINE = {
   sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+  prev: '<path d="M19 20 9 12l10-8z"/><path d="M5 19V5"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/>',
 };
 function hoqIc(name) {
   if (HOQ_IC_FILL[name]) return '<svg class="hoq-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + HOQ_IC_FILL[name] + '</svg>';
@@ -8384,26 +8430,36 @@ function hoqLikesTools() {
 // an hour (hoqFlCache); Refresh asks again. A test copy (signed out) can set
 // localStorage.hoqFlAs to a profile link to see someone else's.
 let _fl = { state: 'idle', items: [] }, _flPath = '', _flWasActive = null;
+// Two lists share this view and its player: Friends' likes ('likes') and Fresh from
+// favorites ('fresh', hoqFrLoad below).
+let _flKind = 'likes';
+const hoqFlList = () => (_flKind === 'fresh' ? _fr : _fl);
 function hoqFlTab() {
   const nav = document.querySelector('.l-nav .collectionNav');
   const on = document.documentElement.classList.contains('hoq-fl-on');
   if (!nav) { if (on) hoqFlClose(); return; }
   if (on && location.pathname !== _flPath) hoqFlClose();
   if (nav.querySelector('.hoq-fl-tab')) return;
-  const li = document.createElement('li');
-  li.className = 'g-tabs-item hoq-fl-tab';
-  li.innerHTML = '<a class="g-tabs-link" href="/you/library">Friends’ likes</a>';
-  // its icon, the way the other tabs get theirs (--hoq-ni, a mask)
-  li.querySelector('a').style.setProperty('--hoq-ni', 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + HOQ_IC_LINE.sparkle + '</svg>') + '")');
+  const tab = (cls, label, icon, kind) => {
+    const li = document.createElement('li');
+    li.className = 'g-tabs-item hoq-fl-tab' + cls;
+    li.innerHTML = '<a class="g-tabs-link" href="/you/library">' + label + '</a>';
+    // its icon, the way the other tabs get theirs (--hoq-ni, a mask)
+    li.querySelector('a').style.setProperty('--hoq-ni', 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + HOQ_IC_LINE[icon] + '</svg>') + '")');
+    li.querySelector('a').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); hoqFlOpen(kind); }, true);
+    return li;
+  };
   const likes = nav.querySelector('.networkTabs__likes');
-  nav.insertBefore(li, likes ? likes.nextSibling : null);
-  li.querySelector('a').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); hoqFlOpen(); }, true);
+  const fl = tab('', 'Friends’ likes', 'sparkle', 'likes');
+  nav.insertBefore(fl, likes ? likes.nextSibling : null);
+  nav.insertBefore(tab(' hoq-fr-tab', 'Fresh from favorites', 'music', 'fresh'), fl.nextSibling);
   // any other tab leaves it (Overview doesn't change the page address, so watch the clicks)
   nav.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a && !a.closest('.hoq-fl-tab')) hoqFlClose(); }, true);
 }
-function hoqFlOpen() {
+function hoqFlOpen(kind) {
   const main = document.querySelector('.l-collection .l-main');
   if (!main) return;
+  _flKind = kind === 'fresh' ? 'fresh' : 'likes';
   _flPath = location.pathname;
   if (!document.getElementById('hoq-fl-style')) {
     const st = document.createElement('style');
@@ -8434,19 +8490,18 @@ function hoqFlOpen() {
   // our tab looks current while it's open; the page's own one comes back after
   const links = [...document.querySelectorAll('.collectionNav .g-tabs-link')];
   _flWasActive = links.find((a) => a.classList.contains('active') && !a.closest('.hoq-fl-tab')) || _flWasActive;
-  links.forEach((a) => a.classList.toggle('active', !!a.closest('.hoq-fl-tab')));
+  links.forEach((a) => a.classList.toggle('active', !!a.closest(_flKind === 'fresh' ? '.hoq-fr-tab' : '.hoq-fl-tab:not(.hoq-fr-tab)')));
   document.documentElement.classList.add('hoq-fl-on');
   let box = document.getElementById('hoq-fl');
   if (!box) { box = document.createElement('div'); box.id = 'hoq-fl'; main.prepend(box); }
   hoqFlRender();
-  hoqFlLoad(false);
+  if (_flKind === 'fresh') hoqFrLoad(false); else hoqFlLoad(false);
 }
 function hoqFlClose() {
   document.documentElement.classList.remove('hoq-fl-on');
   const box = document.getElementById('hoq-fl');
   if (box) box.remove();
-  const ours = document.querySelector('.collectionNav .hoq-fl-tab .g-tabs-link');
-  if (ours) ours.classList.remove('active');
+  document.querySelectorAll('.collectionNav .hoq-fl-tab .g-tabs-link').forEach((a) => a.classList.remove('active'));
   if (_flWasActive && _flWasActive.isConnected && !document.querySelector('.collectionNav .g-tabs-link.active')) _flWasActive.classList.add('active');
   _flWasActive = null;
 }
@@ -8514,6 +8569,7 @@ async function hoqFlLoad(force) {
   hoqFlRender();
 }
 function hoqFlRender() {
+  if (_flKind === 'fresh') return hoqFrRender();
   const box = document.getElementById('hoq-fl');
   if (!box) return;
   const esc = hoqEsc, F = _fl;
@@ -8542,20 +8598,124 @@ function hoqFlRender() {
     }).join('');
   }
   box.innerHTML = head + body;
-  box.onclick = (e) => {
-    const b = e.target.closest('[data-a]'), row = e.target.closest('.row');
-    const a = b ? b.dataset.a : '';
-    if (a === 'refresh') { hoqFlLoad(true); return; }
-    if (a === 'all') { hoqFlPlay(0, false); return; }
-    if (a === 'shuffle') { hoqFlPlay(Math.floor(Math.random() * F.items.length), true); return; }
-    const i = row ? +row.dataset.i : -1, it = F.items[i];
-    if (!it) return;
-    const info = { url: it.url, title: it.title, artist: it.artist, cover: it.cover, dur: it.dur };
-    if (a === 'play') hoqFlPlay(i, null);
-    else if (a === 'open') { try { hoqSoftNav(new URL(it.url).pathname); } catch (er) {} }
-    else if (a === 'dc') { if (queueTrack(info)) b.classList.add('is-done'); }
-    else if (a === 'jam') hoqJamAdd(info).then((ok) => { if (ok) b.classList.add('is-done'); });
-  };
+  box.onclick = hoqFlClick;
+  hoqFlSync();
+}
+// Both lists' buttons (the one that's showing).
+function hoqFlClick(e) {
+  const F = hoqFlList();
+  const b = e.target.closest('[data-a]'), row = e.target.closest('.row');
+  const a = b ? b.dataset.a : '';
+  if (a === 'refresh') { if (_flKind === 'fresh') hoqFrLoad(true); else hoqFlLoad(true); return; }
+  if (a === 'all') { hoqFlPlay(0, false); return; }
+  if (a === 'shuffle') { hoqFlPlay(Math.floor(Math.random() * F.items.length), true); return; }
+  const i = row ? +row.dataset.i : -1, it = F.items[i];
+  if (!it) return;
+  const info = { url: it.url, title: it.title, artist: it.artist, cover: it.cover, dur: it.dur };
+  if (a === 'play') hoqFlPlay(i, null);
+  else if (a === 'open') { try { hoqSoftNav(new URL(it.url).pathname); } catch (er) {} }
+  else if (a === 'dc') { if (queueTrack(info)) b.classList.add('is-done'); }
+  else if (a === 'jam') hoqJamAdd(info).then((ok) => { if (ok) b.classList.add('is-done'); });
+}
+
+// Fresh from favorites: what the artists you play most posted lately (60 days) that
+// you haven't liked or played. Your top 20 artists come from this app's own counts
+// (the last 30 days, all time when that's thin) and are found on SoundCloud among
+// the people you follow and the uploaders of your likes, else by a search for that
+// exact name. Kept for a week (hoqFrCache); Refresh asks again.
+let _fr = { state: 'idle', items: [] };
+async function hoqFrLoad(force) {
+  if (_fr.state === 'loading') return;
+  if (!force) {
+    try {
+      const c = JSON.parse(localStorage.getItem('hoqFrCache') || 'null');
+      if (c && Array.isArray(c.items) && Date.now() - c.at < 7 * 86400000) { _fr = Object.assign({ state: 'done' }, c); hoqFlRender(); return; }
+    } catch (e) {}
+  }
+  if (!hoqPfClientId()) { _fr = { state: 'error', err: 'SoundCloud is still loading. Try again in a moment.', items: [] }; hoqFlRender(); return; }
+  _fr = { state: 'loading', items: [] };
+  hoqFlRender();
+  try {
+    const s = hoqStatsShown(), tally = {};
+    for (const k in (s.days || {})) for (const [a, n] of Object.entries((s.days[k] && s.days[k].artists) || {})) tally[a] = (tally[a] || 0) + n;
+    if (Object.keys(tally).length < 8) for (const [a, n] of Object.entries(s.artists || {})) tally[a] = (tally[a] || 0) + n;
+    const top = Object.entries(tally).filter(([a]) => a && a.trim()).sort((x, y) => y[1] - x[1]).slice(0, 20).map(([a]) => a.trim());
+    if (!top.length) { _fr = { state: 'empty', items: [] }; hoqFlRender(); return; }
+    const me = hoqScAuth() ? await hoqScApi('/me', true) : null;
+    const known = new Map(), liked = new Set();
+    const note = (u) => { if (u && u.id && u.username) { const k = String(u.username).toLowerCase(); if (!known.has(k)) known.set(k, u); } };
+    if (me && me.id) {
+      const fol = await hoqScApi('/users/' + me.id + '/followings?limit=200', true);
+      for (const u of (fol && fol.collection) || []) note(u);
+      let next = '/users/' + me.id + '/track_likes?limit=200';
+      for (let i = 0; i < 3 && next; i++) {
+        const p = await hoqScApi(next, true);
+        for (const it of (p && p.collection) || []) if (it && it.track) { liked.add(it.track.id); note(it.track.user); }
+        next = p && p.next_href ? p.next_href : '';
+      }
+    }
+    const users = [];
+    for (const name of top) {
+      let u = known.get(name.toLowerCase());
+      if (!u) {
+        const r = await hoqScApi('/search/users?q=' + encodeURIComponent(name) + '&limit=5', true);
+        u = ((r && r.collection) || []).find((x) => x && String(x.username || '').toLowerCase() === name.toLowerCase());
+      }
+      if (u && u.id && !(me && u.id === me.id) && !users.some((x) => x.id === u.id)) users.push(u);
+    }
+    const played = new Set(Object.keys(s.tracks || {}).map((t) => t.toLowerCase()));
+    const cut = Date.now() - 60 * 86400000, items = [];
+    let k = 0;
+    const worker = async () => {
+      while (k < users.length) {
+        const u = users[k++];
+        const p = await hoqScApi('/users/' + u.id + '/tracks?limit=10', true);
+        for (const t of (p && p.collection) || []) {
+          const at = Date.parse(t && t.created_at) || 0;
+          if (!t || !t.id || t.kind !== 'track' || at < cut || liked.has(t.id) || played.has(String(t.title || '').toLowerCase()) || !hoqSafeUrl(t.permalink_url)) continue;
+          items.push({ id: t.id, title: String(t.title || ''), artist: String((t.user && t.user.username) || u.username || ''), url: t.permalink_url,
+            cover: hoqSafeUrl(String(t.artwork_url || (t.user && t.user.avatar_url) || '').replace('-large.', '-t200x200.')),
+            dur: Math.round((t.full_duration || t.duration || 0) / 1000), plays: +t.playback_count || 0, at });
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    items.sort((a, b) => b.at - a.at);
+    _fr = { state: 'done', items: items.slice(0, 100), at: Date.now(), n: users.length };
+    try { localStorage.setItem('hoqFrCache', JSON.stringify(_fr)); } catch (e) {}
+  } catch (e) {
+    _fr = { state: 'error', err: 'Couldn’t load it just now. Try again in a minute.', items: [] };
+  }
+  hoqFlRender();
+}
+function hoqFrRender() {
+  const box = document.getElementById('hoq-fl');
+  if (!box) return;
+  const esc = hoqEsc, F = _fr;
+  const age = (t) => { const d = Math.floor((Date.now() - t) / 86400000); return d < 1 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
+  const hrs = F.at ? Math.round((Date.now() - F.at) / 3600000) : 0;
+  const head = '<div class="hd"><div><h2>Fresh from favorites</h2><p>What the artists you play most posted lately that you haven’t played or liked' +
+    (F.state === 'done' ? ' · from ' + (F.n || 0) + ' artists · ' + (hrs < 1 ? 'just now' : hrs < 48 ? hrs + ' h ago' : Math.round(hrs / 24) + ' days ago') : '') + '</p></div>' +
+    (F.state === 'done' && F.items.length ? '<button type="button" class="bt is-main" data-a="all">' + hoqIc('play') + '<span>Play all</span></button>' +
+      '<button type="button" class="bt" data-a="shuffle">' + hoqIc('shuffle') + '<span>Shuffle</span></button>' : '') +
+    '<button type="button" class="bt" data-a="refresh">' + hoqIc('repost') + '<span>Refresh</span></button></div>';
+  let body;
+  if (F.state === 'loading' || F.state === 'idle') body = '<div class="msg">Looking through what your favorite artists posted…</div>';
+  else if (F.state === 'empty') body = '<div class="msg">Play some songs first: this list comes from the artists you play most.</div>';
+  else if (F.state === 'error') body = '<div class="msg">' + esc(F.err) + '</div>';
+  else if (!F.items.length) body = '<div class="msg">Nothing new from your favorite artists in the last two months.</div>';
+  else {
+    const inJam = !!hoqJamSess();
+    body = F.items.map((it, i) => '<div class="row" data-i="' + i + '"><span class="n">' + (i + 1) + '</span><img src="' + (esc(it.cover) || HOQ_LOGO) + '" alt="" loading="lazy" data-a="play" title="Play">' +
+      '<div class="t"><b data-a="open" title="Open the song">' + esc(it.title) + '</b><span>' + esc(it.artist) + (it.plays ? ' · ' + hoqNum(it.plays) + ' plays' : '') + '</span></div>' +
+      '<div class="by">Posted ' + age(it.at) + '</div>' +
+      '<span class="d">' + (it.dur ? hoqClock(it.dur) : '') + '</span>' +
+      '<div class="ac"><button type="button" class="pl" data-a="play" title="Play">' + hoqIc('play') + '</button>' +
+      (inJam ? '<button type="button" data-a="jam" title="Add to the jam">' + hoqIc('plus') + '</button>' : '') +
+      '<button type="button" data-a="dc" title="Play in Discord">' + hoqIc('discord') + '</button></div></div>').join('');
+  }
+  box.innerHTML = head + body;
+  box.onclick = hoqFlClick;
   hoqFlSync();
 }
 
@@ -8619,7 +8779,7 @@ async function hoqFlFullTracks(ids) {
 }
 // shuffle: true (on), false (off), null (as it is)
 async function hoqFlPlay(i, shuffle) {
-  const F = _fl, it = F.items[i];
+  const fresh = _flKind === 'fresh', F = hoqFlList(), it = F.items[i];
   if (!it || _flBusy) return;
   const path = (() => { try { return new URL(it.url).pathname; } catch (e) { return ''; } })();
   const pm = hoqScPlayer(), P = hoqScPlaylistModel();
@@ -8629,14 +8789,15 @@ async function hoqFlPlay(i, shuffle) {
   if (shuffle == null && _flPl && cur && +cur.id === +it.id && pm.isSourceActive(_flPl.pl)) { pm.toggleCurrent(); setTimeout(hoqFlSync, 150); return; }
   _flBusy = true;
   try {
-    const key = F.at + ':' + F.items.length;
+    const key = (fresh ? 'fresh:' : 'likes:') + F.at + ':' + F.items.length;
     if (!_flPl || _flPl.key !== key) {
       const full = await hoqFlFullTracks(F.items.map((x) => x.id));
       const tracks = F.items.map((x) => full.get(x.id)).filter(Boolean);
       if (!tracks.length) throw new Error('no tracks');
-      const pl = new P({ id: -(424200000 + (F.at % 100000)), kind: 'playlist', title: 'Friends’ likes', permalink: 'friends-likes',
+      const name = fresh ? 'Fresh from favorites' : 'Friends’ likes';
+      const pl = new P({ id: -((fresh ? 425200000 : 424200000) + (F.at % 100000)), kind: 'playlist', title: name, permalink: fresh ? 'fresh-from-favorites' : 'friends-likes',
         permalink_url: location.origin + location.pathname, tracks, track_count: tracks.length, sharing: 'public', is_album: false, set_type: '',
-        user: { id: -1, kind: 'user', username: 'Friends’ likes', permalink: 'you', avatar_url: '' },
+        user: { id: -1, kind: 'user', username: name, permalink: 'you', avatar_url: '' },
         duration: tracks.reduce((n, t) => n + (t.duration || 0), 0) }, { parse: true });
       _flPl = { key, pl };
     }
@@ -8664,8 +8825,9 @@ function hoqFlSync() {
   const pm = hoqScPlayer();
   let curId = 0, playing = false;
   try { const c = pm && pm.getCurrentSound(); curId = c ? +c.id : 0; playing = !!(pm && pm.isPlaying()); } catch (e) {}
+  const F = hoqFlList();
   box.querySelectorAll('.row').forEach((r) => {
-    const it = _fl.items[+r.dataset.i];
+    const it = F.items[+r.dataset.i];
     const on = !!(it && +it.id === curId);
     r.classList.toggle('is-cur', on);
     const b = r.querySelector('.pl'), want = on && playing ? 'pause' : 'play';
@@ -12709,6 +12871,420 @@ function styleFansIframe() {
 // ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
+// ===========================================================================
+// Dec 5 picks. Love what you like, timed comments, mix tracklists, lyrics and new
+// uploads are here; Fresh from favorites lives with Friends' likes, and Discord's own
+// Join in rpcTick and the host. PC only: they need the host, or SoundCloud's API with
+// the page's sign-in, which the phone site can't reach (see hoqScUser).
+// ===========================================================================
+function hoqOptOn(k, def) {
+  try { const v = localStorage.getItem(k); return v === null ? !!def : v === '1'; } catch (e) { return !!def; }
+}
+// SoundCloud's API, asked the way its own page asks: its client_id, and the page's
+// sign-in when `auth`. null for anything but a straight answer.
+function hoqScApi(u, auth) {
+  const cid = hoqPfClientId();
+  if (!cid) return Promise.resolve(null);
+  const o = {}, tok = auth ? hoqScAuth() : '';
+  if (tok) o.headers = { Authorization: 'OAuth ' + tok };
+  try { o.signal = AbortSignal.timeout(12000); } catch (e) {}
+  return fetch((u.startsWith('http') ? u : 'https://api-v2.soundcloud.com' + u) + (u.includes('?') ? '&' : '?') + 'client_id=' + cid, o)
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+}
+// The song in SoundCloud's bar: { id, path, data } (data: the track as the API has
+// it, description included). From the player's own copy when that's the whole
+// thing, else asked for once. null until known.
+const _curTrack = new Map();   // path → track | { wait: true } | { fail: time }
+function hoqCurTrack() {
+  const path = hoqTrackPath(npPublicUrl('.playbackSoundBadge__titleLink'));
+  if (!path) return null;
+  const v = _curTrack.get(path);
+  if (v && v.id) return { id: v.id, path, data: v };
+  try {
+    const pm = hoqScPlayer(), s = pm && pm.getCurrentSound(), a = s && s.attributes;
+    if (a && a.id && typeof a.description === 'string' && hoqSamePath(hoqTrackPath(a.permalink_url || ''), path)) return { id: a.id, path, data: a };
+  } catch (e) {}
+  if (v && (v.wait || Date.now() - v.fail < 60000)) return null;
+  _curTrack.set(path, { wait: true });
+  hoqScApi('/resolve?url=' + encodeURIComponent('https://soundcloud.com' + path), true).then((j) => {
+    if (_curTrack.size > 60) _curTrack.clear();
+    _curTrack.set(path, j && j.kind === 'track' && j.id ? j : { fail: Date.now() });
+  });
+  return null;
+}
+// Where the song is between the player's whole seconds (lyrics lines are timed finer).
+const _posSeen = { pos: -1, at: 0 };
+function hoqPosSmooth(pr) {
+  const now = Date.now();
+  if (pr.pos !== _posSeen.pos) { _posSeen.pos = pr.pos; _posSeen.at = now; }
+  return pr.paused ? pr.pos : pr.pos + Math.min(0.99, (now - _posSeen.at) / 1000);
+}
+function hoqExtrasCss() {
+  if (document.getElementById('hoq-x-css')) return;
+  const st = document.createElement('style');
+  st.id = 'hoq-x-css';
+  const glass = 'background:rgba(18,18,22,.86);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);' +
+    'border:1px solid rgba(255,255,255,.1);box-shadow:0 10px 30px rgba(0,0,0,.45);color:#fff;font-family:Inter,-apple-system,"Segoe UI",Arial,sans-serif;';
+  st.textContent =
+    // timed comments, bottom left over the page
+    '#hoq-cm{position:fixed;left:24px;bottom:104px;z-index:2147483400;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:min(440px,46vw)}' +
+    '#hoq-cm .hoq-cm-bub{display:flex;gap:9px;align-items:flex-start;padding:7px 12px 7px 7px;border-radius:14px;' + glass + 'font-size:12.5px;line-height:1.35;animation:hoqCmIn 6s ease-out forwards}' +
+    '#hoq-cm img{width:24px;height:24px;border-radius:50%;object-fit:cover;flex:none;background:rgba(255,255,255,.08)}' +
+    '#hoq-cm b{display:block;font-weight:700;font-size:11.5px;color:#c9c9d2;margin-bottom:1px}' +
+    '#hoq-cm span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}' +
+    '@keyframes hoqCmIn{0%{opacity:0;transform:translateY(8px)}6%{opacity:1;transform:none}88%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}' +
+    '@media (prefers-reduced-motion:reduce){#hoq-cm .hoq-cm-bub{animation:hoqCmFade 6s linear forwards}}@keyframes hoqCmFade{0%,85%{opacity:1}100%{opacity:0}}' +
+    // mix tracklist: a bar above the player, bottom left, and its list
+    '#hoq-mix{position:fixed;left:16px;bottom:58px;z-index:2147483450;max-width:min(520px,60vw);font-size:12.5px}' +
+    '#hoq-mix .bar{display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:12px;' + glass + '}' +
+    '#hoq-mix button{display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:#b8b8c0;cursor:pointer;flex:none}' +
+    '#hoq-mix button:hover{background:rgba(255,255,255,.1);color:#fff}#hoq-mix button svg{width:14px;height:14px}' +
+    '#hoq-mix .now{min-width:0;flex:1;display:flex;align-items:baseline;gap:7px;padding:0 4px;cursor:pointer;border-radius:7px}' +
+    '#hoq-mix .now:hover{background:rgba(255,255,255,.06)}' +
+    '#hoq-mix .now em{font-style:normal;color:var(--sc-accent,#ff5500);font-weight:700;font-size:11px;flex:none;font-variant-numeric:tabular-nums}' +
+    '#hoq-mix .now b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '#hoq-mix .lst{margin-bottom:6px;max-height:min(46vh,420px);overflow-y:auto;padding:6px;border-radius:12px;' + glass + '}' +
+    '#hoq-mix .row{display:flex;gap:10px;align-items:baseline;padding:5px 8px;border-radius:8px;cursor:pointer;color:#c9c9d2}' +
+    '#hoq-mix .row:hover{background:rgba(255,255,255,.07);color:#fff}#hoq-mix .row.is-cur{color:var(--sc-accent,#ff5500);font-weight:600}' +
+    '#hoq-mix .row i{font-style:normal;color:#8d8d95;font-variant-numeric:tabular-nums;flex:none;min-width:44px}' +
+    // lyrics: its button in the player's actions, and the panel bottom right
+    '.playbackSoundBadge__actions > #hoq-lyr-btn{display:inline-flex!important;align-items:center;justify-content:center;width:32px;height:32px;margin:0;padding:0;border:0;' +
+    'border-radius:9px;background:transparent;color:#a6a6b0;cursor:pointer;transition:background .12s ease,color .12s ease}' +
+    '.playbackSoundBadge__actions > #hoq-lyr-btn:hover{background:rgba(255,255,255,.08);color:#fff}' +
+    '.playbackSoundBadge__actions > #hoq-lyr-btn.on{color:var(--sc-accent,#ff5500)}.playbackSoundBadge__actions > #hoq-lyr-btn svg{width:16px;height:16px}' +
+    '#hoq-lyr{position:fixed;right:16px;bottom:64px;z-index:2147483450;width:min(380px,40vw);max-height:min(56vh,560px);display:flex;flex-direction:column;border-radius:16px;' + glass + '}' +
+    '#hoq-lyr .hd{display:flex;align-items:center;gap:8px;padding:10px 10px 8px 14px;border-bottom:1px solid rgba(255,255,255,.07)}' +
+    '#hoq-lyr .hd div{flex:1;min-width:0}#hoq-lyr .hd b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '#hoq-lyr .hd small{display:block;color:#8d8d95;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '#hoq-lyr .hd button{width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#b8b8c0;cursor:pointer}' +
+    '#hoq-lyr .hd button:hover{background:rgba(255,255,255,.1);color:#fff}#hoq-lyr .hd svg{width:15px;height:15px}' +
+    '#hoq-lyr .bd{overflow-y:auto;padding:12px 16px 16px;font-size:15px;line-height:1.5}' +
+    '#hoq-lyr .ln{padding:3px 0;color:#7d7d86;transition:color .2s ease,transform .2s ease;transform-origin:left center}' +
+    '#hoq-lyr .ln.on{color:#fff;font-weight:700;transform:scale(1.03)}#hoq-lyr .ln.gap{min-height:12px}' +
+    '#hoq-lyr .plain{white-space:pre-wrap;color:#d6d6dc}#hoq-lyr .msg{color:#a3a3ab;font-size:13px;padding:8px 0}' +
+    '#hoq-lyr .ft{padding:6px 14px 10px;color:#6f6f78;font-size:10.5px}';
+  (document.head || document.documentElement).appendChild(st);
+}
+
+// ---- Love what you like (Settings → Scrobbling, on by default) ----
+// A song you like on SoundCloud (here, on the phone or on soundcloud.com) is loved on
+// Last.fm and ListenBrainz too, and unloved when you take the like back. Your newest
+// 50 likes are looked at every 3 minutes, and a few seconds after you press a like
+// button here. The first look only notes where things are: older likes aren't loved.
+const _love = { lf: false, lb: false, busy: false, uid: 0 };
+async function hoqLoveCheck() {
+  if (_love.busy || !hoqOptOn('hoqLove', true) || !(_love.lf || _love.lb) || !hoqScAuth()) return;
+  _love.busy = true;
+  try {
+    if (!_love.uid) { const me = await hoqScApi('/me', true); if (!me || !me.id) return; _love.uid = me.id; }
+    const page = await hoqScApi('/users/' + _love.uid + '/track_likes?limit=50', true);
+    if (!page || !Array.isArray(page.collection)) return;
+    const now = page.collection.filter((it) => it && it.track && it.track.id)
+      .map((it) => ({ id: it.track.id, at: Date.parse(it.created_at) || 0, a: String((it.track.user && it.track.user.username) || ''), t: String(it.track.title || '') }));
+    let st = null;
+    try { st = JSON.parse(localStorage.getItem('hoqLoveSeen') || 'null'); } catch (e) {}
+    try { localStorage.setItem('hoqLoveSeen', JSON.stringify({ uid: _love.uid, list: now })); } catch (e) {}
+    if (!st || st.uid !== _love.uid || !Array.isArray(st.list)) return;   // the first look
+    const was = new Set(st.list.map((x) => x.id)), is = new Set(now.map((x) => x.id));
+    // New likes are newer than any seen before. (A like taken back lets an older one
+    // slide up into the 50: that's not a new like.)
+    const newest = st.list.reduce((m, x) => Math.max(m, x.at || 0), 0);
+    const added = now.filter((x) => !was.has(x.id) && x.at > newest);
+    // new likes push the oldest out of the 50: only the ones still in range were taken back
+    const gone = st.list.slice(0, Math.max(0, 50 - added.length)).filter((x) => !is.has(x.id));
+    // (the names as the player bar shows them, which is what was scrobbled)
+    for (const x of added.slice(0, 10)) if (x.a && x.t) scPost('love:' + JSON.stringify({ artist: x.a, track: x.t, on: true }));
+    for (const x of gone.slice(0, 10)) if (x.a && x.t) scPost('love:' + JSON.stringify({ artist: x.a, track: x.t, on: false }));
+  } catch (e) {} finally { _love.busy = false; }
+}
+
+// ---- Timed comments (Settings → Desktop, off by default) ----
+// Comments left at a moment of the song float up over the page as playback gets
+// there, a few at a time. The song's comments are asked for once (up to 200); a seek
+// skips what it jumps over, and nothing shows while paused.
+const _cm = { path: '', list: null, last: -1 };
+function hoqCommentsTick() {
+  if (!hoqOptOn('hoqComments', false)) { _cm.path = ''; _cm.list = null; return; }
+  const t = hoqCurTrack();
+  if (!t) return;
+  const pr = playerProgress();
+  if (t.path !== _cm.path) {
+    _cm.path = t.path; _cm.list = null; _cm.last = pr.pos;
+    const path = t.path;
+    hoqScApi('/tracks/' + t.id + '/comments?threaded=0&filter_replies=1&limit=200&offset=0&linked_partitioning=1', true).then((j) => {
+      if (_cm.path !== path) return;
+      _cm.list = ((j && j.collection) || []).filter((c) => c && c.timestamp != null && typeof c.body === 'string' && c.body.trim())
+        .map((c) => ({ t: +c.timestamp / 1000, body: c.body.trim().replace(/\s+/g, ' ').slice(0, 180),
+          who: String((c.user && c.user.username) || 'Someone'), av: hoqSafeUrl(String((c.user && c.user.avatar_url) || '')) }))
+        .sort((a, b) => a.t - b.t);
+    });
+    return;
+  }
+  if (pr.paused || !_cm.list) { _cm.last = pr.pos; return; }
+  const moved = pr.pos - _cm.last;
+  if (moved > 0 && moved <= 3) {
+    let n = 0;
+    for (const c of _cm.list) if (c.t >= _cm.last && c.t < pr.pos && n++ < 3) hoqCommentBubble(c);
+  }
+  _cm.last = pr.pos;
+}
+function hoqCommentBubble(c) {
+  if (!document.body) return;
+  hoqExtrasCss();
+  let box = document.getElementById('hoq-cm');
+  if (!box) { box = document.createElement('div'); box.id = 'hoq-cm'; document.body.appendChild(box); }
+  while (box.children.length >= 3) box.firstChild.remove();
+  const b = document.createElement('div');
+  b.className = 'hoq-cm-bub';
+  const img = document.createElement('img');
+  img.alt = '';
+  if (c.av) img.src = c.av; else img.style.visibility = 'hidden';
+  const tx = document.createElement('div'), who = document.createElement('b'), body = document.createElement('span');
+  who.textContent = c.who; body.textContent = c.body;
+  tx.append(who, body); b.append(img, tx); box.appendChild(b);
+  setTimeout(() => b.remove(), 6100);
+}
+
+// ---- Mix tracklists (Settings → Desktop, off by default) ----
+// A long mix (10 min+) whose description lists its songs with times ("12:34 Artist -
+// Song") shows the one that's on in a bar above the player, with previous / next
+// and the whole list. Discord shows that song too, and with "Scrobble the songs in
+// mixes" Last.fm and ListenBrainz get those songs instead of the mix (rpcTick → host).
+const _mx = { path: '', list: undefined, i: -1, open: false };
+// [{ t, artist, title }] when the description reads as a tracklist, else null: 3+
+// lines with a time, times going up, the first within 10 minutes, all inside the mix.
+function hoqMixParse(desc, dur) {
+  const T = '(\\d{1,2}:\\d{2}(?::\\d{2})?)';
+  const lead = new RegExp('^(?:\\d{1,3}[.)\\]]\\s*)?[\\[(]?' + T + '[\\])]?\\s*(?:[-–—:|.]\\s*)?(.+)$');
+  const tail = new RegExp('^(?:\\d{1,3}[.)\\]]\\s*)?(.+?)\\s*[-–—|]?\\s*[\\[(]' + T + '[\\])]$');
+  const sec = (s) => s.split(':').reduce((a, b) => a * 60 + +b, 0);
+  const out = [];
+  for (const raw of String(desc || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.length > 220) continue;
+    let m = line.match(lead), t, text;
+    if (m) { t = sec(m[1]); text = m[2]; }
+    else if ((m = line.match(tail))) { t = sec(m[2]); text = m[1]; }
+    else continue;
+    text = text.replace(/^[-–—:|.\s]+/, '').trim();
+    if (!text || /^https?:\/\//i.test(text)) continue;
+    const parts = text.split(/\s+[-–—]\s+/);
+    out.push({ t, artist: parts.length > 1 ? parts[0].trim().slice(0, 120) : '', title: (parts.length > 1 ? parts.slice(1).join(' - ') : text).trim().slice(0, 160) });
+  }
+  if (out.length < 3 || out[0].t > 600 || (dur > 0 && out[out.length - 1].t >= dur)) return null;
+  for (let k = 1; k < out.length; k++) if (out[k].t <= out[k - 1].t) return null;
+  return out;
+}
+// The song inside the mix that's on, for rpcTick (Discord, scrobbling); null if none.
+function hoqMixNow() {
+  if (!_mx.list || _mx.i < 0 || !hoqOptOn('hoqMixList', false)) return null;
+  const L = _mx.list, e = L[_mx.i], dur = playerProgress().dur;
+  return { title: e.title, artist: e.artist, start: e.t, end: _mx.i + 1 < L.length ? L[_mx.i + 1].t : dur,
+    i: _mx.i + 1, n: L.length, scrobble: hoqOptOn('hoqMixScrobble', false) };
+}
+function hoqMixTick() {
+  const pr = playerProgress();
+  const t = hoqOptOn('hoqMixList', false) && pr.dur >= 600 ? hoqCurTrack() : null;
+  if (!t) {
+    if (_mx.path || _mx.list) { _mx.path = ''; _mx.list = undefined; _mx.i = -1; _mx.open = false; hoqMixPaint(); _lastRpc = ''; }
+    return;
+  }
+  if (t.path !== _mx.path) { _mx.path = t.path; _mx.list = undefined; _mx.i = -1; _mx.open = false; }
+  if (_mx.list === undefined) { _mx.list = hoqMixParse(t.data.description, pr.dur); hoqMixPaint(); }
+  if (!_mx.list) return;
+  let i = -1;
+  for (let k = 0; k < _mx.list.length; k++) if (_mx.list[k].t <= pr.pos) i = k;
+  if (i !== _mx.i) { _mx.i = i; hoqMixPaint(); _lastRpc = ''; }
+}
+function hoqMixGo(i) {
+  const e = _mx.list && _mx.list[i];
+  if (e) hoqSeek(e.t + 0.4);
+}
+function hoqMixPaint() {
+  let el = document.getElementById('hoq-mix');
+  const L = _mx.list;
+  if (!L) { if (el) el.remove(); return; }
+  hoqExtrasCss();
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'hoq-mix';
+    document.body.appendChild(el);
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-a]');
+      if (!b || !_mx.list) return;
+      const a = b.dataset.a, cur = _mx.list[_mx.i];
+      if (a === 'next') hoqMixGo(Math.min(_mx.list.length - 1, _mx.i + 1));
+      // back: to the start of this song, or the one before if it only just began
+      else if (a === 'prev') hoqMixGo(cur && playerProgress().pos - cur.t > 5 ? _mx.i : Math.max(0, _mx.i - 1));
+      else if (a === 'list') { _mx.open = !_mx.open; hoqMixPaint(); }
+      else if (a === 'go') { hoqMixGo(+b.dataset.i); _mx.open = false; hoqMixPaint(); }
+    });
+  }
+  const esc = hoqEsc, cur = L[_mx.i];
+  const name = (x) => (x.artist ? esc(x.artist) + ' – ' : '') + esc(x.title);
+  el.innerHTML = (_mx.open ? '<div class="lst">' + L.map((x, k) => '<div class="row' + (k === _mx.i ? ' is-cur' : '') + '" data-a="go" data-i="' + k + '"><i>' + hoqClock(x.t) + '</i><span>' + name(x) + '</span></div>').join('') + '</div>' : '') +
+    '<div class="bar"><button type="button" data-a="prev" title="Previous song in the mix">' + hoqIc('prev') + '</button>' +
+    '<div class="now" data-a="list" title="The mix’s tracklist"><em>' + (cur ? (_mx.i + 1) + '/' + L.length : L.length + ' songs') + '</em><b>' + (cur ? name(cur) : 'Tracklist') + '</b></div>' +
+    '<button type="button" data-a="next" title="Next song in the mix">' + hoqIc('skip') + '</button>' +
+    '<button type="button" data-a="list" title="The mix’s tracklist">' + hoqIc('list') + '</button></div>';
+  if (_mx.open) { const r = el.querySelector('.row.is-cur'); if (r) r.scrollIntoView({ block: 'center' }); }
+}
+
+// ---- Lyrics (Settings → Desktop, off by default) ----
+// A button in the player's actions opens a panel with the song's lyrics from LRCLIB
+// (lrclib.net, an open lyrics database), the line that's on lit up when they're
+// timed. Asked only while the panel is open: the host asks LRCLIB with the song's
+// name, artist and length, nothing else. SoundCloud uploads often read "Artist -
+// Song (Free Download)"; the ask uses the song's own name and artist.
+const _ly = { key: '', rid: 0, state: 'idle', lines: null, plain: '', src: '', open: false, cur: -1, scrolledAt: 0 };
+function hoqLyricsNames(np) {
+  let artist = String(np.artist || ''), title = String(np.title || '');
+  const m = title.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  if (m) { artist = m[1]; title = m[2]; }
+  title = title.replace(/\s*[\[(](?:free\s*(?:dl|download)|out now|official[^\])]*|prod\.?[^\])]*|(?:ft|feat|featuring)\.?\s[^\])]*|lyrics?|audio|visuali[sz]er|video|hq|hd|explicit|clean|remaster(?:ed)?[^\])]*)[\])]/gi, '')
+    .replace(/\s+(?:ft|feat)\.?\s.+$/i, '').trim();
+  artist = artist.replace(/\s+(?:ft|feat)\.?\s.+$/i, '').trim();
+  return { artist, title };
+}
+function hoqLrcParse(s) {
+  const out = [];
+  for (const line of String(s || '').split(/\r?\n/)) {
+    const tags = [...line.matchAll(/\[(\d{1,3}):(\d{2}(?:\.\d{1,3})?)\]/g)];
+    if (!tags.length) continue;
+    const text = line.replace(/\[[^\]]*\]/g, '').trim();
+    for (const m of tags) out.push({ t: +m[1] * 60 + +m[2], text });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+window.__hoqLyricsGot = (rid, res) => {
+  if (String(rid) !== String(_ly.rid)) return;
+  if (!res || typeof res !== 'object') { _ly.state = 'none'; }
+  else {
+    const lines = res.synced ? hoqLrcParse(res.synced) : [];
+    _ly.lines = lines.length ? lines : null;
+    _ly.plain = String(res.plain || '');
+    _ly.src = [res.artist, res.title].filter(Boolean).join(' – ');
+    _ly.state = _ly.lines ? 'synced' : _ly.plain ? 'plain' : 'none';
+  }
+  _ly.cur = -1;
+  hoqLyricsPaint();
+};
+function hoqLyricsTick() {
+  const on = hoqOptOn('hoqLyrics', false);
+  // its button sits with SoundCloud's own actions (React redraws that bar: put it back)
+  const host = document.querySelector('.playbackSoundBadge__actions');
+  let btn = document.getElementById('hoq-lyr-btn');
+  if (!on) { if (btn) btn.remove(); if (_ly.open) { _ly.open = false; hoqLyricsPaint(); } return; }
+  if (host && (!btn || btn.parentElement !== host)) {
+    hoqExtrasCss();
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button'; btn.id = 'hoq-lyr-btn'; btn.title = 'Lyrics'; btn.innerHTML = hoqIc('mic');
+      btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); _ly.open = !_ly.open; _ly.key = ''; hoqLyricsPaint(); hoqLyricsTick(); });
+    }
+    host.appendChild(btn);
+  }
+  if (btn) btn.classList.toggle('on', _ly.open);
+  if (!_ly.open) return;
+  const np = currentNowPlaying(), pr = playerProgress();
+  if (!np.title) return;
+  const key = np.title + '\u001f' + np.artist;
+  if (key !== _ly.key) {
+    _ly.key = key; _ly.state = 'loading'; _ly.lines = null; _ly.plain = ''; _ly.src = ''; _ly.cur = -1; _ly.rid++;
+    const n = hoqLyricsNames(np);
+    scPost('lyrics:get:' + JSON.stringify({ rid: String(_ly.rid), artist: n.artist, title: n.title, dur: pr.dur }));
+    hoqLyricsPaint();
+    return;
+  }
+  if (_ly.lines) {
+    const p = hoqPosSmooth(pr);
+    let c = -1;
+    for (let k = 0; k < _ly.lines.length; k++) if (_ly.lines[k].t <= p + 0.15) c = k;
+    if (c !== _ly.cur) { _ly.cur = c; hoqLyricsLight(); }
+  }
+}
+function hoqLyricsLight() {
+  const bd = document.querySelector('#hoq-lyr .bd');
+  if (!bd) return;
+  bd.querySelectorAll('.ln.on').forEach((x) => x.classList.remove('on'));
+  const ln = bd.querySelector('.ln[data-i="' + _ly.cur + '"]');
+  if (!ln) return;
+  ln.classList.add('on');
+  // keep the line that's on in the middle, unless you just scrolled to read on
+  if (Date.now() - _ly.scrolledAt > 4000) bd.scrollTo({ top: ln.offsetTop - bd.clientHeight / 2 + ln.offsetHeight / 2, behavior: 'smooth' });
+}
+function hoqLyricsPaint() {
+  let el = document.getElementById('hoq-lyr');
+  if (!_ly.open) { if (el) el.remove(); return; }
+  hoqExtrasCss();
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'hoq-lyr';
+    document.body.appendChild(el);
+    el.addEventListener('click', (e) => { if (e.target.closest('[data-a="x"]')) { _ly.open = false; hoqLyricsPaint(); hoqLyricsTick(); } });
+    el.addEventListener('wheel', () => { _ly.scrolledAt = Date.now(); }, { passive: true });
+  }
+  const esc = hoqEsc, np = currentNowPlaying();
+  let body;
+  if (_ly.state === 'loading' || _ly.state === 'idle') body = '<div class="msg">Looking for the lyrics…</div>';
+  else if (_ly.state === 'none') body = '<div class="msg">No lyrics found for this one.</div>';
+  else if (_ly.state === 'plain') body = '<div class="plain">' + esc(_ly.plain) + '</div>';
+  else body = _ly.lines.map((l, i) => '<div class="ln' + (l.text ? '' : ' gap') + '" data-i="' + i + '">' + esc(l.text) + '</div>').join('');
+  el.innerHTML = '<div class="hd"><div><b>' + esc(np.title || 'Lyrics') + '</b><small>' + esc(_ly.src || np.artist || '') + '</small></div>' +
+    '<button type="button" data-a="x" title="Close">' + hoqIc('x') + '</button></div><div class="bd">' + body + '</div>' +
+    (_ly.state === 'synced' || _ly.state === 'plain' ? '<div class="ft">Lyrics from LRCLIB (lrclib.net)</div>' : '');
+  if (_ly.cur >= 0) hoqLyricsLight();
+}
+
+// ---- New uploads from people you follow (Settings → Desktop, off by default) ----
+// SoundCloud's stream is looked at every 10 minutes; a song someone you follow
+// posted since the last look pops up in the corner of the screen (click it: it plays
+// here). At most 3 a look, from the last two days. The first look only notes the
+// newest post.
+let _upBusy = false;
+async function hoqUploadsCheck() {
+  if (_upBusy || !hoqOptOn('hoqUploads', false) || !hoqScAuth()) return;
+  _upBusy = true;
+  try {
+    const j = await hoqScApi('/stream?limit=40&offset=0&linked_partitioning=1', true);
+    if (!j || !Array.isArray(j.collection)) return;
+    const posts = j.collection.filter((it) => it && it.type === 'track' && it.track && it.track.id && Date.parse(it.created_at) > 0)
+      .map((it) => ({ at: Date.parse(it.created_at), t: it.track }));
+    const newest = posts.reduce((m, p) => Math.max(m, p.at), 0);
+    let seen = 0;
+    try { seen = +localStorage.getItem('hoqUpSeen') || 0; } catch (e) {}
+    if (newest > seen) try { localStorage.setItem('hoqUpSeen', String(newest)); } catch (e) {}
+    if (!seen) return;   // the first look
+    const fresh = posts.filter((p) => p.at > seen && Date.now() - p.at < 2 * 86400000 && !(_love.uid && p.t.user && p.t.user.id === _love.uid))
+      .sort((a, b) => a.at - b.at).slice(-3);
+    for (const p of fresh) {
+      const path = hoqTrackPath(p.t.permalink_url || '');
+      if (!path) continue;
+      scPost('upload:toast:' + JSON.stringify({ title: String(p.t.title || ''), artist: String((p.t.user && p.t.user.username) || ''),
+        cover: hoqSafeUrl(String(p.t.artwork_url || (p.t.user && p.t.user.avatar_url) || '')), path }));
+    }
+  } catch (e) {} finally { _upBusy = false; }
+}
+// the host: a new-upload pop-up was clicked
+window.__hoqPlayPath = (path) => { if (typeof path === 'string' && /^\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(path)) hoqPfOpenAndPlay(path, 0); };
+
+function hoqExtrasStart() {
+  if (!hoqHasHost()) return;
+  // which scrobblers are connected (for Love what you like): the host answers these
+  setTimeout(() => { scPost('lastfm:status'); scPost('lb:status'); }, 2500);
+  setInterval(() => { try { hoqLoveCheck(); } catch (e) {} }, 3 * 60 * 1000);
+  setTimeout(() => { try { hoqLoveCheck(); } catch (e) {} }, 20000);
+  // a like pressed here: look a few seconds later (SoundCloud saves it first)
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.closest && e.target.closest('.sc-button-like')) { setTimeout(hoqLoveCheck, 3000); setTimeout(hoqLoveCheck, 12000); }
+  }, true);
+  setInterval(() => { try { hoqCommentsTick(); } catch (e) {} }, 500);
+  setInterval(() => { try { hoqMixTick(); } catch (e) {} }, 1000);
+  setInterval(() => { try { hoqLyricsTick(); } catch (e) {} }, 250);
+  setInterval(() => { try { hoqUploadsCheck(); } catch (e) {} }, 10 * 60 * 1000);
+  setTimeout(() => { try { hoqUploadsCheck(); } catch (e) {} }, 30000);
+}
+
 function boot() {
   // Inject theming + apply the accent in EVERY frame. SoundCloud's Artist Studio /
   // Insights are a separate "webi" (Next.js/MUI) app that renders in an iframe, so
@@ -12826,6 +13402,7 @@ function boot() {
   setInterval(() => { try { mountDiscordActions(); } catch (e) {} }, 1000);
   // Discord Rich Presence + live activity-card updates.
   setInterval(() => { try { rpcTick(); updateDiscordActivity(); } catch (e) {} }, 3000);
+  try { hoqExtrasStart(); } catch (e) {}   // love, timed comments, tracklists, lyrics, new uploads
   // the Social tab's progress bars (yours and friends'), only while it's open
   setInterval(() => { try { if (document.querySelector('#hoq-discord.open')) { hoqNpProgress(); hoqFriendsTick(); } } catch (e) {} }, 1000);
 }

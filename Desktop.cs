@@ -50,7 +50,27 @@ static class SongToast
 
     public static void ShowNow(string title, string artist, string cover) { try { Show(title, artist, cover); } catch { } }
 
-    static void Show(string title, string artist, string cover)
+    // A new upload from someone you follow (Settings → Desktop → New uploads, the page
+    // looks): the same card, but it takes a click (the song plays in the app) and stays
+    // a little longer. A few in a row show one after another.
+    static readonly System.Collections.Generic.Queue<(string title, string artist, string cover, string path)> ups = new System.Collections.Generic.Queue<(string, string, string, string)>();
+    static bool upShowing;
+    public static void ShowUpload(string title, string artist, string cover, string path)
+    {
+        if (string.IsNullOrWhiteSpace(title) || ups.Count >= 5) return;
+        ups.Enqueue((title.Length > 200 ? title.Substring(0, 200) : title, artist ?? "", cover ?? "", path));
+        if (!upShowing) NextUpload();
+    }
+    static void NextUpload()
+    {
+        if (ups.Count == 0) { upShowing = false; return; }
+        upShowing = true;
+        var (title, artist, cover, path) = ups.Dequeue();
+        try { Show(title, artist, cover, artist.Length > 0 ? "New from " + artist : "New upload", path, 8); }
+        catch { upShowing = false; }
+    }
+
+    static void Show(string title, string artist, string cover, string head = "Now playing", string clickPath = null, double secs = 4.5)
     {
         try { cur?.Close(); } catch { }
         var art = new Border { Width = 52, Height = 52, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Color.FromRgb(34, 34, 40)) };
@@ -61,7 +81,7 @@ static class SongToast
         }
         catch { }
         var text = new StackPanel { Margin = new Thickness(12, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = "Now playing", FontSize = 10.5, Foreground = new SolidColorBrush(Color.FromRgb(142, 142, 153)) });
+        text.Children.Add(new TextBlock { Text = head, FontSize = 10.5, Foreground = new SolidColorBrush(Color.FromRgb(142, 142, 153)), TextTrimming = TextTrimming.CharacterEllipsis });
         text.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) });
         if (!string.IsNullOrEmpty(artist))
             text.Children.Add(new TextBlock { Text = artist, FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromRgb(176, 176, 186)), TextTrimming = TextTrimming.CharacterEllipsis });
@@ -87,8 +107,9 @@ static class SongToast
             try
             {
                 var h = new WindowInteropHelper(w).Handle;
-                // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT (click-through) | WS_EX_TOPMOST
-                SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x08000000 | 0x80 | 0x20 | 0x8);
+                // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT (click-through) | WS_EX_TOPMOST;
+                // a new-upload card takes the click instead of letting it through
+                SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x08000000 | 0x80 | (clickPath == null ? 0x20 : 0) | 0x8);
                 // bottom-right of the screen you're on (the one with the focused app/game)
                 var mon = MonitorFromWindow(GetForegroundWindow(), 2);
                 var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
@@ -101,12 +122,20 @@ static class SongToast
             }
             catch { }
         };
+        if (clickPath != null)
+        {
+            w.Cursor = System.Windows.Input.Cursors.Hand;
+            w.ToolTip = "Play it";
+            w.MouseLeftButtonUp += (s, e) => { try { w.Close(); } catch { } Program.PlayFromToast(clickPath); };
+            // the next new upload, whenever this one goes (by itself, a click, or a song pop-up)
+            w.Closed += (s, e) => { try { w.Dispatcher.BeginInvoke(new Action(NextUpload)); } catch { upShowing = false; } };
+        }
         cur = w;
         w.Show();
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         w.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
         ((TranslateTransform)card.RenderTransform).BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease });
-        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.5) };
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(secs) };
         t.Tick += (s, e) =>
         {
             t.Stop();

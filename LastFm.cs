@@ -246,6 +246,28 @@ static class LastFm
         }
     }
 
+    // A song liked on SoundCloud is loved here too, and unloved when the like is taken
+    // back (Settings → Scrobbling → Love what you like; the page notices the likes).
+    // Tried a few times over a couple of minutes, then let go: a love isn't a play.
+    public static async Task Love(string artist, string track, bool on)
+    {
+        if (!Connected || dead || string.IsNullOrWhiteSpace(artist) || string.IsNullOrWhiteSpace(track)) return;
+        for (int i = 0; i < 3; i++)
+        {
+            try
+            {
+                int err = ErrorOf(await Call(new SortedDictionary<string, string>
+                    { ["method"] = on ? "track.love" : "track.unlove", ["artist"] = artist, ["track"] = track, ["sk"] = sk }, true));
+                if (err == 0) { Program.Log("lastfm: " + (on ? "loved" : "unloved") + " a song"); return; }
+                if (IsDead(err)) { MarkDead(); return; }
+                if (err == 6) return;   // Last.fm doesn't know the song: nothing to love
+            }
+            catch { }
+            await Task.Delay(TimeSpan.FromSeconds(30 * (i + 1)));
+        }
+        Program.Log("lastfm: couldn't " + (on ? "love" : "unlove") + " a song");
+    }
+
     // One track.scrobble call for up to 50 plays: 0 when Last.fm took them.
     static async Task<int> ScrobbleBatch(List<ScrobblePlay> batch)
     {
