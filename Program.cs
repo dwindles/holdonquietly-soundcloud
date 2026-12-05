@@ -1872,7 +1872,8 @@ class Program
     static async Task HandleCover(string url)
     {
         // Artwork is always https on SoundCloud's CDN; nothing else (local network) gets fetched.
-        if (!(Uri.TryCreate(url, UriKind.Absolute, out var cu) && cu.Scheme == Uri.UriSchemeHttps)) return;
+        if (!(Uri.TryCreate(url, UriKind.Absolute, out var cu) && cu.Scheme == Uri.UriSchemeHttps &&
+              cu.Host.EndsWith(".sndcdn.com", StringComparison.OrdinalIgnoreCase))) return;
         try
         {
             byte[] bytes = await http.GetByteArrayAsync(url);
@@ -2358,11 +2359,16 @@ static class DiscordRpc
         for (int i = 0; i < 10; i++)
         {
             if (open != null && !open.Contains(@"\\.\pipe\discord-ipc-" + i)) continue;
+            NamedPipeClientStream p = null;
             try
             {
-                var p = new NamedPipeClientStream(".", "discord-ipc-" + i, PipeDirection.InOut, PipeOptions.Asynchronous);
+                p = new NamedPipeClientStream(".", "discord-ipc-" + i, PipeDirection.InOut, PipeOptions.Asynchronous);
                 await p.ConnectAsync(1500);
-                pipe = p;
+                // The dropped connection's pipe was never closed: one handle for every
+                // Discord restart, for as long as the app ran.
+                NamedPipeClientStream old;
+                lock (gate) { old = pipe; pipe = p; }
+                try { old?.Dispose(); } catch { }
                 Send(0, "{\"v\":1,\"client_id\":\"" + CLIENT_ID + "\"}"); // handshake
                 ready = true;
                 _ = ReadLoop(p);
@@ -2371,7 +2377,7 @@ static class DiscordRpc
                 lock (gate) { compat = 0; sentKey = null; Choose(true); }
                 return;
             }
-            catch { }
+            catch { if (p != null && pipe != p) try { p.Dispose(); } catch { } }   // nor was one that failed to connect
         }
     }
 

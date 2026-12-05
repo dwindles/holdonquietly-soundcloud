@@ -43,6 +43,17 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   The header's **Check for updates** button (the circular arrow next to the compact
   player) checks right then and says what it found; a dot stays on it while an
   update is ready (Updater.cs CheckAsync, preload __hoqUpdCheck).
+  - It checks again every 6 hours while the app stays open (an app left open for
+    days used to miss every release).
+  - The download streams to `holdonquietly.new.exe.part` with no overall time
+    limit: it's dropped only after 60 s with no data. HttpClient's default 100 s
+    limit failed every update below about 15 Mbit/s (the exe is ~180 MB).
+  - Only a whole file is staged: its length must equal the asset's `size`, and its
+    SHA-256 must match the asset's `digest` from the GitHub API when there is one.
+  - To test the updater for real, publish a single-file build with
+    `-p:Version=1.6.0` into a scratch folder and run it with `HOQ_DATADIR` set (no
+    shortcuts, no link registration). It stages the latest release beside itself.
+    Kill it rather than quitting it: Quit from the tray runs the swap.
 
 ---
 
@@ -330,6 +341,21 @@ post, unless `HOQ_BACKEND` points them at a local copy (§6). The phone versions
 no host: their page reads and posts the feed itself at `/__hoq/fb/feed` (the
 shim's `__hoqFeedNet`; the server sends CORS `*`). Profile and track links in
 presence, jams and posts must be soundcloud.com links (`scProfile`, `scUrl`).
+Cover art must come from SoundCloud's image servers, `*.sndcdn.com` (`scImg`, and
+`hoqScImg` in the page; jam.html checks too). Any https image let whoever posted it
+see the address of everyone whose app showed it.
+
+**Who can change what.** Presence and jam member ids are public: the friends list
+shows them, and so does every jam's member list.
+- A presence entry posted with an `ik` only takes changes (and the take-down) that
+  carry the same `ik`, until it lapses after 5 min of silence. Changes from anyone
+  else get the same "ok" and are ignored. Entries from apps older than 1.6.46 have no
+  `ik` and work as before.
+- `join` with an id that's already in the jam needs that member's `key` (the app
+  sends it when it's already in that jam) and gets the same key back. Without it
+  the answer is 409 `already in`. Before, any join under an id took that member's
+  place, the host's included, and with it the jam. A member that lost its key gets
+  back in once it drops out (90 s without a check-in).
 
 **Jam invites.** POST `/jam/invite {code,id,key,to}`: anyone in a jam asks a friend
 who's on now (`to` is their presence id). POST `/jam/invites {id,ik}`: an app

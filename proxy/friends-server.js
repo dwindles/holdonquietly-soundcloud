@@ -16,6 +16,9 @@ const scUrl = (v) => { const t = url(v, 300); return /^https:\/\/(www\.|m\.)?sou
 // Someone's SoundCloud page. Profile and track links shown to everyone are
 // SoundCloud's only: any https link let a post send readers to a look-alike site.
 const scProfile = (v, n) => { const t = url(v, n || 300); return /^https:\/\/(www\.|m\.)?soundcloud\.com\/[^/?#]+/i.test(t) ? t : ''; };
+// Cover art shown to everyone: SoundCloud's image servers only. Any https image let
+// whoever posted it learn the address of everyone whose app (or invite page) showed it.
+const scImg = (v) => { const t = url(v, 400); return /^https:\/\/[a-z0-9-]+\.sndcdn\.com\//i.test(t) ? t : ''; };
 const num = (v, lo, hi, d) => { const n = +v; return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
 const FEED_FILE = path.join(__dirname, 'feed.json');
@@ -131,7 +134,7 @@ setInterval(() => { for (const id of [...invites.keys()]) liveInvites(id); }, 60
 function jamTrack(t) {
   if (!t || typeof t !== 'object') return null;
   const u = scUrl(t.url), title = s(t.title, 200).trim();
-  return u && title ? { url: u, title, artist: s(t.artist, 120), cover: url(t.cover, 400), dur: num(t.dur, 0, 86400, 0) } : null;
+  return u && title ? { url: u, title, artist: s(t.artist, 120), cover: scImg(t.cover), dur: num(t.dur, 0, 86400, 0) } : null;
 }
 // Something everyone should see changed: wake every waiting state request.
 function jamTouch(j) {
@@ -244,7 +247,17 @@ function jamRoute(req, res, ip) {
     if (op === 'join') {
       const j = jams.get(jamCode(d.code));
       if (!j || !id) return send(res, 404, { error: 'no jam' });
-      if (!j.members.has(id) && j.members.size >= MAX_MEMBERS) return send(res, 409, { error: 'full' });
+      // Everyone in a jam sees its members' ids (and a host's is on the friends list),
+      // so a join under an id that's already in took that person's place: the host's
+      // too, and with it the jam. An id that's in rejoins only with its own key; one
+      // that lost it gets back in once it has dropped out (JAM_GUEST_IDLE).
+      const was = j.members.get(id);
+      if (was) {
+        if (typeof d.key !== 'string' || d.key !== was.key) return send(res, 409, { error: 'already in' });
+        was.ts = Date.now();
+        return send(res, 200, { code: j.code, key: was.key, state: jamView(j) });
+      }
+      if (j.members.size >= MAX_MEMBERS) return send(res, 409, { error: 'full' });
       const key = newKey();
       j.members.set(id, { name, sc, key, ts: Date.now() });
       jamTouch(j);
@@ -328,7 +341,16 @@ const server = http.createServer((req, res) => {
         const d = JSON.parse(body);
         if (d && d.id) {
           const id = s(d.id, 64);
-          if (!d.title) {
+          // A presence id is public (the friends list shows it), so an entry made
+          // with a private key (ik, apps from 1.6.46) only takes changes carrying
+          // that key: nobody else can overwrite a friend's entry, or point it at
+          // their own key to collect that friend's jam invites. Older apps send
+          // no key and work as before. A key-less change is answered the same way.
+          const was = presences.get(id), ik = inviteKey(d.ik);
+          const owned = !was || !was.ik || was.ik === ik || Date.now() - was.ts > TTL;   // a lapsed entry is anyone's
+          if (!owned) {
+            // not theirs: leave it be
+          } else if (!d.title) {
             presences.delete(id); // stopped playing
           } else {
             if (!presences.has(id) && presences.size >= MAX_PRESENCES) sweepPresences();
@@ -336,10 +358,10 @@ const server = http.createServer((req, res) => {
             else presences.set(id, {
               name: s(d.name, 60), sc: scProfile(d.sc, 200),
               title: s(d.title, 200), artist: s(d.artist, 120),
-              cover: url(d.cover, 400), url: scUrl(d.url),
+              cover: scImg(d.cover), url: scUrl(d.url),
               pos: num(d.pos, 0, 86400, 0), dur: num(d.dur, 0, 86400, 0), paused: d.paused === true, rate: num(d.rate, 0.5, 1.5, 1),
               jam: jamCode(d.jam),   // the jam this person hosts, so friends can join from the list
-              ik: inviteKey(d.ik),   // private: what this app shows to collect its jam invites (never listed)
+              ik,   // private: what this app shows to collect its jam invites (never listed)
               ts: Date.now(),
             });
           }
@@ -377,7 +399,7 @@ const server = http.createServer((req, res) => {
       try { d = JSON.parse(body); } catch (e) { res.writeHead(400); return res.end('bad json'); }
       const text = s(d && d.text, 500).trim();
       const t = d && d.track && typeof d.track === 'object' ? d.track : null;
-      const track = t && t.title ? { title: s(t.title, 200), artist: s(t.artist, 120), cover: url(t.cover, 400), url: scUrl(t.url) } : null;
+      const track = t && t.title ? { title: s(t.title, 200), artist: s(t.artist, 120), cover: scImg(t.cover), url: scUrl(t.url) } : null;
       if (!d || !d.id || (!text && !track)) { res.writeHead(400); return res.end('empty'); }
       if (!allowPost(ip)) { res.writeHead(429); return res.end('slow down'); }
       feed.unshift({

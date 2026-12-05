@@ -99,7 +99,7 @@
     if (j.now && j.now.title) {
       $('song').textContent = j.now.title;
       $('artist').textContent = j.now.artist || '';
-      if (/^https:\/\//.test(j.now.cover || '')) $('cover').src = j.now.cover;
+      if (/^https:\/\/[a-z0-9-]+\.sndcdn\.com\//i.test(j.now.cover || '')) $('cover').src = j.now.cover;   // SoundCloud's images only
       $('now').classList.add('on');
     }
   }).catch(handOff);

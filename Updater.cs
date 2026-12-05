@@ -24,7 +24,12 @@ static class Updater
     const string NEW_EXE = "holdonquietly.new.exe";
     const string CMD = "hoq-update.cmd";
 
-    static readonly HttpClient http = new HttpClient();
+    // No overall time limit: the release is ~180 MB, and the default 100 s one failed
+    // every update on a connection under ~15 Mbit/s (the check then just ran again at
+    // the next launch, and failed again). Each request has its own limits instead.
+    static readonly HttpClient http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+    static readonly TimeSpan STALL = TimeSpan.FromSeconds(60);      // a download that sends nothing for this long is dropped
+    static readonly TimeSpan RECHECK = TimeSpan.FromHours(6);       // an app left open for days still finds new releases
 
     // Set by Program so the updater can talk to the page (show toasts) and to
     // trigger an app restart when the user clicks "restart to finish".
@@ -103,13 +108,21 @@ static class Updater
             }
             catch { }
 
-            // Clean up a stale staged exe from a previous run that never applied, and
-            // its swap script (an app closed by Task Manager or shutdown never ran it).
-            try { var np = Path.Combine(exeDir, NEW_EXE); if (File.Exists(np)) File.Delete(np); } catch { }
-            try { var sc = Path.Combine(exeDir, CMD); if (File.Exists(sc)) File.Delete(sc); } catch { }
+            // Clean up a stale staged exe from a previous run that never applied, its swap
+            // script (an app closed by Task Manager or shutdown never ran it), and a
+            // download that was cut off.
+            foreach (var f in new[] { NEW_EXE, CMD, NEW_EXE + ".part" })
+                try { var p = Path.Combine(exeDir, f); if (File.Exists(p)) File.Delete(p); } catch { }
 
             await Task.Delay(6000); // let the app finish booting first
             await CheckAsync(false);
+            // Then again every few hours while the app stays open (a staged update
+            // makes this return at once).
+            while (true)
+            {
+                await Task.Delay(RECHECK);
+                await CheckAsync(false);
+            }
         }
         catch { /* offline / rate-limited / no release yet — silently skip */ }
     }
@@ -141,25 +154,29 @@ static class Updater
             using var req = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/" + REPO + "/releases/latest");
             req.Headers.UserAgent.ParseAdd("holdonquietly-updater");
             req.Headers.Accept.ParseAdd("application/vnd.github+json");
-            using var resp = await http.SendAsync(req);
+            using var ask = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var resp = await http.SendAsync(req, ask.Token);
             if (!resp.IsSuccessStatusCode) { Program.Log("update: GitHub answered " + (int)resp.StatusCode); if (manual || reportNext) Page("error", ""); return; }
-            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ask.Token));
             var root = doc.RootElement;
 
             Version remote = ParseVer(root.TryGetProperty("tag_name", out var t) ? t.GetString() : null);
             if (remote == null) { if (manual || reportNext) Page("error", ""); return; }
             if (remote <= cur) { if (manual || reportNext) Page("latest", VerStr(cur)); return; }
 
-            // Find the .exe asset on the release.
-            string url = null;
+            // Find the .exe asset on the release, with its size and GitHub's SHA-256.
+            string url = null, digest = null;
+            long size = 0;
             if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
             {
                 foreach (var a in assets.EnumerateArray())
                 {
-                    string n = a.TryGetProperty("name", out var nm) ? nm.GetString() : null;
+                    string n = a.TryGetProperty("name", out var nm) && nm.ValueKind == JsonValueKind.String ? nm.GetString() : null;
                     if (n != null && n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                     {
-                        url = a.TryGetProperty("browser_download_url", out var du) ? du.GetString() : null;
+                        url = a.TryGetProperty("browser_download_url", out var du) && du.ValueKind == JsonValueKind.String ? du.GetString() : null;
+                        if (a.TryGetProperty("size", out var sz) && sz.ValueKind == JsonValueKind.Number) size = sz.GetInt64();
+                        if (a.TryGetProperty("digest", out var dg) && dg.ValueKind == JsonValueKind.String) digest = dg.GetString();
                         break;
                     }
                 }
@@ -167,11 +184,22 @@ static class Updater
             if (string.IsNullOrEmpty(url)) { if (manual || reportNext) Page("error", ""); return; }
 
             if (manual || reportNext) Page("downloading", VerStr(remote));
-            // Download the new exe to a temp file, then move into place beside us.
-            byte[] bytes = await http.GetByteArrayAsync(url);
-            if (bytes == null || bytes.Length < 1_000_000) { if (manual || reportNext) Page("error", ""); return; } // sanity: a real exe is big
+            // Download the new exe to a temp file as it arrives, then move it into place
+            // beside us. Only a whole, matching file is staged: a cut-off or damaged
+            // download used to be swapped in as the app.
             string tmp = Path.Combine(exeDir, NEW_EXE + ".part");
-            File.WriteAllBytes(tmp, bytes);
+            string got;
+            long len;
+            try { (got, len) = await Download(url, tmp); }
+            catch { try { File.Delete(tmp); } catch { } throw; }
+            string want = digest != null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest.Substring(7) : null;
+            if (len < 1_000_000 || (size > 0 && len != size) || (want != null && !want.Equals(got, StringComparison.OrdinalIgnoreCase)))
+            {
+                Program.Log("update: download didn't match (" + len + " of " + size + " bytes, sha256 " + (want == null ? "not given" : want.Equals(got, StringComparison.OrdinalIgnoreCase) ? "ok" : "differs") + ")");
+                try { File.Delete(tmp); } catch { }
+                if (manual || reportNext) Page("error", "");
+                return;
+            }
             string newPath = Path.Combine(exeDir, NEW_EXE);
             if (File.Exists(newPath)) File.Delete(newPath);
             File.Move(tmp, newPath);
@@ -186,6 +214,31 @@ static class Updater
         }
         catch (Exception ex) { Program.Log("update check failed: " + ex.GetType().Name); if (manual || reportNext) Page("error", ""); }
         finally { reportNext = false; Interlocked.Exchange(ref busy, 0); }
+    }
+
+    // Stream url into path; returns the file's SHA-256 (hex) and length. Gives up
+    // when nothing arrives for STALL, however long the whole download takes.
+    static async Task<(string sha, long len)> Download(string url, string path)
+    {
+        using var cts = new CancellationTokenSource(STALL);
+        using var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+        resp.EnsureSuccessStatusCode();
+        using var src = await resp.Content.ReadAsStreamAsync(cts.Token);
+        using var dst = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true);
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        var buf = new byte[1 << 16];
+        long len = 0;
+        while (true)
+        {
+            cts.CancelAfter(STALL);
+            int n = await src.ReadAsync(buf.AsMemory(), cts.Token);
+            if (n == 0) break;
+            hash.AppendData(buf, 0, n);
+            await dst.WriteAsync(buf.AsMemory(0, n), cts.Token);
+            len += n;
+        }
+        await dst.FlushAsync();
+        return (Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant(), len);
     }
 
     // Launch the swap cmd (waits for exit, replaces exe, relaunches). Called by
