@@ -5159,7 +5159,7 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
-  { id: 'bugrun2-dec4', title: 'Lighter when idle, and fixes', when: 'Dec 4, 2026', items: [
+  { id: 'v1.6.48', title: 'v1.6.48: lighter when idle, and fixes', when: 'Dec 4, 2026', items: [
     ['fix', 'pc', 'Much less work for your PC while nothing plays: the waveform in the player bar was redrawing 60 times a second while paused. It also took away a short freeze now and then.'],
     ['fix', '', 'Friends listening shows straight away when you open Social. On the phone it could say “Checking who’s listening…” for up to a minute.'],
     ['fix', 'pc', 'Friends’ likes: a song that was deleted since the list loaded opens its page instead of starting a different song.'],
