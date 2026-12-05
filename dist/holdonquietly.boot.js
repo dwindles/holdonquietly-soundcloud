@@ -5174,6 +5174,14 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'v1.6.49', title: 'v1.6.49: updates on slow internet, safer jams', when: 'Dec 4, 2026', items: [
+    ['fix', 'pc', 'Updates download on slower connections. The app gave each download 100 seconds, so below about 15 Mbit/s every update failed and the app stayed on its old version. Only a complete download that matches the release gets installed.'],
+    ['fix', 'pc', 'An app left open for days still finds new versions: it checks again every few hours, not only when it starts.'],
+    ['fix', '', 'Jams: nobody can take over your jam, or take someone’s place in it, by joining under their name.'],
+    ['fix', '', 'Song covers on the friends list and in jams only load from SoundCloud. A cover from anywhere else let whoever posted it see who was looking.'],
+    ['fix', 'pc', 'Social: a friend’s very long song title or name no longer makes the page wider than the window.'],
+    ['fix', 'pc', 'The app no longer piles up connections to Discord each time Discord restarts.'],
+  ] },
   { id: 'v1.6.48', title: 'v1.6.48: lighter when idle, and fixes', when: 'Dec 4, 2026', items: [
     ['fix', 'pc', 'Much less work for your PC while nothing plays: the waveform in the player bar was redrawing 60 times a second while paused. It also took away a short freeze now and then.'],
     ['fix', '', 'Friends listening shows straight away when you open Social. On the phone it could say “Checking who’s listening…” for up to a minute.'],
@@ -5361,7 +5369,9 @@ function ensureDiscordPanel() {
       html.hoq-tab .webAuthContainerWrapper { display: none !important; }
       @media (min-width: 900px) {
         #hoq-discord .hoq-dc-card { padding: 28px 30px; }
-        #hoq-discord .hoq-dc-body { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; align-items: start; }
+        /* minmax(0, ...): a column holds its share even when a friend's song title or name
+           is one long word (a 1fr column grows to fit it, and the page grew wider than the window) */
+        #hoq-discord .hoq-dc-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 26px; align-items: start; }
         #hoq-discord .hoq-dc-body > .hoq-dc-sec.hoq-wide { grid-column: 1 / -1; }
       }
       #hoq-discord .hoq-dc-top { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
@@ -5463,7 +5473,7 @@ function ensureDiscordPanel() {
         font-variant-numeric: tabular-nums; }
       #hoq-discord .hoq-stat span { color: #8a8a8c; font-size: 11px; text-transform: uppercase;
         letter-spacing: 1px; font-weight: 700; }
-      #hoq-discord .hoq-stat-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 16px; }
+      #hoq-discord .hoq-stat-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin-top: 16px; }
       #hoq-discord .hoq-top { list-style: none; margin: 0; padding: 0; display: flex;
         flex-direction: column; gap: 5px; counter-reset: hoqrank; }
       #hoq-discord .hoq-top li { counter-increment: hoqrank; display: flex; align-items: center; gap: 9px;
@@ -6377,7 +6387,7 @@ window.__hoqUpdate = function (state, ver) {
         '#hoq-upd .ic{width:30px;height:30px;flex:0 0 auto;border-radius:9px;display:grid;place-items:center;' +
         'background:var(--sc-accent,#ff5500);color:#fff;font-size:16px}' +
         '#hoq-upd .tx{flex:1 1 auto;min-width:0}' +
-        '#hoq-upd .tx b{display:block;font-weight:700;font-size:13px}' +
+        '#hoq-upd .tx b{display:block;font-weight:700;font-size:13px;overflow-wrap:anywhere}' +
         '#hoq-upd .tx span{display:block;opacity:.7;font-size:11.5px;margin-top:1px}' +
         '#hoq-upd button{flex:0 0 auto;border:0;cursor:pointer;padding:7px 12px;border-radius:9px;' +
         'background:var(--sc-accent,#ff5500);color:#fff;font:700 12px system-ui;white-space:nowrap}' +
@@ -8694,6 +8704,9 @@ function startPlayButton() {
 // javascript: or data: URL can never run here (this page can command the app).
 function hoqSafeUrl(u) { const t = String(u == null ? '' : u).trim(); return /^https:\/\/[^\s"'<>\\]+$/i.test(t) ? t : ''; }
 function hoqEsc(s) { return String(s == null ? '' : s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c])); }
+// Cover art other people send (friends, jams): SoundCloud's image servers only. Any
+// https image let whoever posted it learn the address of everyone whose app showed it.
+function hoqScImg(u) { const t = hoqSafeUrl(u); return /^https:\/\/[a-z0-9-]+\.sndcdn\.com\//i.test(t) ? t : ''; }
 
 // The C# host delivers everyone's presence here → render the friends feed.
 // replay: drawing the list kept from before (the tab opening, a button changing),
@@ -8734,7 +8747,7 @@ window.__hoqFriends = function (list, replay) {
         : '';
     return '<div class="hoq-fr' + (f.paused ? ' is-paused' : '') + '" data-id="' + esc(f.id) + '" data-pos="' + (+f.pos || 0) + '" data-age="' + (+f.age || 0) +
       '" data-rate="' + (+f.rate || 1) + '" data-dur="' + dur + '"' + (prof ? ' data-sc="' + esc(prof) + '"' : '') + '>' +
-      '<div class="hoq-fr-cover"' + (path ? ' data-path="' + esc(path) + '" title="Open the song"' : '') + '><img src="' + (esc(hoqSafeUrl(f.cover)) || HOQ_LOGO) + '" alt="">' +
+      '<div class="hoq-fr-cover"' + (path ? ' data-path="' + esc(path) + '" title="Open the song"' : '') + '><img src="' + (esc(hoqScImg(f.cover)) || HOQ_LOGO) + '" alt="">' +
       '<span class="hoq-eq"><i></i><i></i><i></i></span></div>' +
       '<div class="hoq-fr-body"><div class="hoq-fr-who"><img class="hoq-fr-av" alt=""' + (u && u.avatar ? ' src="' + esc(u.avatar) + '"' : ' hidden') + '>' +
       '<span class="hoq-fr-name"' + (prof ? ' data-url="' + esc(prof) + '" title="Open their SoundCloud profile"' : '') + '>' + esc(f.name || 'Someone') + '</span>' +
@@ -8999,10 +9012,12 @@ async function hoqJamJoin(code, quiet) {
   if (code.length !== 6) { if (!quiet) hoqJamNote('A jam code is 6 letters and numbers.'); return; }
   const old = hoqJamSess();
   if (old && old.code !== code) await hoqJamLeave();
-  const r = await hoqJamCall('join', Object.assign({ code }, hoqJamMe()));
+  // Already in this one: the server lets an id that's in back in only with its key.
+  const r = await hoqJamCall('join', Object.assign({ code }, hoqJamMe(), old && old.code === code ? { key: old.key } : {}));
   if (r.status !== 200 || !r.body || !r.body.key) {
-    if (quiet) return hoqJamClear('The jam ended.', true);
-    return hoqJamNote(r.status === 404 ? 'No jam with that code. It may have ended.' : r.status === 409 ? 'That jam is full.' : r.status === 429 ? 'Slow down a sec, then try again.' : 'Couldn’t join. Check your connection.');
+    const inUse = r.status === 409 && r.body && r.body.error === 'already in';
+    if (quiet) return hoqJamClear(inUse ? 'This app is in the jam from somewhere else.' : 'The jam ended.', true);
+    return hoqJamNote(r.status === 404 ? 'No jam with that code. It may have ended.' : inUse ? 'You’re already in that jam from another window or PC. Try again in a minute or two.' : r.status === 409 ? 'That jam is full.' : r.status === 429 ? 'Slow down a sec, then try again.' : 'Couldn’t join. Check your connection.');
   }
   const st = r.body.state;
   hoqJamBegin({ code: r.body.code, key: r.body.key, id: myId(), host: !!(st && st.host === myId()) }, st);
@@ -9266,7 +9281,7 @@ function hoqJamRender(root, force) {
     page ? page.url : '', mineNow ? mineNow.url : ''].join('|');
   if (!force && box.dataset.k === key) return;
   box.dataset.k = key;
-  const cover = (u) => esc(hoqSafeUrl(u)) || HOQ_LOGO;
+  const cover = (u) => esc(hoqScImg(u)) || HOQ_LOGO;
   const nowRow = n
     ? '<div class="hoq-jam-row is-now' + (n.paused ? ' is-paused' : '') + '"><img src="' + cover(n.cover) + '" alt=""><div class="hoq-jam-rt"><b>' + esc(n.title) + '</b><small>' + esc(n.artist) + '</small></div>' +
       '<span class="hoq-eq" title="' + (n.paused ? 'Paused' : 'Playing') + '"><i></i><i></i><i></i></span></div>'
