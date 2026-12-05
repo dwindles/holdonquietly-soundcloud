@@ -9290,6 +9290,9 @@ function hoqJamHostTick(s) {
   // Half the jam voted to skip the song that's on: the next queued one, else
   // SoundCloud's own next song. Once per song.
   const sk = _jam && _jam.skip, cur = _jam && _jam.now;
+  // the jam has moved on from the song it skipped (its votes are gone with it): that
+  // song can be voted off again if it comes round later
+  if (H.skipped && cur && cur.url !== H.skipped) H.skipped = '';
   if (sk && cur && url && Array.isArray(sk.votes) && sk.votes.length >= (+sk.need || 1) && H.skipped !== cur.url &&
       hoqSamePath(hoqTrackPath(url), hoqTrackPath(cur.url))) {
     H.skipped = cur.url;

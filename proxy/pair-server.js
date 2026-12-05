@@ -79,6 +79,53 @@ const slots = new Map();   // SoundCloud user id -> { track, at, v, waiters }
 const owners = new Map();  // sha256(token) -> { uid, exp }
 let lookups = [];          // timestamps of recent SoundCloud lookups (rate limit)
 
+// SoundCloud's api-v2 refuses a request without its web app's client_id (401), a
+// sign-in included. whoIs used to send none, so most people's sign-ins read as bad
+// ones: their PC got 401 every 30 s and never saw the phone's listening (or its
+// stats). The id is public (it's in soundcloud.com's own scripts) and changes now
+// and then: found there, kept for 6 hours, and looked for again (at most every 10
+// minutes) when SoundCloud refuses a sign-in with it.
+const CID_KEEP = 6 * 60 * 60 * 1000, CID_RETRY = 10 * 60 * 1000;
+const cid = { id: '', at: 0, tried: 0, busy: null };
+function scClientId(fresh) {
+  if (cid.busy) return cid.busy;
+  const now = Date.now();
+  if (cid.id && !fresh && now - cid.at < CID_KEEP) return Promise.resolve(cid.id);
+  // looked lately: not again for every refused sign-in (or while soundcloud.com is down)
+  if (now - cid.tried < (cid.id ? CID_RETRY : 60 * 1000)) return Promise.resolve(cid.id);
+  cid.tried = now;
+  cid.busy = findClientId()
+    .then((id) => {
+      if (id && id !== cid.id) console.log('soundcloud client id ' + (cid.id ? 'changed' : 'found'));
+      if (id) { cid.id = id; cid.at = Date.now(); } else console.log('soundcloud client id not found');
+      return cid.id;
+    }, () => cid.id)
+    .finally(() => { cid.busy = null; });
+  return cid.busy;
+}
+async function findClientId() {
+  const get = (u) => fetch(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.text() : ''));
+  const html = await get('https://soundcloud.com/');
+  // the id is in one of the last scripts the page loads
+  const scripts = [...html.matchAll(/<script[^>]+src="(https:\/\/a-v2\.sndcdn\.com\/assets\/[^"]+\.js)"/g)].map((m) => m[1]).reverse();
+  for (const src of scripts.slice(0, 12)) {
+    const m = (await get(src)).match(/client_id\s*[:=]\s*"([A-Za-z0-9]{32})"/);
+    if (m) return m[1];
+  }
+  return '';
+}
+
+// Whose sign-in this is: the SoundCloud user id, null when SoundCloud refuses it,
+// undefined when SoundCloud didn't give a straight answer.
+async function meId(token, id) {
+  const r = await fetch('https://api-v2.soundcloud.com/me' + (id ? '?client_id=' + encodeURIComponent(id) : ''), {
+    headers: { Authorization: 'OAuth ' + token, Accept: 'application/json', 'User-Agent': UA, Origin: 'https://soundcloud.com' },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (r.ok) { const j = await r.json(); return j && j.id ? String(j.id) : null; }
+  return r.status === 401 || r.status === 403 ? null : undefined;
+}
+
 async function whoIs(token) {
   if (!TOKEN.test(token || '')) return null;
   const h = crypto.createHash('sha256').update(token).digest('hex');
@@ -91,12 +138,16 @@ async function whoIs(token) {
   lookups.push(now);
   let uid = null;
   try {
-    const r = await fetch('https://api-v2.soundcloud.com/me', {
-      headers: { Authorization: 'OAuth ' + token, Accept: 'application/json', 'User-Agent': UA, Origin: 'https://soundcloud.com' },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (r.ok) { const j = await r.json(); if (j && j.id) uid = String(j.id); }
-    else if (r.status !== 401 && r.status !== 403) return null;   // a SoundCloud hiccup: don't cache it
+    const id = await scClientId(false);
+    uid = await meId(token, id);
+    if (uid === null && id) {
+      // refused: the id may have changed since it was found
+      const id2 = await scClientId(true);
+      if (id2 && id2 !== id) uid = await meId(token, id2);
+      // and as it was asked before, in case a sign-in only works that way
+      if (uid === null) uid = await meId(token, '');
+    }
+    if (uid === undefined) return null;   // a SoundCloud hiccup: don't cache it
   } catch (e) { return null; }
   if (owners.size > 2000) owners.clear();
   owners.set(h, { uid, exp: now + (uid ? 30 : 1) * 60 * 1000 });

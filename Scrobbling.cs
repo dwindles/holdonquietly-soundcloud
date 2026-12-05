@@ -17,26 +17,35 @@ sealed class ScrobblePlay
     public string Url { get; set; } = ""; // the public SoundCloud link (ListenBrainz shows it)
 }
 
-// Follows the player's ticks for one service. A play counts once it's past half the
-// song or 4 minutes in, whichever comes first, on songs of 30 s or more (the rule both
-// Last.fm and ListenBrainz ask for).
+// Follows the player's ticks for one service. A play counts once it has been heard
+// for half the song or 4 minutes, whichever comes first, on songs over 30 s (the rule
+// Last.fm and ListenBrainz both ask for). Heard means played: the position moving on
+// between ticks about as fast as the clock (at the speed it plays at). It used to go
+// by the position alone, so a seek, SoundCloud picking a long mix up where you left
+// it, or the app reopening mid-song counted at once: a mix resumed at 5:46 went to
+// Last.fm 3 seconds in.
 sealed class PlayWatch
 {
     readonly int npEvery;                 // seconds between "now playing" updates
     string curTrack = "", curArtist = "";
-    long curStart, lastNp;
+    long curStart, lastNp, lastTick;
     bool counted;
     int curPos;
+    double heard;                         // seconds of this play actually played
+    // clocks (tests set their own): unix seconds, and a steady millisecond count
+    internal Func<long> UnixNow = () => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+    internal Func<long> TickMs = () => Environment.TickCount64;
 
     public PlayWatch(int nowPlayingEverySec) { npEvery = nowPlayingEverySec; }
 
-    public void Reset() { curTrack = curArtist = ""; counted = false; lastNp = 0; curPos = 0; }
+    public void Reset() { curTrack = curArtist = ""; counted = false; lastNp = 0; curPos = 0; heard = 0; lastTick = 0; }
 
     // nowPlaying: tell the service what's on. play: a play that just counted.
-    public (bool nowPlaying, ScrobblePlay play) Feed(string track, string artist, int pos, int dur, bool paused, string url)
+    // rate: the playback speed (1 = normal).
+    public (bool nowPlaying, ScrobblePlay play) Feed(string track, string artist, int pos, int dur, bool paused, string url, double rate = 1)
     {
         if (string.IsNullOrWhiteSpace(track) || string.IsNullOrWhiteSpace(artist)) return (false, null);
-        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        long now = UnixNow(), tick = TickMs();
         // The same track again (repeat-one, or played once more): after it already
         // counted, its position jumps back to the start. That's a new play; keyed on
         // title + artist alone, every replay used to go unscrobbled.
@@ -44,14 +53,27 @@ sealed class PlayWatch
         if (track != curTrack || artist != curArtist || replay)
         {
             curTrack = track; curArtist = artist; counted = false; lastNp = 0;
-            curStart = now - Math.Max(0, pos);
+            // The first report can come a few seconds in. Further in, it started
+            // there (a seek, a resume): nothing of it was heard yet.
+            int lead = pos >= 0 && pos <= 15 ? pos : 0;
+            curStart = now - lead;
+            heard = lead;
+        }
+        else if (!paused && lastTick > 0)
+        {
+            // Played since the last report: the position moved on, by no more than the
+            // clock allows (plus a little: positions are whole seconds). A jump
+            // forward is a seek, and going back adds nothing.
+            double wall = (tick - lastTick) / 1000.0, moved = pos - curPos;
+            if (moved > 0 && moved <= wall * Math.Max(1, rate) + 2) heard += moved;
         }
         curPos = pos;
+        lastTick = tick;
         if (paused) return (false, null);
         bool np = false;
         if (now - lastNp > npEvery) { lastNp = now; np = true; }
         ScrobblePlay play = null;
-        if (!counted && dur >= 30 && pos >= Math.Min(dur / 2, 240))
+        if (!counted && dur > 30 && heard >= Math.Min(dur / 2.0, 240))
         {
             counted = true;
             play = new ScrobblePlay { Artist = artist, Track = track, Ts = curStart, Dur = dur, Url = url ?? "" };

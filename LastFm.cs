@@ -180,10 +180,10 @@ static class LastFm
     public static void Status() => OnStatus?.Invoke(Connected, user, queue.Count, dead);
 
     // --- scrobble state driven by the same rpc ticks that feed Discord/SMTC ---
-    public static void Track(string track, string artist, int pos, int dur, bool paused)
+    public static void Track(string track, string artist, int pos, int dur, bool paused, double rate = 1)
     {
         if (!Connected) return;
-        var (np, play) = watch.Feed(track, artist, pos, dur, paused, "");
+        var (np, play) = watch.Feed(track, artist, pos, dur, paused, "", rate);
         if (np && !dead) _ = NowPlaying(artist, track, dur);
         if (play != null)
         {

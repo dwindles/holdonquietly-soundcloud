@@ -216,8 +216,13 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   on your holdonquietly profile along with "Listening now". Not needed to use the app.
 - **Scrobbling** (Settings → Scrobbling, PC only): Last.fm and ListenBrainz, done by
   the host, so neither login is ever handed to the page.
-  - A play counts at half the song or 4 minutes, whichever comes first, on songs of
-    30 s or more (`PlayWatch` in `Scrobbling.cs`, one per service).
+  - A play counts once it has been **heard** for half the song or 4 minutes,
+    whichever comes first, on songs over 30 s (`PlayWatch` in `Scrobbling.cs`, one
+    per service). Heard = the position moving on between ticks about as fast as the
+    clock (times the speed setting). A seek, SoundCloud resuming a long mix where you
+    left it, or the app reopening mid-song adds nothing (it used to go by the
+    position alone, and scrobbled those at once). The timestamp is when it started,
+    or when it was first seen if that was more than 15 s in.
   - Every counted play goes into a queue on disk first (`lastfm-queue.json`,
     `listenbrainz-queue.json`, oldest first, plays older than 14 days dropped). It
     leaves only when the service took it, in batches (Last.fm 50, ListenBrainz 100).
@@ -518,6 +523,11 @@ The rest of the phone side on the server:
 - `proxy/pair-server.js` → `/opt/hoq-pair/pair-server.js`, then `pm2 restart hoq-pair`
   (one-time sign-in links, `POST /__hoq/pair/login` which sets the phone's login
   cookies, the phone → PC now-playing and stats relays). `PORT=13097` runs a test copy.
+  The relays match phone and PC by asking SoundCloud's `api-v2/me` whose sign-in
+  each holds (`whoIs`). api-v2 answers 401 to anything without the web app's
+  `client_id`, so `whoIs` finds that id in soundcloud.com's own scripts (kept 6 h,
+  looked for again when a sign-in is refused) and sends it. Until Dec 5 it sent none,
+  and most PCs got 401 from `/__hoq/np` every 30 s (the nginx access log showed it).
 - `proxy/hoq-proxy.conf` → nginx (`nginx -t` before `systemctl reload nginx`, and keep
   the old file). Diff it against the live one first: the server's copy is the truth.
   It includes `/etc/nginx/snippets/hoq-beta.conf`, which exists on the server only

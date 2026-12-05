@@ -130,10 +130,10 @@ static class ListenBrainz
         Status();
     }
 
-    public static void Track(string track, string artist, int pos, int dur, bool paused, string url)
+    public static void Track(string track, string artist, int pos, int dur, bool paused, string url, double rate = 1)
     {
         if (!Connected) return;
-        var (np, play) = watch.Feed(track, artist, pos, dur, paused, url);
+        var (np, play) = watch.Feed(track, artist, pos, dur, paused, url, rate);
         if (np && !dead) _ = PlayingNow(artist, track, dur, url);
         if (play != null)
         {

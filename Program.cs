@@ -1340,6 +1340,7 @@ class Program
         long have = -1;
         string token = "", logged = null;
         DateTime tokenAt = default;
+        int refused = 0;   // 401s in a row
         while (true)
         {
             try
@@ -1355,8 +1356,17 @@ class Program
                 using var req = new HttpRequestMessage(HttpMethod.Get, PROXY_ORIGIN + "/__hoq/np?v=" + have);
                 req.Headers.TryAddWithoutValidation("Authorization", "OAuth " + token);
                 using var resp = await http.SendAsync(req, cts.Token);
-                if ((int)resp.StatusCode == 401) { token = ""; await Task.Delay(30000); continue; }
+                if ((int)resp.StatusCode == 401)
+                {
+                    // The server (asking SoundCloud) didn't take this sign-in. Said once,
+                    // and asked less often while it lasts (it was every 30 s, all day).
+                    if (++refused == 1) Log("phone np: the server didn't accept the sign-in (401)");
+                    token = "";
+                    await Task.Delay(TimeSpan.FromSeconds(Math.Min(600, 30 << Math.Min(refused - 1, 5))));
+                    continue;
+                }
                 if (!resp.IsSuccessStatusCode) { await Task.Delay(15000); continue; }
+                if (refused > 0) { Log("phone np: sign-in accepted again"); refused = 0; }
 
                 var r = JsonDocument.Parse(await resp.Content.ReadAsStringAsync()).RootElement;
                 long v = r.GetProperty("v").GetInt64();
@@ -2003,8 +2013,8 @@ class Program
                 SongToast.MaybeShow(title, artist, cover, toastOn, PropB(r, "paused"));
                 ThumbBar.SetPlaying(!string.IsNullOrEmpty(title) && !PropB(r, "paused"));
                 // (a test copy scrobbles only to a stand-in service: HOQ_LASTFM_ROOT / HOQ_LB_ROOT)
-                if (!IsTestCopy || LastFm.TestRoot) LastFm.Track(title, artist, PropI(r, "pos"), PropI(r, "dur"), PropB(r, "paused"));
-                if (!IsTestCopy || ListenBrainz.TestRoot) ListenBrainz.Track(title, artist, PropI(r, "pos"), PropI(r, "dur"), PropB(r, "paused"), Prop(r, "url"));
+                if (!IsTestCopy || LastFm.TestRoot) LastFm.Track(title, artist, PropI(r, "pos"), PropI(r, "dur"), PropB(r, "paused"), rate);
+                if (!IsTestCopy || ListenBrainz.TestRoot) ListenBrainz.Track(title, artist, PropI(r, "pos"), PropI(r, "dur"), PropB(r, "paused"), Prop(r, "url"), rate);
             }
             catch { }
             return;
