@@ -587,7 +587,7 @@ class Program
         _ = PhoneStatsLoop();       // the phone's play counts, onto the hoq account
         _ = FriendsLoop();          // poll the shared friends backend
         _ = ReadWebhook();          // warm the cache, so a later failed read still has a URL
-        _ = FeedLoop();             // poll the community feed
+        // (no FeedLoop: the community Feed tab is gone, so nothing polls /feed any more)
         _ = LinkServerLoop();       // holdonquietly:// links from a second launch (jam invites)
         LastFm.Load(userData);      // restore a saved Last.fm session if there is one
         // hoq account (holdonquietly.com): separate from the SoundCloud sign-in.

@@ -348,6 +348,25 @@ registers that link type in `HKCU\Software\Classes\holdonquietly` on each start
 passes it over a named pipe (one per data folder) and quits; the running app joins
 (`window.__hoqOpenLink`). A launch with no app open joins once the page is up.
 
+### SoundCloud's own player (Friends' likes)
+
+SoundCloud's classic web app is webpack 4: pushing a chunk onto `window.webpackJsonp`
+hands back its `require`, and its module cache holds the player and its models
+(`hoqScRequire`, `hoqScFind`). Modules are found by what they export, never by
+number (the numbers change with every SoundCloud build):
+- the player: `playSource(source, sound, context, options)`, `toggleCurrent`,
+  `getCurrentSound`, `isPlaying`, `isSourceActive`;
+- the playlist model: its prototype chain has `prepareSounds`, `saveFormat` and
+  `getQueueMetadataAt`, and not `isStation`. Built from `{ id, kind: 'playlist',
+  tracks: [full track JSON], ... }` with `{ parse: true }`, it makes its own songs.
+
+Friends' likes hands its list over as such a playlist that only exists in the page
+(a negative id, never saved), so a pressed song plays in place and the list is the
+queue, exactly like SoundCloud's own lists. Track data is asked for again per list
+(`/tracks?ids=`, 50 at a time): the stream permission in it expires. Plain lists
+can't be a source (the player wants `getQueueMetadataAt`, which only the audible
+models have). If any of it can't be found, the song's page opens instead.
+
 ### Go+ songs from YouTube
 
 1. **Is it a preview?** `hoqGoTick()` (every 0.5 s) looks the song in the player bar

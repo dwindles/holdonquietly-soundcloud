@@ -4010,7 +4010,7 @@ function recolorOrange() {
     const el = els[i];
     // The phone UI's own elements (#hoq-tabs ...) are painted from the accent
     // already; repainting them inline froze their on/off states (a tab stayed lit).
-    if (_seenOrange.has(el) || el.id === 'sc-titlebar' || el.closest('#sc-titlebar, #sc-palette, #hoq-discord, .header__upsellWrapper, .header__forArtistsButton, .hoq-q, #hoq-pf-tools, #hoq-pf-you, #hoq-out-btn, .hoq-hdr-icon, .notificationIcon__badge, .playbackTimeline__timePassed, .playbackTimeline__duration, .volume__button, .playControls__play, .playbackSoundBadge, .hoq-vol-pop, #hoq-tabs, #hoq-pill, #hoq-mnp, #hoq-acts, #hoq-mtoast, #hoq-signin-cta, #hoq-signin-sheet')) {
+    if (_seenOrange.has(el) || el.id === 'sc-titlebar' || el.closest('#sc-titlebar, #sc-palette, #hoq-discord, #hoq-fl, .hoq-ta, .hoq-lt, #hoq-recap, .header__upsellWrapper, .header__forArtistsButton, .hoq-q, #hoq-pf-tools, #hoq-pf-you, #hoq-out-btn, .hoq-hdr-icon, .notificationIcon__badge, .playbackTimeline__timePassed, .playbackTimeline__duration, .volume__button, .playControls__play, .playbackSoundBadge, .hoq-vol-pop, #hoq-tabs, #hoq-pill, #hoq-mnp, #hoq-acts, #hoq-mtoast, #hoq-signin-cta, #hoq-signin-sheet')) {
       continue;
     }
     _seenOrange.add(el);
@@ -5151,96 +5151,8 @@ function currentNowPlaying() {
   };
 }
 
-// Community feed: composer (message + optional "current track") and the live
-// list. Identity is hoqMe() (public SC handle/avatar). The list is served by the
-// host via window.__hoqFeed; a cached copy + a warm empty state mean the feed
-// never renders blank even if the backend is down (a dead feed makes the whole
-// tab feel dead — that's the failsafe).
-function setupFeed(p) {
-  const list = p.querySelector('.hoq-feed-list');
-  const input = p.querySelector('.hoq-feed-input');
-  const attachBtn = p.querySelector('.hoq-feed-attach');
-  const attachedBox = p.querySelector('.hoq-feed-attached');
-  const postBtn = p.querySelector('.hoq-feed-post');
-  const avatarImg = p.querySelector('.hoq-feed-avatar');
-  if (!list || !input) return;
-  let attached = null, feedItems = [], pending = [];
-
-  const esc = hoqEsc; // reuse the shared HTML-escape helper
-  const rel = (ts) => { const d = (Date.now() - ts) / 1000; if (d < 60) return 'now'; if (d < 3600) return Math.floor(d / 60) + 'm'; if (d < 86400) return Math.floor(d / 3600) + 'h'; return Math.floor(d / 86400) + 'd'; };
-  const curTrack = () => { const np = currentNowPlaying(); if (!np.title) return null; const href = hoqNowHref(); return { title: np.title, artist: np.artist, cover: np.cover, url: href ? (href.startsWith('http') ? href : 'https://soundcloud.com' + href) : '' }; };
-  const setMeAvatar = () => { const me = hoqMe(); if (me.avatar && avatarImg) avatarImg.src = me.avatar; };
-  setMeAvatar(); setTimeout(setMeAvatar, 1500);
-
-  const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; };
-  input.addEventListener('input', grow);
-
-  const renderAttached = () => {
-    if (!attached) { attachedBox.hidden = true; attachedBox.innerHTML = ''; attachBtn.classList.remove('on'); attachBtn.textContent = '♪ Attach current track'; return; }
-    attachedBox.hidden = false; attachBtn.classList.add('on'); attachBtn.textContent = '♪ Track attached';
-    attachedBox.innerHTML = (attached.cover ? '<img src="' + esc(attached.cover) + '">' : '') +
-      '<div style="min-width:0"><div class="fa-t">' + esc(attached.title) + '</div><div class="fa-a">' + esc(attached.artist) + '</div></div><button class="fa-x" title="Remove">×</button>';
-    attachedBox.querySelector('.fa-x').onclick = () => { attached = null; renderAttached(); };
-  };
-  attachBtn.addEventListener('click', () => {
-    if (attached) { attached = null; renderAttached(); return; }
-    attached = curTrack();
-    if (!attached) { attachBtn.textContent = 'Nothing playing'; setTimeout(() => { if (!attached) attachBtn.textContent = '♪ Attach current track'; }, 1400); return; }
-    renderAttached();
-  });
-
-  const trackCard = (t) => (t && t.title) ? ('<a class="hoq-fi-track"' + (hoqSafeUrl(t.url) ? ' href="' + esc(hoqSafeUrl(t.url)) + '"' : '') + '>' + (hoqSafeUrl(t.cover) ? '<img src="' + esc(hoqSafeUrl(t.cover)) + '">' : '') + '<div style="min-width:0"><div class="ft-t">' + esc(t.title) + '</div><div class="ft-a">' + esc(t.artist || '') + '</div></div><span class="ft-play">▶</span></a>') : '';
-  const itemHtml = (f, isPending) => {
-    const nameEl = hoqSafeUrl(f.url) ? '<a class="hoq-fi-name" href="' + esc(hoqSafeUrl(f.url)) + '">' + esc(f.name) + '</a>' : '<span class="hoq-fi-name">' + esc(f.name) + '</span>';
-    return '<div class="hoq-feed-item' + (f.sys ? ' sys' : '') + (isPending ? ' pending' : '') + '">' +
-      '<img class="hoq-fi-av" src="' + (hoqSafeUrl(f.avatar) ? esc(hoqSafeUrl(f.avatar)) : HOQ_LOGO) + '">' +
-      '<div class="hoq-fi-body"><div class="hoq-fi-head">' + nameEl + '<span class="hoq-fi-time">' + (f.sys ? '' : rel(f.ts)) + '</span></div>' +
-      (f.text ? '<div class="hoq-fi-text">' + esc(f.text) + '</div>' : '') + trackCard(f.track) + '</div></div>';
-  };
-  const render = () => {
-    if (!pending.length && !feedItems.length) { list.innerHTML = '<div class="hoq-feed-empty">Nothing here yet.<br>Be the first to say something or share a track.</div>'; return; }
-    list.innerHTML = pending.map((f) => itemHtml(f, true)).join('') + feedItems.map((f) => itemHtml(f, false)).join('');
-    // Posts carry their own links, and the server only checks they're https. A
-    // SoundCloud link opens here (on this site: the phone's proxy stays the
-    // proxy); anything else goes to the browser, never into this window, where
-    // a look-alike sign-in page would show no address.
-    list.querySelectorAll('.hoq-fi-track[href], a.hoq-fi-name[href]').forEach((a) => a.addEventListener('click', (e) => {
-      e.preventDefault();
-      const h = hoqSafeUrl(a.getAttribute('href'));
-      if (!h) return;
-      const sc = h.match(/^https:\/\/(?:www\.|m\.)?soundcloud\.com(\/[^?#]*)?/i);
-      if (sc) location.href = location.origin + (sc[1] || '/');
-      else scPost('open:' + h);
-    }));
-  };
-
-  window.__hoqFeed = function (arr) {
-    if (!Array.isArray(arr)) return;
-    feedItems = arr;
-    pending = pending.filter((q) => !arr.some((f) => f.id === q.id && f.text === q.text && Math.abs(f.ts - q.ts) < 120000));
-    try { localStorage.setItem('hoqFeedCache', JSON.stringify(arr.slice(0, 30))); } catch (e) {}
-    render();
-  };
-  window.__hoqFeedOffline = function () {
-    if (!feedItems.length) { try { const c = JSON.parse(localStorage.getItem('hoqFeedCache') || '[]'); if (Array.isArray(c) && c.length) feedItems = c; } catch (e) {} }
-    render();
-  };
-
-  const post = () => {
-    const text = input.value.trim();
-    if (!text && !attached) return;
-    const me = hoqMe();
-    const item = { id: me.id, name: me.name, avatar: me.avatar, url: me.url, text, track: attached, ts: Date.now() };
-    pending.unshift(item); render();
-    scPost('feed:post:' + JSON.stringify(item));
-    input.value = ''; grow(); attached = null; renderAttached();
-  };
-  postBtn.addEventListener('click', post);
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); post(); } });
-
-  try { const c = JSON.parse(localStorage.getItem('hoqFeedCache') || '[]'); if (Array.isArray(c) && c.length) { feedItems = c; render(); } } catch (e) {}
-  scPost('feed:get');
-}
+// (The community Feed tab is gone: nobody used it. The server keeps /feed for
+// older apps.)
 
 function buildDiscordTab() {
   if (document.querySelector('.hoq-dc-tab')) return;
@@ -5265,6 +5177,13 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'bugrun-dec4', title: 'Friends’ likes plays in place, and fixes', when: 'Dec 4, 2026', items: [
+    ['fix', 'pc', 'Friends’ likes plays like Likes: the song you press plays right there, with the list as your queue (Next, Previous and shuffle work). Play all and Shuffle are at the top; a title opens the song.'],
+    ['fix', '', 'The Feed tab is gone.'],
+    ['fix', 'pc', 'Accounts always knows which account you’re signed in to. If Your info named another profile, switching could save your sign-in under that account.'],
+    ['fix', 'pc', 'Play all and Shuffle only show on Likes (they were over Recently played on Overview too).'],
+    ['fix', 'pc', 'A Friends’ likes row, a tile’s heart and other new buttons don’t stay orange after the song or the like changes.'],
+  ] },
   { id: 'v1.6.46', title: 'v1.6.46: Social, jams and the Library, redone', when: 'Dec 4, 2026', items: [
     ['new', 'pc', 'Now playing in Social shows the song’s plays, likes, genre and year, and what Discord shows, with the progress bar the full width.'],
     ['new', '', 'Friends listening shows how far each friend is into their song, live, with their SoundCloud picture. Songs and names open right here.'],
@@ -5872,10 +5791,8 @@ function ensureDiscordPanel() {
       }
       /* One pane at a time; sections are tagged in ensureDiscordPanel(). */
       #hoq-discord[data-pane="social"] .hoq-dc-sec.hoq-pane-set,
-      #hoq-discord[data-pane="social"] .hoq-dc-sec.hoq-pane-feed,
       #hoq-discord[data-pane="social"] .hoq-dc-sec.hoq-pane-changes { display: none !important; }
       #hoq-discord[data-pane="settings"] .hoq-dc-sec:not(.hoq-pane-set) { display: none !important; }
-      #hoq-discord[data-pane="feed"] .hoq-dc-sec:not(.hoq-pane-feed) { display: none !important; }
       #hoq-discord[data-pane="changes"] .hoq-dc-sec:not(.hoq-pane-changes) { display: none !important; }
       /* Changes: what's new, one card per update, newest first (HOQ_CHANGES) */
       #hoq-discord .hoq-chg-tab { position: relative; }
@@ -5976,7 +5893,6 @@ function ensureDiscordPanel() {
       </div>
       <div class="hoq-sub">
         <button class="hoq-subtab hoq-on" data-pane="social">Social</button>
-        <button class="hoq-subtab" data-pane="feed">Feed</button>
         <button class="hoq-subtab" data-pane="settings">Settings</button>
         <button class="hoq-subtab hoq-chg-tab" data-pane="changes">Changes<i class="hoq-chg-dot" hidden></i></button>
       </div>
@@ -6007,21 +5923,6 @@ function ensureDiscordPanel() {
       <div class="hoq-dc-sec hoq-jam-sec">
         <div class="hoq-dc-label">Jam</div>
         <div class="hoq-jam"></div>
-      </div>
-      <div class="hoq-dc-sec hoq-wide hoq-feed-sec">
-        <div class="hoq-dc-label">Feed</div>
-        <div class="hoq-feed-composer">
-          <img class="hoq-feed-avatar" src="${HOQ_LOGO}" alt="">
-          <div class="hoq-feed-cwrap">
-            <textarea class="hoq-feed-input" rows="1" maxlength="500" placeholder="Say something, or share what you’re playing…"></textarea>
-            <div class="hoq-feed-attached" hidden></div>
-            <div class="hoq-feed-crow">
-              <button class="hoq-feed-attach" type="button">♪ Attach current track</button>
-              <button class="hoq-feed-post" type="button">Post</button>
-            </div>
-          </div>
-        </div>
-        <div class="hoq-feed-list"><div class="hoq-dc-hint">Loading the feed…</div></div>
       </div>
       <div class="hoq-dc-sec hoq-hoq-sec hoq-wide">
         <div class="hoq-dc-label">holdonquietly account</div>
@@ -6175,7 +6076,7 @@ function ensureDiscordPanel() {
     const lab = sec.querySelector('.hoq-dc-label');
     const t = lab ? lab.textContent.trim().toLowerCase() : '';
     if (SET_SECS.indexOf(t) !== -1) sec.classList.add('hoq-pane-set');
-    else if (sec.classList.contains('hoq-feed-sec')) sec.classList.add('hoq-pane-feed');
+
   });
   // The palette is the point of the Settings pane, so lead with it.
   const setSecs = [...p.querySelectorAll('.hoq-dc-sec.hoq-pane-set')];
@@ -6188,9 +6089,6 @@ function ensureDiscordPanel() {
     const dup = palSec.querySelector('.hoq-dc-label');
     if (dup) dup.remove();
   }
-  // Same for the Feed pane — the sub-tab already says "Feed".
-  const feedSec = p.querySelector('.hoq-dc-sec.hoq-pane-feed');
-  if (feedSec) { const dl = feedSec.querySelector('.hoq-dc-label'); if (dl) dl.remove(); }
   // Rich Presence needs the desktop host, directly or (phone) through the server;
   // in the plain userscript the section would be dead controls.
   const rpSec = p.querySelector('.hoq-rp-sec');
@@ -6260,7 +6158,6 @@ function ensureDiscordPanel() {
     });
   });
   document.body.appendChild(p);
-  setupFeed(p);
 
   // Quick actions just drive the controls that already exist, so there's one
   // implementation of each behaviour rather than two.
@@ -6333,8 +6230,10 @@ function ensureDiscordPanel() {
   scPost('lastfm:status'); // ask the host for the current connection state
 
   // Accounts: add another (the one you're on is kept first) / switch / remove.
-  p.querySelector('.hoq-acct-new').addEventListener('click', () => {
-    const cur = hoqScAccountNow();
+  p.querySelector('.hoq-acct-new').addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    const cur = await hoqScAccountSure();
     scPost('acct:add:' + JSON.stringify(cur || {}));
   });
   scPost('acct:list');
@@ -6343,13 +6242,38 @@ function ensureDiscordPanel() {
 }
 
 // The SoundCloud account signed in right now: its profile name (the saved login's
-// name), display name, picture and link. null when signed out.
+// name), display name, picture and link. null when signed out or not known yet.
+// Only from SoundCloud itself (its page data, else its header): never "Your info",
+// which is what friends are shown and can name another profile. A login saved
+// under the wrong name would overwrite that account's saved sign-in.
+let _scMe = null;   // { at, me } from /me, when the page data didn't say
+function hoqScSignedIn() { return /(?:^|;\s*)oauth_token=/.test(document.cookie) || !!document.querySelector('.header__userNavAvatar, a.header__userNavUsernameButton'); }
 function hoqScAccountNow() {
-  const me = hoqMe();
-  const slug = ((me.url || '').match(/soundcloud\.com\/([^\/?#]+)/) || [])[1];
-  const signed = /(?:^|;\s*)oauth_token=/.test(document.cookie) || !!document.querySelector('.header__userNavAvatar, a.header__userNavUsernameButton');
-  if (!slug || slug === 'you' || !signed) return null;
-  return { name: decodeURIComponent(slug), user: me.name !== 'Someone' ? me.name : decodeURIComponent(slug), avatar: hoqSafeUrl(me.avatar), url: 'https://soundcloud.com/' + slug };
+  if (!hoqScSignedIn()) return null;
+  const from = (u) => (u && u.permalink ? { name: String(u.permalink), user: String(u.username || u.permalink), avatar: hoqSafeUrl(u.avatar_url || ''), url: 'https://soundcloud.com/' + u.permalink } : null);
+  try {
+    const h = (window.__sc_hydration || []).find((x) => x && x.hydratable === 'meUser' && x.data && x.data.permalink);
+    if (h) return from(h.data);
+  } catch (e) {}
+  const a = document.querySelector('a.header__userNavUsernameButton[href^="/"]');
+  const slug = a ? decodeURIComponent((a.getAttribute('href') || '').slice(1).split(/[/?#]/)[0]) : '';
+  if (slug && slug !== 'you') return { name: slug, user: (a.getAttribute('title') || a.textContent || '').trim() || slug, avatar: hoqSafeUrl(hoqMe().avatar), url: 'https://soundcloud.com/' + slug };
+  return _scMe && Date.now() - _scMe.at < 10 * 60 * 1000 ? from(_scMe.me) : null;
+}
+// The same, asking SoundCloud (/me with the page's sign-in) when nothing on the page says.
+async function hoqScAccountSure() {
+  const now = hoqScAccountNow();
+  if (now || !hoqScSignedIn()) return now;
+  try {
+    const tok = hoqScAuth(), cid = hoqPfClientId();
+    if (!tok || !cid) return null;
+    const opts = { headers: { Authorization: 'OAuth ' + tok } };
+    try { opts.signal = AbortSignal.timeout(8000); } catch (e) {}
+    const r = await fetch('https://api-v2.soundcloud.com/me?client_id=' + cid, opts);
+    const me = r.ok ? await r.json() : null;
+    if (me && me.permalink) _scMe = { at: Date.now(), me };
+  } catch (e) {}
+  return hoqScAccountNow();
 }
 
 // The host reports the saved logins here: [{ name, user, avatar, url }] (an older
@@ -6377,11 +6301,13 @@ window.__hoqAccounts = function (list) {
   if (!html) html = '<div class="hoq-acct-empty">Sign in to SoundCloud and it shows up here; add more accounts to switch between them.</div>';
   el.innerHTML = html;
   const keep = el.querySelector('.hoq-acct-keep');
-  if (keep) keep.addEventListener('click', () => { keep.disabled = true; scPost('acct:save:' + JSON.stringify(hoqScAccountNow() || {})); });
-  el.querySelectorAll('.hoq-acct-sw').forEach((b) => b.addEventListener('click', () => {
+  if (keep) keep.addEventListener('click', async () => { keep.disabled = true; const c = await hoqScAccountSure(); if (c) scPost('acct:save:' + JSON.stringify(c)); });
+  el.querySelectorAll('.hoq-acct-sw').forEach((b) => b.addEventListener('click', async () => {
     b.disabled = true;
-    scPost('acct:go:' + JSON.stringify({ to: b.dataset.n, cur: hoqScAccountNow() || {} }));
+    scPost('acct:go:' + JSON.stringify({ to: b.dataset.n, cur: (await hoqScAccountSure()) || {} }));
   }));
+  // signed in, but the page didn't say as whom: ask, then draw the list again
+  if (!cur && hoqScSignedIn() && !_scMe) hoqScAccountSure().then((c) => { if (c) window.__hoqAccounts(list); });
   // forgetting a sign-in asks once more
   el.querySelectorAll('.hoq-acct-rm').forEach((b) => b.addEventListener('click', () => {
     if (!b.classList.contains('is-armed')) {
@@ -8298,12 +8224,15 @@ async function hoqTileMenu(t, sel) {
 function hoqLibraryExtras() {
   if (window.top !== window || document.documentElement.classList.contains('hoq-mobile') || !hoqHasHost()) return;
   hoqFlTab();
+  if (document.getElementById('hoq-fl')) hoqFlSync();
   hoqLikesTools();
 }
 
 // Likes: play the list from the top, or shuffled. SoundCloud plays on through the
 // list it was started from, so pressing the first song's play is "play all".
 function hoqLikesTools() {
+  // Likes only (Overview has these headings too, over Recently played and the rest)
+  if (!/\/likes\/?$/.test(location.pathname)) return;
   const top = document.querySelector('.collectionSection__top');
   if (!top || top.querySelector('.hoq-lt')) return;
   const head = top.querySelector('.collectionSection__subHeading');
@@ -8378,7 +8307,7 @@ function hoqFlOpen() {
       'font:600 13px Inter,-apple-system,"Segoe UI",Arial,sans-serif;background:rgba(255,255,255,0.09);color:#f1f1f3}#hoq-fl .bt:hover{background:rgba(255,255,255,0.15)}' +
       '#hoq-fl .bt.is-main{background:var(--sc-accent,#ff5500);color:#fff}#hoq-fl .bt svg{width:15px;height:15px}' +
       '#hoq-fl .msg{padding:40px 0;color:#a3a3ab;font-size:14px}' +
-      '#hoq-fl .row{display:grid;grid-template-columns:28px 48px minmax(0,1.4fr) minmax(0,1fr) 48px auto;align-items:center;gap:14px;padding:8px 10px;border-radius:10px;cursor:pointer}' +
+      '#hoq-fl .row{display:grid;grid-template-columns:28px 48px minmax(0,1.4fr) minmax(0,1fr) 48px auto;align-items:center;gap:14px;padding:8px 10px;border-radius:10px}' +
       '#hoq-fl .row:hover{background:rgba(255,255,255,0.05)}#hoq-fl .n{color:#8d8d95;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}' +
       '#hoq-fl .row img{width:48px;height:48px;border-radius:6px;object-fit:cover;background:rgba(255,255,255,0.06)}' +
       '#hoq-fl .t{min-width:0;display:flex;flex-direction:column;gap:2px}#hoq-fl .t b{color:#fff;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
@@ -8386,7 +8315,10 @@ function hoqFlOpen() {
       '#hoq-fl .d{color:#8d8d95;font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}' +
       '#hoq-fl .ac{display:flex;gap:2px}#hoq-fl .ac button{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#b8b8bf;cursor:pointer}' +
       '#hoq-fl .ac button:hover{background:rgba(255,255,255,0.1);color:#fff}#hoq-fl .ac svg{width:16px;height:16px}#hoq-fl .ac .is-done{color:#7fd99b}' +
-      '#hoq-fl .row:hover .pl{background:var(--sc-accent,#ff5500);color:#fff}';
+      '#hoq-fl .row:hover .pl{background:var(--sc-accent,#ff5500);color:#fff}' +
+      '#hoq-fl .row img,#hoq-fl .t b{cursor:pointer}#hoq-fl .t b:hover{text-decoration:underline}' +
+      '#hoq-fl .row.is-cur{background:color-mix(in srgb,var(--sc-accent,#ff5500) 10%,transparent)}#hoq-fl .row.is-cur .t b{color:var(--sc-accent,#ff5500)}' +
+      '#hoq-fl .row.is-cur .pl{background:var(--sc-accent,#ff5500);color:#fff}';
     document.head.appendChild(st);
   }
   // our tab looks current while it's open; the page's own one comes back after
@@ -8478,6 +8410,8 @@ function hoqFlRender() {
   const ago = F.at ? Math.max(0, Math.round((Date.now() - F.at) / 60000)) : 0;
   const head = '<div class="hd"><div><h2>Friends’ likes</h2><p>Songs the people you follow liked lately that you haven’t' +
     (F.state === 'done' ? ' · from ' + (F.n || 0) + ' people · ' + (ago ? ago + ' min ago' : 'just now') : '') + '</p></div>' +
+    (F.state === 'done' && F.items.length ? '<button type="button" class="bt is-main" data-a="all">' + hoqIc('play') + '<span>Play all</span></button>' +
+      '<button type="button" class="bt" data-a="shuffle">' + hoqIc('shuffle') + '<span>Shuffle</span></button>' : '') +
     '<button type="button" class="bt" data-a="refresh">' + hoqIc('repost') + '<span>Refresh</span></button></div>';
   let body;
   if (F.state === 'loading' || F.state === 'idle') body = '<div class="msg">Looking through what the people you follow liked…</div>';
@@ -8488,8 +8422,8 @@ function hoqFlRender() {
     const inJam = !!hoqJamSess();
     body = F.items.map((it, i) => {
       const who = it.by.slice(0, 2).map((n) => '<b>' + esc(n) + '</b>').join(', ') + (it.by.length > 2 ? ' +' + (it.by.length - 2) : '');
-      return '<div class="row" data-i="' + i + '"><span class="n">' + (i + 1) + '</span><img src="' + (esc(it.cover) || HOQ_LOGO) + '" alt="" loading="lazy">' +
-        '<div class="t"><b>' + esc(it.title) + '</b><span>' + esc(it.artist) + (it.plays ? ' · ' + hoqNum(it.plays) + ' plays' : '') + '</span></div>' +
+      return '<div class="row" data-i="' + i + '"><span class="n">' + (i + 1) + '</span><img src="' + (esc(it.cover) || HOQ_LOGO) + '" alt="" loading="lazy" data-a="play" title="Play">' +
+        '<div class="t"><b data-a="open" title="Open the song">' + esc(it.title) + '</b><span>' + esc(it.artist) + (it.plays ? ' · ' + hoqNum(it.plays) + ' plays' : '') + '</span></div>' +
         '<div class="by" title="Liked by ' + esc(it.by.join(', ')) + '">Liked by ' + who + '</div>' +
         '<span class="d">' + (it.dur ? hoqClock(it.dur) : '') + '</span>' +
         '<div class="ac"><button type="button" class="pl" data-a="play" title="Play">' + hoqIc('play') + '</button>' +
@@ -8499,18 +8433,127 @@ function hoqFlRender() {
   }
   box.innerHTML = head + body;
   box.onclick = (e) => {
-    const b = e.target.closest('button[data-a]'), row = e.target.closest('.row');
-    const it = row ? F.items[+row.dataset.i] : null;
-    const path = it ? (() => { try { return new URL(it.url).pathname; } catch (er) { return ''; } })() : '';
-    if (b && b.dataset.a === 'refresh') { hoqFlLoad(true); return; }
-    if (b && b.dataset.a === 'all') { const f = F.items[0]; if (f) { try { hoqPfOpenAndPlay(new URL(f.url).pathname, 0); } catch (er) {} } return; }
+    const b = e.target.closest('[data-a]'), row = e.target.closest('.row');
+    const a = b ? b.dataset.a : '';
+    if (a === 'refresh') { hoqFlLoad(true); return; }
+    if (a === 'all') { hoqFlPlay(0, false); return; }
+    if (a === 'shuffle') { hoqFlPlay(Math.floor(Math.random() * F.items.length), true); return; }
+    const i = row ? +row.dataset.i : -1, it = F.items[i];
     if (!it) return;
     const info = { url: it.url, title: it.title, artist: it.artist, cover: it.cover, dur: it.dur };
-    if (b && b.dataset.a === 'play') { if (path) hoqPfOpenAndPlay(path, 0); return; }
-    if (b && b.dataset.a === 'dc') { if (queueTrack(info)) b.classList.add('is-done'); return; }
-    if (b && b.dataset.a === 'jam') { hoqJamAdd(info).then((ok) => { if (ok) b.classList.add('is-done'); }); return; }
-    if (path) hoqSoftNav(path);   // the row itself: open the song
+    if (a === 'play') hoqFlPlay(i, null);
+    else if (a === 'open') { try { hoqSoftNav(new URL(it.url).pathname); } catch (er) {} }
+    else if (a === 'dc') { if (queueTrack(info)) b.classList.add('is-done'); }
+    else if (a === 'jam') hoqJamAdd(info).then((ok) => { if (ok) b.classList.add('is-done'); });
   };
+  hoqFlSync();
+}
+
+// ---- SoundCloud's own player, from inside the page ----
+// SoundCloud's web app keeps its player in its own modules (webpack). Reaching
+// them is what lets a list of ours play the way SoundCloud's lists do: in place,
+// with the list as the queue (Next, Previous, shuffle, the queue panel). They're
+// found by what they export, not by number: the numbers change with every
+// SoundCloud build. null when they can't be found (the song's page opens instead).
+let _scReq = null;
+const _scMods = {};
+function hoqScRequire() {
+  if (_scReq) return _scReq;
+  try {
+    const id = 'hoq' + Date.now();
+    window.webpackJsonp.push([[id], { [id]: (m, e, r) => { _scReq = r; } }, [[id]]]);
+  } catch (e) {}
+  return _scReq;
+}
+function hoqScFind(name, test) {
+  if (_scMods[name]) return _scMods[name];
+  const r = hoqScRequire();
+  if (!r || !r.c) return null;
+  for (const k in r.c) {
+    const ex = r.c[k] && r.c[k].exports;
+    if (!ex) continue;
+    try { if (test(ex)) return (_scMods[name] = ex); } catch (e) {}
+  }
+  return null;
+}
+const hoqScPlayer = () => hoqScFind('player', (ex) => typeof ex.playSource === 'function' && typeof ex.toggleCurrent === 'function' && typeof ex.getCurrentSound === 'function');
+// the playlist model: makes its own songs from track data, and plays like any playlist
+const hoqScPlaylistModel = () => hoqScFind('playlist', (ex) => {
+  if (typeof ex !== 'function' || !ex.prototype) return false;
+  const has = { prepareSounds: 0, saveFormat: 0, getQueueMetadataAt: 0, isStation: 0 };
+  for (let p = ex.prototype, i = 0; p && i < 6; p = Object.getPrototypeOf(p), i++) for (const k in has) if (Object.prototype.hasOwnProperty.call(p, k)) has[k] = 1;
+  return has.prepareSounds && has.saveFormat && has.getQueueMetadataAt && !has.isStation;
+});
+
+// Friends' likes plays like Likes: the song you press plays right here, and the
+// rest of the list follows. The list is handed to SoundCloud's player as a playlist
+// that exists only in this page (never saved to the account), with fresh track
+// data (stream permission in it expires, so it's asked for again for each list).
+let _flPl = null, _flBusy = false;
+async function hoqFlFullTracks(ids) {
+  const cid = hoqPfClientId(), tok = localStorage.getItem('hoqFlAs') ? '' : hoqScAuth();
+  const byId = new Map();
+  for (let i = 0; i < ids.length; i += 50) {
+    const opts = tok ? { headers: { Authorization: 'OAuth ' + tok } } : {};
+    try { opts.signal = AbortSignal.timeout(12000); } catch (e) {}
+    const r = await fetch('https://api-v2.soundcloud.com/tracks?ids=' + ids.slice(i, i + 50).join(',') + '&client_id=' + cid, opts);
+    const arr = r.ok ? await r.json() : [];
+    for (const t of Array.isArray(arr) ? arr : ((arr && arr.collection) || [])) if (t && t.id) byId.set(t.id, t);
+  }
+  return byId;
+}
+// shuffle: true (on), false (off), null (as it is)
+async function hoqFlPlay(i, shuffle) {
+  const F = _fl, it = F.items[i];
+  if (!it || _flBusy) return;
+  const path = (() => { try { return new URL(it.url).pathname; } catch (e) { return ''; } })();
+  const pm = hoqScPlayer(), P = hoqScPlaylistModel();
+  if (!pm || !P) { if (path) hoqPfOpenAndPlay(path, 0); return; }
+  // the song that's on already: play / pause, like SoundCloud's own button
+  const cur = pm.getCurrentSound();
+  if (shuffle == null && _flPl && cur && +cur.id === +it.id && pm.isSourceActive(_flPl.pl)) { pm.toggleCurrent(); setTimeout(hoqFlSync, 150); return; }
+  _flBusy = true;
+  try {
+    const key = F.at + ':' + F.items.length;
+    if (!_flPl || _flPl.key !== key) {
+      const full = await hoqFlFullTracks(F.items.map((x) => x.id));
+      const tracks = F.items.map((x) => full.get(x.id)).filter(Boolean);
+      if (!tracks.length) throw new Error('no tracks');
+      const pl = new P({ id: -(424200000 + (F.at % 100000)), kind: 'playlist', title: 'Friends’ likes', permalink: 'friends-likes',
+        permalink_url: location.origin + location.pathname, tracks, track_count: tracks.length, sharing: 'public', is_album: false, set_type: '',
+        user: { id: -1, kind: 'user', username: 'Friends’ likes', permalink: 'you', avatar_url: '' },
+        duration: tracks.reduce((n, t) => n + (t.duration || 0), 0) }, { parse: true });
+      _flPl = { key, pl };
+    }
+    const sc = _flPl.pl.soundsCollection || (_flPl.pl.getSoundsCollection && _flPl.pl.getSoundsCollection());
+    const start = (sc && sc.find && sc.find((s) => +s.id === +it.id)) || (sc && sc.at && sc.at(0));
+    if (!start) throw new Error('no start');
+    const sh = document.querySelector('.playControls .shuffleControl');
+    const shOn = () => !!(sh && /m-shuffling|sc-button-selected/.test(sh.className));
+    if (shuffle === false && shOn()) sh.click();
+    pm.playSource(_flPl.pl, start, { restoreUrl: location.pathname, sourceInfo: { type: 'playlist' } }, {});
+    if (shuffle === true) { await new Promise((r) => setTimeout(r, 400)); if (sh && !shOn()) sh.click(); }
+  } catch (e) {
+    if (path) hoqPfOpenAndPlay(path, 0);   // the old way, when SoundCloud's player can't take it
+  } finally {
+    _flBusy = false;
+    setTimeout(hoqFlSync, 300);
+  }
+}
+// The row that's playing shows it, with pause on its button (checked every second or so).
+function hoqFlSync() {
+  const box = document.getElementById('hoq-fl');
+  if (!box) return;
+  const pm = hoqScPlayer();
+  let curId = 0, playing = false;
+  try { const c = pm && pm.getCurrentSound(); curId = c ? +c.id : 0; playing = !!(pm && pm.isPlaying()); } catch (e) {}
+  box.querySelectorAll('.row').forEach((r) => {
+    const it = _fl.items[+r.dataset.i];
+    const on = !!(it && +it.id === curId);
+    r.classList.toggle('is-cur', on);
+    const b = r.querySelector('.pl'), want = on && playing ? 'pause' : 'play';
+    if (b && b.dataset.ic !== want) { b.dataset.ic = want; b.innerHTML = hoqIc(want); b.title = want === 'pause' ? 'Pause' : 'Play'; }
+  });
 }
 
 // The Discord actions belong beside the other now-playing actions, not floating
@@ -10436,7 +10479,7 @@ function hoqPfOpenAndPlay(path, seek) {
 // Signed in, someone else's song page is SoundCloud's newer app in a frame, and
 // that frame's changes never reach the page's own observer, which is what used
 // to call hoqPfAutoPlay: the button turned up and nothing pressed it.
-let _pfAutoTimer = 0;
+let _pfAutoTimer = 0, _pfGoNoted = '';
 function hoqPfAutoWatch() {
   clearInterval(_pfAutoTimer);
   _pfAutoTimer = setInterval(() => {
@@ -10444,18 +10487,31 @@ function hoqPfAutoWatch() {
     try { hoqPfAutoPlay(); } catch (e) {}
   }, 400);
 }
-// The play button of SoundCloud's newer song page (/n/<user>/<track> in a frame),
-// for this song only: in its Track header, not the related tracks' below.
+// The play control of SoundCloud's newer song page (/n/<user>/<track> in a frame),
+// for this song only: in its Track header, not the related tracks' below. The page
+// draws two headers, desktop and phone, and hides one, so each is looked in, the
+// one on screen first. The control's label (from SoundCloud's own code) is "Play",
+// "Pause", "Loading", "Unavailable", or, on a Go+ song for an account without Go+,
+// "Listen with Go+": a greyed-out link to the checkout, which nothing can play.
+// Answers { el, kind }: kind 'play', 'playing' or 'go'; null while it isn't ready.
+const HOQ_WEBI_PLAY_SEL = 'button[aria-label="Play"], button[aria-label="Pause"], button[aria-label="Loading"], button[aria-label="Unavailable"], ' +
+  '[role="button"][aria-label="Play"], [role="button"][aria-label="Pause"], a[aria-label^="Listen with"], button[aria-label^="Listen with"]';
 function hoqWebiHeroPlay(path) {
   for (const f of document.querySelectorAll('iframe')) {
     let d = null, p = '';
     try { d = f.contentDocument; p = f.contentWindow.location.pathname; } catch (e) { continue; }
     if (!d || !hoqSamePath(p.replace(/\/+$/, ''), '/n' + path)) continue;
-    const head = d.querySelector('section[aria-label="Track header"]');
-    if (!head) return null;
-    const b = head.querySelector('button[aria-label="Play"], button[aria-label="Pause"], [role="button"][aria-label="Play"], [role="button"][aria-label="Pause"]')
-      || head.querySelector('.MuiButton-outlined.MuiButton-colorContrast');
-    return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' ? b : null;
+    const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? 1 : 0; };
+    const heads = [...d.querySelectorAll('section[aria-label="Track header"]')].sort((a, b) => shown(b) - shown(a));
+    for (const head of heads) {
+      const b = head.querySelector(HOQ_WEBI_PLAY_SEL);
+      if (!b) continue;
+      const label = b.getAttribute('aria-label') || '';
+      if (label === 'Loading') return null;
+      if (/^Listen with/i.test(label) || label === 'Unavailable' || b.disabled || b.getAttribute('aria-disabled') === 'true') return { el: b, kind: 'go' };
+      return { el: b, kind: label === 'Pause' ? 'playing' : 'play' };
+    }
+    return null;
   }
   return null;
 }
@@ -10464,10 +10520,21 @@ function hoqPfAutoPlay() {
   if (!job) return;
   if (Date.now() - job.t > 15000) { sessionStorage.removeItem('hoqPfAuto'); return; }
   if (decodeURIComponent(location.pathname).toLowerCase() !== decodeURIComponent(job.path).toLowerCase()) return;
-  const b = document.querySelector('.fullHero__title .soundTitle__playButton .sc-button-play, .fullListenHero .sc-button-play')
-    || hoqWebiHeroPlay(job.path);
+  const hero = document.querySelector('.fullHero__title .soundTitle__playButton .sc-button-play, .fullListenHero .sc-button-play');
+  const w = hero ? null : hoqWebiHeroPlay(job.path);
+  const b = hero || (w && w.el);
   if (!b) return;
   sessionStorage.removeItem('hoqPfAuto');
+  // A Go+ song SoundCloud won't play here: from YouTube, as a press on it would
+  // (it starts at __hoqWantPos, so listen along and jams land in the right place).
+  if (w && w.kind === 'go') {
+    if (hoqGoOn() && hoqHasHost()) hoqGoManual(job.path, b, true);
+    else if (!hoqSamePath(_pfGoNoted, job.path)) {   // once a song: jams try again
+      _pfGoNoted = job.path;
+      try { window.__hoqUpdate && window.__hoqUpdate('notice', 'That song needs Go+', 'SoundCloud only plays it with Go+.' + (hoqHasHost() ? ' Turn on Full Go+ songs in Settings → Desktop to hear it anyway.' : '')); } catch (e) {}
+    }
+    return;
+  }
   if (!b.classList.contains('sc-button-pause') && !/^pause/i.test(b.getAttribute('aria-label') || '')) b.click();
   if (job.seek > 0) {
     // once this track is actually playing, jump to the position (listen along)
@@ -11491,15 +11558,16 @@ function attachGoPress(doc) {
   // before it ever reaches the document
   (doc.defaultView || window).addEventListener('click', (e) => {
     if (_ytBypass) return;
-    const b = e.target && e.target.closest && e.target.closest('.sc-button-play, .playButton, .soundTitle__playButton, .entity-card__play-button, button[aria-label="Play"], [role="button"][aria-label="Play"]');
+    const b = e.target && e.target.closest && e.target.closest('.sc-button-play, .playButton, .soundTitle__playButton, .entity-card__play-button, button[aria-label="Play"], [role="button"][aria-label="Play"], a[aria-label^="Listen with"], button[aria-label^="Listen with"]');
     if (!b) return;
     const path = hoqPressedPath(b, doc);
     if (!path) return;
     _goPress = { path, t: Date.now(), btn: b };
     // Signed out (and on some pages signed in) SoundCloud greys the button out
     // ("Unavailable") and a press does nothing at all, not even the sales page.
-    // That press is ours: play it right away.
-    if (hoqGoOn() && hoqHasHost() && (b.matches('.sc-button-disabled') || b.querySelector('.sc-button-disabled'))) {
+    // The newer pages' Go+ songs have "Listen with Go+" there instead: a link to the
+    // checkout. Either press is ours: play it right away.
+    if (hoqGoOn() && hoqHasHost() && (b.matches('.sc-button-disabled, [aria-label^="Listen with"]') || b.querySelector('.sc-button-disabled'))) {
       e.preventDefault(); e.stopImmediatePropagation();
       _goPress = null;
       hoqGoManual(path, b, true);
