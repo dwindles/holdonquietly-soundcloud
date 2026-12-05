@@ -5345,7 +5345,7 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
-  { id: 'bugrun-dec4', title: 'Friends’ likes plays in place, and fixes', when: 'Dec 4, 2026', items: [
+  { id: 'v1.6.47', title: 'v1.6.47: Friends’ likes plays in place, and fixes', when: 'Dec 4, 2026', items: [
     ['fix', 'pc', 'Friends’ likes plays like Likes: the song you press plays right there, with the list as your queue (Next, Previous and shuffle work). Play all and Shuffle are at the top; a title opens the song.'],
     ['fix', '', 'The Feed tab is gone.'],
     ['fix', 'pc', 'Accounts always knows which account you’re signed in to. If Your info named another profile, switching could save your sign-in under that account.'],
