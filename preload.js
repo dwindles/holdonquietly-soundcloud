@@ -4187,7 +4187,11 @@ function startPlayerViz() {
     return analyser;
   }
 
+  let ensureN = 0;
   function ensure() {
+    // the bar's own elements stay put between songs: look them up again only every
+    // couple of seconds, or when one was taken out (each lookup is a page search)
+    if (wrap && wrap.isConnected && canvas && canvas.isConnected && canvas.parentElement === wrap && (ensureN++ % 120)) return true;
     wrap = document.querySelector('.playbackTimeline__progressWrapper') ||
            document.querySelector('.playControls__progress');
     if (!wrap) { canvas = ctx = null; return false; }
@@ -4199,10 +4203,17 @@ function startPlayerViz() {
     return true;
   }
 
+  let lastDraw = 0, prAt = -1e9, prNow = { pos: 0, dur: 0, paused: true };
   function frame(t) {
     requestAnimationFrame(frame);
     try {
       if (window.__hoqVizOn === false) return; // disabled via palette → SC's plain bar shows
+      // Paused, the line has settled almost flat: a few frames a second look the
+      // same and spare the page 60 layouts a second (this loop was most of the
+      // app's idle CPU). The play state is read 5 times a second, not every frame.
+      if (t - prAt > 200) { prNow = playerProgress(); prAt = t; }
+      if (prNow.paused && amp < 0.06 && t - lastDraw < 250) return;
+      lastDraw = t;
       if (!ensure()) return;
       const r = wrap.getBoundingClientRect();
       if (r.width < 24) return;
@@ -4225,7 +4236,7 @@ function startPlayerViz() {
       if (!isFinite(frac)) frac = 0;
       frac = Math.min(1, Math.max(0, frac));
 
-      const pr = playerProgress();
+      const pr = prNow;
       const an = ensureAnalyser();
       let live = false;
       // (a Go+ song from YouTube isn't in SoundCloud's audio: the stand-in wave then)
@@ -5148,6 +5159,12 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'bugrun2-dec4', title: 'Lighter when idle, and fixes', when: 'Dec 4, 2026', items: [
+    ['fix', 'pc', 'Much less work for your PC while nothing plays: the waveform in the player bar was redrawing 60 times a second while paused. It also took away a short freeze now and then.'],
+    ['fix', '', 'Friends listening shows straight away when you open Social. On the phone it could say “Checking who’s listening…” for up to a minute.'],
+    ['fix', 'pc', 'Friends’ likes: a song that was deleted since the list loaded opens its page instead of starting a different song.'],
+    ['fix', 'pc', 'Accounts: if the app can’t tell which account you’re on, adding another one doesn’t sign you out of it.'],
+  ] },
   { id: 'v1.6.47', title: 'v1.6.47: Friends’ likes plays in place, and fixes', when: 'Dec 4, 2026', items: [
     ['fix', 'pc', 'Friends’ likes plays like Likes: the song you press plays right there, with the list as your queue (Next, Previous and shuffle work). Play all and Shuffle are at the top; a title opens the song.'],
     ['fix', '', 'The Feed tab is gone.'],
@@ -6186,6 +6203,8 @@ function ensureDiscordPanel() {
   sc.addEventListener('change', () => localStorage.setItem('hoqSC', sc.value.trim()));
   p.querySelector('.hoq-dc-friends').innerHTML =
     '<div class="hoq-fr-empty">Checking who’s listening…</div>';
+  // a list that arrived before the tab existed shows straight away
+  if (window.__hoqFriendsLast) setTimeout(() => { try { window.__hoqFriends(window.__hoqFriendsLast, true); } catch (e) {} }, 0);
   p.querySelector('.hoq-dc-open').addEventListener('click', () => scPost('open:https://discord.com/channels/' + HOQ_SERVER));
 
   // Last.fm connect/disconnect (auth + scrobbling handled in the C# host).
@@ -6205,6 +6224,14 @@ function ensureDiscordPanel() {
     const b = e.currentTarget;
     b.disabled = true;
     const cur = await hoqScAccountSure();
+    // signed in, but who as couldn't be found out: don't sign out of a login that
+    // can't be kept (it would be gone)
+    if (!cur && hoqScSignedIn()) {
+      b.disabled = false;
+      const hint = b.closest('.hoq-dc-sec') && b.closest('.hoq-dc-sec').querySelector('.hoq-dc-hint');
+      if (hint) hint.textContent = 'Couldn’t tell which account you’re signed in to, so nothing was changed. Reload the page (F5) and try again.';
+      return;
+    }
     scPost('acct:add:' + JSON.stringify(cur || {}));
   });
   scPost('acct:list');
@@ -8436,8 +8463,12 @@ function hoqScRequire() {
   } catch (e) {}
   return _scReq;
 }
+const _scMiss = {};
 function hoqScFind(name, test) {
   if (_scMods[name]) return _scMods[name];
+  // not there last time: SoundCloud changed. Look again only every half minute,
+  // not on every call (the tab checks the player every second).
+  if (_scMiss[name] && Date.now() - _scMiss[name] < 30000) return null;
   const r = hoqScRequire();
   if (!r || !r.c) return null;
   for (const k in r.c) {
@@ -8445,6 +8476,7 @@ function hoqScFind(name, test) {
     if (!ex) continue;
     try { if (test(ex)) return (_scMods[name] = ex); } catch (e) {}
   }
+  _scMiss[name] = Date.now();
   return null;
 }
 const hoqScPlayer = () => hoqScFind('player', (ex) => typeof ex.playSource === 'function' && typeof ex.toggleCurrent === 'function' && typeof ex.getCurrentSound === 'function');
@@ -8497,7 +8529,9 @@ async function hoqFlPlay(i, shuffle) {
       _flPl = { key, pl };
     }
     const sc = _flPl.pl.soundsCollection || (_flPl.pl.getSoundsCollection && _flPl.pl.getSoundsCollection());
-    const start = (sc && sc.find && sc.find((s) => +s.id === +it.id)) || (sc && sc.at && sc.at(0));
+    // the song pressed, exactly (one deleted or made private since the list loaded
+    // isn't in it: its own page opens instead); Play all and Shuffle take any
+    const start = (sc && sc.find && sc.find((s) => +s.id === +it.id)) || (shuffle != null && sc && sc.at && sc.at(0));
     if (!start) throw new Error('no start');
     const sh = document.querySelector('.playControls .shuffleControl');
     const shOn = () => !!(sh && /m-shuffling|sc-button-selected/.test(sh.className));
@@ -8647,7 +8681,13 @@ function hoqSafeUrl(u) { const t = String(u == null ? '' : u).trim(); return /^h
 function hoqEsc(s) { return String(s == null ? '' : s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c])); }
 
 // The C# host delivers everyone's presence here → render the friends feed.
-window.__hoqFriends = function (list) {
+// replay: drawing the list kept from before (the tab opening, a button changing),
+// so its positions stay timed from when it arrived.
+window.__hoqFriends = function (list, replay) {
+  // Kept even when the tab hasn't been built yet: the phone asks once a minute, and
+  // a list that came before Social first opened used to be dropped, leaving
+  // "Checking who's listening…" for up to a minute (15 s on the PC).
+  if (!replay) { window.__hoqFriendsLast = list; window.__hoqFriendsAt = Date.now(); }   // positions are "as of then": the 1 s tick moves them on
   const el = document.querySelector('.hoq-dc-friends');
   if (!el) return;
   const me = myId();
@@ -8656,9 +8696,7 @@ window.__hoqFriends = function (list) {
   const mine = all.find((f) => f.id === me);
   // Rebuilt from scratch every poll. This used to `+=` onto whatever was there,
   // so with anyone else listening the whole list stacked up again every 15 s.
-  hoqFollowTick(others);
-  window.__hoqFriendsLast = list;
-  window.__hoqFriendsAt = Date.now();   // positions are "as of now": the 1 s tick moves them on
+  if (!replay) hoqFollowTick(others);
   const fol = window.__hoqFollow, jamS = hoqJamSess();
   const esc = hoqEsc;
   const sec = el.closest('.hoq-dc-sec');
@@ -8709,10 +8747,10 @@ window.__hoqFriends = function (list) {
     const f = others.find((x) => x.id === b.dataset.id);
     if (!f) return;
     if (window.__hoqFollow && window.__hoqFollow.id === f.id) hoqFollowStop(''); else hoqFollowStart(f);
-    window.__hoqFriends(window.__hoqFriendsLast || list);
+    window.__hoqFriends(window.__hoqFriendsLast || list, true);
   }));
   const un = el.querySelector('.hoq-dc-unfollow');
-  if (un) un.addEventListener('click', () => { hoqFollowStop(''); window.__hoqFriends(window.__hoqFriendsLast || list); });
+  if (un) un.addEventListener('click', () => { hoqFollowStop(''); window.__hoqFriends(window.__hoqFriendsLast || list, true); });
   hoqFriendsTick();
   try { hoqJamRender(); } catch (e) {}   // the Jam card lists friends' jams and who to invite
 };

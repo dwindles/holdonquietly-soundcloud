@@ -572,6 +572,15 @@ as a script file (PowerShell mangles quotes on the way to ssh).
 
 ## 7. Traps (each one cost a bug)
 
+- **An animation loop has to rest when nothing plays.** The player-bar waveform
+  (`startPlayerViz`) ran 60 times a second while paused, each frame measuring the
+  layout and searching the page: most of the app's idle CPU, and a 0.7 s freeze
+  now and then. It now draws a few times a second while paused and settled, and
+  looks its elements up every couple of seconds. Profile idle pages over CDP
+  (`Profiler.start`, self time per function) before adding another loop.
+- **Data from a poll can arrive before the view exists.** `__hoqFriends` keeps the
+  last list (and when it came) even with no Social tab yet, and the tab draws it
+  when it's built; the phone polls once a minute, so it used to stay empty.
 - **Never put "upsell" in a class name of ours.** BASE_CSS hides
   `[class*="upsell"]` everywhere (SoundCloud's ads); the Insights teaser class
   (`hoq-proteaser`) vanished until it was renamed.
