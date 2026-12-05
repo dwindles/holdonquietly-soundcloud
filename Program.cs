@@ -1679,6 +1679,9 @@ class Program
     // the user pick where to save via a standard dialog.
     static async Task SaveImage(string url)
     {
+        // https only: images on SoundCloud always are, and a page script shouldn't get
+        // the app to fetch plain-http addresses (a router's admin page, say).
+        if (!(Uri.TryCreate(url, UriKind.Absolute, out var su) && su.Scheme == Uri.UriSchemeHttps)) return;
         try
         {
             byte[] bytes = await http.GetByteArrayAsync(url);
