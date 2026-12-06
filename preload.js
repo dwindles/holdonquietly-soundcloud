@@ -896,6 +896,110 @@ const BASE_CSS = `
   /* Merged bar: the SoundCloud header IS the top bar (our window controls overlay
      its right side), so no separate titlebar strip to reserve room for. */
   html { padding-top: 0 !important; box-sizing: border-box !important; }
+  /* SoundCloud's classic pages run on design tokens (CSS variables: surfaces, text,
+     inputs, buttons and every state of them). Its light set sits on :root and
+     .theme-light, so anything the rules here don't name fell back to white boxes,
+     dark text and SoundCloud orange: a selected or checked state, a hover, a page
+     never styled. Here they are SoundCloud's own dark set, with its orange and its
+     link blue on our accent and primary buttons in the accent (generated Dec 5 from
+     its stylesheet: only the tokens its rules use whose light and dark values differ).
+     Specific rules here still win: these only decide what nothing else styles. */
+  /* our Library tabs (Friends' likes, Fresh drops) stay on one line */
+  .collectionNav .hoq-fl-tab .g-tabs-link { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  html:root, html .theme-light, html .theme-dark {
+--surface-color: #121212;
+    --primary-color: #fff;
+    --secondary-color: #999;
+    --highlight-color: #303030;
+    --link-color: var(--sc-accent);
+    --overlay-color: hsla(0,0%,100%,0.4);
+    --support-bg-color: #aed581;
+    --support-text-color: #33691e;
+    --support-hover-bg-color: #dcedc8;
+    --background-surface-color: #121212;
+    --font-special-color: var(--sc-accent);
+    --font-primary-color: #fff;
+    --font-secondary-color: #999;
+    --font-link-color: var(--sc-accent);
+    --button-focused-box-shadow: 0 0 0 2px var(--sc-accent) inset;
+    --button-primary-background-color: var(--sc-accent);
+    --button-primary-font-color: #fff;
+    --button-primary-hover-font-color: rgba(255,255,255,0.7);
+    --button-primary-disabled-background-color: color-mix(in srgb, var(--sc-accent) 45%, #303030);
+    --button-primary-disabled-font-color: rgba(255,255,255,0.6);
+    --button-primary-selected-background-color: #303030;
+    --button-primary-selected-font-color: #fff;
+    --button-primary-selected-hover-font-color: hsla(0,0%,100%,0.4);
+    --button-primary-selected-active-background-color: #303030;
+    --button-primary-selected-active-font-color: #fff;
+    --button-primary-loading-background-color: var(--sc-accent);
+    --button-primary-loading-font-color: rgba(255,255,255,0.6);
+    --button-primary-loading-icon-color: #fff;
+    --button-primary-active-background-color: color-mix(in srgb, var(--sc-accent) 85%, #000);
+    --button-primary-active-font-color: #fff;
+    --button-secondary-background-color: #303030;
+    --button-secondary-font-color: #fff;
+    --button-secondary-hover-font-color: hsla(0,0%,100%,0.4);
+    --button-secondary-disabled-background-color: #303030;
+    --button-secondary-disabled-font-color: #fff;
+    --button-secondary-selected-background-color: #303030;
+    --button-secondary-selected-font-color: var(--sc-accent);
+    --button-secondary-selected-hover-font-color: color-mix(in srgb, var(--sc-accent) 40%, transparent);
+    --button-secondary-selected-active-background-color: #303030;
+    --button-secondary-selected-active-font-color: var(--sc-accent);
+    --button-secondary-loading-background-color: #303030;
+    --button-secondary-loading-font-color: hsla(0,0%,100%,0.6);
+    --button-secondary-loading-icon-color: #fff;
+    --button-secondary-active-background-color: #303030;
+    --button-secondary-active-font-color: #fff;
+    --button-tertiary-hover-font-color: hsla(0,0%,100%,0.4);
+    --button-tertiary-disabled-background-color: #121212;
+    --button-tertiary-disabled-font-color: #fff;
+    --button-tertiary-selected-background-color: #121212;
+    --button-tertiary-selected-font-color: var(--sc-accent);
+    --button-tertiary-selected-hover-font-color: color-mix(in srgb, var(--sc-accent) 40%, transparent);
+    --button-tertiary-selected-active-background-color: #121212;
+    --button-tertiary-selected-active-font-color: var(--sc-accent);
+    --button-tertiary-loading-background-color: #121212;
+    --button-tertiary-loading-font-color: hsla(0,0%,100%,0.6);
+    --button-tertiary-loading-icon-color: #fff;
+    --button-tertiary-active-background-color: #121212;
+    --button-tertiary-active-font-color: #fff;
+    --link-standard-color: var(--sc-accent);
+    --link-standard-focus-box-shadow: 0 0 0 2px var(--sc-accent);
+    --link-standard-active-color: color-mix(in srgb, var(--sc-accent) 60%, transparent);
+    --link-standard-disabled-color: color-mix(in srgb, var(--sc-accent) 60%, transparent);
+    --link-primary-color: #fff;
+    --link-primary-focus-box-shadow: 0 0 0 2px var(--sc-accent);
+    --link-primary-disabled-color: hsla(0,0%,100%,0.6);
+    --link-primary-active-color: hsla(0,0%,100%,0.6);
+    --link-primary-hover-color: hsla(0,0%,100%,0.4);
+    --link-secondary-color: #999;
+    --link-secondary-focus-box-shadow: 0 0 0 2px var(--sc-accent);
+    --link-secondary-disabled-color: hsla(0,0%,60%,0.6);
+    --link-secondary-active-color: hsla(0,0%,60%,0.6);
+    --link-secondary-hover-color: hsla(0,0%,60%,0.4);
+    --tag-focused-box-shadow: 0 0 0 2px var(--sc-accent) inset;
+    --tag-default-background-color: #303030;
+    --tag-default-font-color: #fff;
+    --tag-default-font-hover-color: hsla(0,0%,100%,0.4);
+    --tag-selected-background-color: #fff;
+    --tag-selected-font-color: #121212;
+    --tag-selected-font-hover-color: rgba(18,18,18,0.4);
+    --input-default-background-color: #303030;
+    --input-default-font-color: #fff;
+    --input-placeholder-font-color: #999;
+    --input-focused-border-color: #999;
+    --input-disabled-background-color: hsla(0,0%,100%,0.15);
+    --toggle-focused-box-shadow: 0 0 0 2px var(--sc-accent);
+    --toggle-on-body-color: var(--sc-accent);
+    --toggle-on-handle-color: #121212;
+    --toggle-on-handle-hover-color: rgba(18,18,18,0.4);
+    --toggle-off-body-color: #999;
+    --toggle-off-handle-color: #121212;
+    --toggle-off-handle-hover-color: rgba(18,18,18,0.4);
+    --special-color: var(--sc-accent);
+  }
 
   /* Ambient blurred song-cover background (toggle in palette) */
   #sc-bg {
@@ -1722,7 +1826,8 @@ const BASE_CSS = `
   .fullHero, .fullListenHero, .l-listen-hero, .listenHero, .sound__header,
   .fullHero__foreground, .fullHero__overlay, .listenHero__inner,
   .l-listen-wrapper > .fullHero, .listenEngagement,
-  .fullListenHero > div, .fullListenHero > div > div {
+  .fullListenHero > div, .fullListenHero > div > div,
+  .missingListenHero, .missingListenHero__foreground {   /* (and a removed track's page: a grey box) */
     background: transparent !important; box-shadow: none !important;
     border: 0 !important; border-radius: 0 !important;
     outline: 0 !important; overflow: visible !important;
@@ -1753,9 +1858,26 @@ const BASE_CSS = `
      soft text-shadow so it stays legible against the app background */
   .fullHero__title, .fullHero__uploader, .soundTitle__title, .soundTitle__info,
   .soundTitle__usernameHeroLink, .fullHero .sc-tagList, .fullHero__tag,
-  .soundTitle__additionalContainer, .sc-media-content .soundTitle__title {
+  .soundTitle__additionalContainer, .sc-media-content .soundTitle__title,
+  .missingListenHero__titleStuff {
     background: transparent !important; box-shadow: none !important;
     text-shadow: 0 1px 8px rgba(0,0,0,0.55) !important;
+  }
+
+  /* Signed-out pages SoundCloud draws light (theme sweep, Dec 5): the landing page's
+     white Sign in button, and the Upload page's testimonial cards (.theme-light). */
+  .frontHero__loginButton.sc-button {
+    background: rgba(255,255,255,0.12) !important; color: #fff !important;
+    border: 1px solid rgba(255,255,255,0.32) !important;
+    backdrop-filter: blur(10px) !important; -webkit-backdrop-filter: blur(10px) !important;
+  }
+  .frontHero__loginButton.sc-button .sc-button-label { color: #fff !important; }
+  .frontHero__loginButton.sc-button:hover { background: rgba(255,255,255,0.2) !important; }
+  .uploadLoggedOut__testimonials, .uploadLoggedOut__testimonials.theme-light { background: transparent !important; }
+  .uploadLoggedOut__testimonialListItem {
+    background: rgba(255,255,255,0.05) !important;
+    border: 1px solid rgba(255,255,255,0.08) !important;
+    box-shadow: none !important;
   }
 
   /* ===== Library "All / Created / Liked" filter dropdown (SoundCloud .select) ===== */
@@ -8463,7 +8585,8 @@ function hoqFlTab() {
   const likes = nav.querySelector('.networkTabs__likes');
   const fl = tab('', 'Friends’ likes', 'sparkle', 'likes');
   nav.insertBefore(fl, likes ? likes.nextSibling : null);
-  nav.insertBefore(tab(' hoq-fr-tab', 'Fresh from favorites', 'music', 'fresh'), fl.nextSibling);
+  // (a short name: "Fresh from favorites" wrapped onto two lines in the narrow nav)
+  nav.insertBefore(tab(' hoq-fr-tab', 'Fresh drops', 'music', 'fresh'), fl.nextSibling);
   // any other tab leaves it (Overview doesn't change the page address, so watch the clicks)
   nav.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a && !a.closest('.hoq-fl-tab')) hoqFlClose(); }, true);
 }
