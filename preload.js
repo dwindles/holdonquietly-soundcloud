@@ -5159,6 +5159,17 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'v1.6.51', title: 'v1.6.51: lyrics, mix tracklists, Fresh from favorites', when: 'Dec 5, 2026', items: [
+    ['new', 'pc', 'Lyrics: a mic button by the player shows the song’s lyrics, the line that’s on lit up when they’re timed (from LRCLIB, an open lyrics site). Off unless you switch it on (Settings → Desktop).'],
+    ['new', 'pc', 'Mix tracklists: a long mix that lists its songs with times in its description shows the one that’s on above the player, with previous, next and the whole list, and on Discord. It can also scrobble those songs instead of the mix. Off unless you switch it on (Settings → Desktop).'],
+    ['new', 'pc', 'Fresh from favorites: a new tab in your Library with what the artists you play most posted lately that you haven’t played or liked yet.'],
+    ['new', 'pc', 'Love what you like: liking a song on SoundCloud loves it on Last.fm and ListenBrainz too, and taking the like back unloves it (Settings → Scrobbling).'],
+    ['new', 'pc', 'Discord: with Join my jam on, friends who have the app get Discord’s own Join button and land in your jam in one click.'],
+    ['new', 'pc', 'Timed comments float up over the page as the song reaches them, and a pop-up tells you when someone you follow posts a song (click it to play). Both off unless you switch them on (Settings → Desktop).'],
+    ['fix', 'pc', 'Scrobbles count the time you actually listen: a song you skip into, or one that picks up where you left it, isn’t scrobbled seconds in, and 30-second previews aren’t scrobbled.'],
+    ['fix', '', 'Your phone’s listening reaches your PC again, for Discord and your account’s stats: the server was turning most sign-ins away.'],
+    ['fix', 'pc', 'The Desktop switches (song pop-up and the rest) moved from Social to Settings.'],
+  ] },
   { id: 'v1.6.50', title: 'v1.6.50: jam reactions and vote-skip, ListenBrainz', when: 'Dec 5, 2026', items: [
     ['new', 'pc', 'Jams: tap a reaction under the song (🔥 ❤️ 😂 😮 👏 💀) and everyone in the jam sees it float by. Vote to skip a song: it skips once half the jam agrees (the host needs this version).'],
     ['new', 'pc', 'Discord: a “Join my jam” button on your status while you host a jam, so anyone who sees it can join in one click. Off unless you switch it on (Settings → Discord Rich Presence).'],
