@@ -74,7 +74,10 @@ function readBody(req, cb) {
 // there is nothing extra to pair. Only the latest track per account is kept.
 const NP_WAIT_MS = 25 * 1000;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
-const TOKEN = /^[A-Za-z0-9._~+\/=-]{8,256}$/;
+// SoundCloud's newer sign-ins are JWTs ("ey…", 862 characters on Dec 5); the old
+// limit of 256 turned every one of them away without asking SoundCloud, so the
+// relay only ever worked for older sign-ins.
+const TOKEN = /^[A-Za-z0-9._~+\/=-]{8,4096}$/;
 const slots = new Map();   // SoundCloud user id -> { track, at, v, waiters }
 const owners = new Map();  // sha256(token) -> { uid, exp }
 let lookups = [];          // timestamps of recent SoundCloud lookups (rate limit)
@@ -188,7 +191,29 @@ async function whoIs(token) {
   } catch (e) { return null; }
   if (owners.size > 2000) owners.clear();
   owners.set(h, { uid, exp: now + (uid ? 30 : 1) * 60 * 1000 });
+  if (uid) noteJwt(token);
   return uid;
+}
+
+// How long a JWT sign-in lasts (its iat/exp only, nothing else of it is read), in the
+// log once a sign-in a day: whether a phone signed in from the PC (which gets no
+// refresh token) can outlive it is the open question.
+const jwtSeen = new Set();
+let jwtDay = 0;
+function noteJwt(token) {
+  const p = String(token).split('.');
+  if (p.length !== 3) return;
+  const day = Math.floor(Date.now() / 86400000);
+  if (day !== jwtDay) { jwtDay = day; jwtSeen.clear(); }
+  const h = crypto.createHash('sha256').update(String(token)).digest('hex').slice(0, 8);
+  if (jwtSeen.has(h) || jwtSeen.size >= 50) return;
+  jwtSeen.add(h);
+  try {
+    const j = JSON.parse(Buffer.from(p[1], 'base64url').toString('utf8'));
+    const now = Date.now() / 1000, hrs = (s) => (s / 3600).toFixed(1) + ' h';
+    const life = j && j.exp ? (j.iat ? 'lasts ' + hrs(j.exp - j.iat) + ', ' : '') + (j.exp > now ? hrs(j.exp - now) + ' left' : 'expired ' + hrs(now - j.exp) + ' ago') : 'no expiry in it';
+    console.log('relay: a JWT sign-in accepted [' + h + ', ' + String(token).length + ' chars]: ' + life);
+  } catch (e) {}
 }
 
 function cookieOf(header, name) {
