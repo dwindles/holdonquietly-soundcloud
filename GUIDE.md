@@ -587,10 +587,22 @@ The rest of the phone side on the server:
   (one-time sign-in links, `POST /__hoq/pair/login` which sets the phone's login
   cookies, the phone → PC now-playing and stats relays). `PORT=13097` runs a test copy.
   The relays match phone and PC by asking SoundCloud's `api-v2/me` whose sign-in
-  each holds (`whoIs`). api-v2 answers 401 to anything without the web app's
-  `client_id`, so `whoIs` finds that id in soundcloud.com's own scripts (kept 6 h,
-  looked for again when a sign-in is refused) and sends it. Until Dec 5 it sent none,
-  and most PCs got 401 from `/__hoq/np` every 30 s (the nginx access log showed it).
+  each holds (`whoIs`). It sends the web app's `client_id` the way soundcloud.com's
+  own page does (found in soundcloud.com's scripts, kept 6 h, looked for again when a
+  sign-in is refused), then asks once more without it.
+  **SoundCloud's newer sign-ins are JWTs** ("ey…", ~860 characters, they last 24 h
+  and SoundCloud renews them with an httpOnly `oauth_refresh_token` cookie). Until
+  Dec 5 the shape check allowed 256 characters, so every newer sign-in was turned
+  away without asking SoundCloud: most PCs got 401 from `/__hoq/np` every 30 s and
+  the phone relay and stats only worked for older sign-ins. Now up to 4096. The pm2
+  log (`pm2 logs hoq-pair`) says why a sign-in is refused (SoundCloud's answer and
+  the sign-in's shape: length, how it starts, a short hash; never the sign-in) and
+  how long an accepted JWT lasts.
+  **Phone sign-in from the PC** (QR / link) copies `oauth_token` and `sc_session`
+  only, so with a JWT sign-in the phone stays signed in until that copy runs out
+  (under a day). Copying the refresh token too would let the phone renew, but
+  SoundCloud hands out a new refresh token on every renewal, so the two devices
+  would likely knock each other out. Not decided yet (Dec 5).
 - `proxy/hoq-proxy.conf` → nginx (`nginx -t` before `systemctl reload nginx`, and keep
   the old file). Diff it against the live one first: the server's copy is the truth.
   It includes `/etc/nginx/snippets/hoq-beta.conf`, which exists on the server only
