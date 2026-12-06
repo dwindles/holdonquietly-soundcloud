@@ -59,7 +59,15 @@ async function browserClose() {
   } catch (e) {}
 }
 
+// The app has quit but its browser is still closing: it writes its cookies (the
+// sign-in) out on the way. Killing it then lost a sign-in done a moment before
+// (Dec 5), so it gets up to 15 s to finish by itself.
+async function letBrowserFinish() {
+  for (let i = 0; i < 30 && !hostPids().length && webviewPids().length; i++) await sleep(500);
+}
+
 async function stop(quiet) {
+  if (!hostPids().length && webviewPids().length) await letBrowserFinish();
   if (!hostPids().length && !webviewPids().length) { if (!quiet) console.log('not running'); return; }
   if (hostPids().length && !(await cdpOurs())) fail('holdonquietly (test) is open from its shortcut. Close it first: its tray icon -> Quit.');
   await browserClose();
@@ -86,6 +94,8 @@ async function build() {
 
 async function start() {
   if (!fs.existsSync(EXE)) fail('not built yet: node tools/test-copy.js build');
+  if (!hostPids().length && webviewPids().length) await letBrowserFinish();   // a copy that just quit
+  if (!hostPids().length && webviewPids().length) fail('the last run of the test copy is still closing: try again in a moment');
   if (hostPids().length) {
     if (await cdpOurs()) { console.log('already running, CDP on 127.0.0.1:' + PORT); return; }
     fail('holdonquietly (test) is open from its shortcut (no CDP). Close it first: its tray icon -> Quit.');
