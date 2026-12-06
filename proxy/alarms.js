@@ -25,7 +25,11 @@ const EVERY = 60 * 60 * 1000;
 const ONCE = process.argv.includes('--once');
 
 const log = (s) => console.log(new Date().toISOString().slice(0, 19) + ' ' + s);
-const run = (cmd, args) => new Promise((ok) => execFile(cmd, args, { timeout: 20000, maxBuffer: 8 << 20 }, (e, out) => ok(e ? '' : String(out))));
+// A clean environment: run from inside a pm2 app, the pm2 command answered nothing
+// (pm2's own variables in the app's environment throw it off).
+const run = (cmd, args) => new Promise((ok) => execFile(cmd, args,
+  { timeout: 20000, maxBuffer: 8 << 20, env: { PATH: process.env.PATH || '/usr/local/bin:/usr/bin:/bin', HOME: process.env.HOME || '/root', PM2_HOME: process.env.PM2_HOME || '/root/.pm2' } },
+  (e, out) => ok(e ? '' : String(out))));
 const get = (u, opts) => fetch(u, Object.assign({ signal: AbortSignal.timeout(15000) }, opts || {}));
 
 // pm2: every app online, none restarting over and over

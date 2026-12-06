@@ -123,11 +123,48 @@ async function meId(token, id) {
     signal: AbortSignal.timeout(8000),
   });
   if (r.ok) { const j = await r.json(); return j && j.id ? String(j.id) : null; }
-  return r.status === 401 || r.status === 403 ? null : undefined;
+  if (r.status === 401 || r.status === 403) {
+    let body = '';
+    try { body = (await r.text()).slice(0, 2000); } catch (e) {}
+    noteRefusal(token, id ? 'with the client id' : 'without it', r.status, body);
+    return null;
+  }
+  return undefined;
+}
+
+// Why sign-ins get turned away, in the log (pm2 logs hoq-pair): SoundCloud's answer
+// (status and error text) and the sign-in's shape (length, how it starts), with a
+// short hash to tell them apart. Never the sign-in itself, nor who sent it. Each
+// sign-in once an hour, 20 lines an hour at most. (Dec 5: after the client_id fix
+// most PCs were still refused, and nothing said why.)
+const refused = new Set();
+let refusedHour = 0;
+function shapeOf(token) {
+  const t = String(token || '');
+  return t.length + ' chars, ' + (/^\d-\d+-\d+-/.test(t) ? 'n-n-n-…' : /^ey/.test(t) ? 'ey…' : 'starts ' + (/^[A-Za-z0-9]/.test(t) ? 'alnum' : 'other')) +
+    (/%[0-9A-Fa-f]{2}/.test(t) ? ', %-encoded' : '') + (/\s/.test(t) ? ', has spaces' : '') + (/[^\x20-\x7e]/.test(t) ? ', non-ASCII' : '');
+}
+function noteRefusal(token, how, status, body) {
+  const hour = Math.floor(Date.now() / 3600000);
+  if (hour !== refusedHour) { refusedHour = hour; refused.clear(); }
+  const h = crypto.createHash('sha256').update(String(token)).digest('hex').slice(0, 8);
+  if (refused.has(h + how) || refused.size >= 20) return;
+  refused.add(h + how);
+  let why;
+  try {
+    const j = JSON.parse(body);
+    why = [j.error, j.error_description, j.message, j.code, j.errors && JSON.stringify(j.errors).slice(0, 120)].filter((x) => x != null && x !== '').join(' | ');
+  } catch (e) { why = /<html/i.test(body) ? 'an HTML page' + (/datadome|captcha/i.test(body) ? ' (a bot check)' : '') : body.replace(/\s+/g, ' ').slice(0, 100); }
+  if (!status) console.log('relay: a sign-in not shaped like one, not asked [' + h + ', ' + shapeOf(token) + ']');
+  else console.log('relay: SoundCloud refused a sign-in [' + h + ', ' + shapeOf(token) + '] ' + how + ': ' + status + ' ' + String(why || '(no text)').slice(0, 200));
 }
 
 async function whoIs(token) {
-  if (!TOKEN.test(token || '')) return null;
+  if (!TOKEN.test(token || '')) {
+    // not shaped like a sign-in: never asked of SoundCloud (logged like a refusal)
+    if (token) noteRefusal(token, 'by its shape', 0, '');
+    return null;
+  }
   const h = crypto.createHash('sha256').update(token).digest('hex');
   const c = owners.get(h);
   if (c && c.exp > Date.now()) return c.uid;
