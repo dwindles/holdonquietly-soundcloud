@@ -879,6 +879,16 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   major-label song is opened, and then the test runs against that page. Use free
   uploads in tests (policy `ALLOW`), and start from the full
   `https://soundcloud.com/...` URL.
+- **A new window can open blank and be sent on after.** SoundCloud's "Continue with
+  Google" calls `window.open('about:blank')` from its sign-in frame and only then
+  points that window at Google. NewWindowRequested loaded anything that wasn't a
+  sign-in address in the main window, so the blank page replaced SoundCloud and
+  Google never opened. Now a blank window from a sign-in frame
+  (`OriginalSourceFrameInfo`) is a sign-in window. A blank one from anywhere else
+  gets a window too, and the first page it goes to decides: a sign-in page
+  (`IsSignInUrl`) stays in it, anything else loads in the main window.
+- **Closing a WPF window doesn't end the WebView2 in it.** Every sign-in window
+  left its page running, hidden, until the app quit; `popup.Closed` disposes it.
 
 ---
 

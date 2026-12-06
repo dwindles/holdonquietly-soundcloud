@@ -560,18 +560,23 @@ class Program
                 return;
             }
 
-            bool isAuth = false;
-            try
+            bool isAuth = IsSignInUrl(e.Uri);
+            // SoundCloud's sign-in opens the Google window blank and only then sends
+            // it to Google: window.open('about:blank') from the sign-in frame. That
+            // blank window was loaded here as a plain link, which wiped SoundCloud
+            // off this window, and Google never opened (Dec 5). A blank window from
+            // the sign-in frame is a sign-in window. A blank one from anywhere else
+            // gets a window too, and the first page it goes to decides (below).
+            bool blank = IsBlankUrl(e.Uri);
+            if (blank && !isAuth)
             {
-                var host = new Uri(e.Uri).Host.ToLowerInvariant();
-                isAuth = host.Contains("accounts.google") || host.Contains("appleid")
-                      || host.Contains("facebook.com") || host.Contains("secure.soundcloud")
-                      || host.Contains("api-auth.soundcloud") || host.Contains("oauth");
+                string from = "";
+                try { from = e.OriginalSourceFrameInfo?.Source ?? ""; } catch { }
+                isAuth = IsSignInUrl(from);
             }
-            catch { }
 
             // Non-auth link: navigate the main window, no popup.
-            if (!isAuth)
+            if (!isAuth && !blank)
             {
                 try { core.Navigate(e.Uri); } catch { }
                 return;
@@ -591,10 +596,35 @@ class Program
                 };
                 var pwv = new WebView2();
                 popup.Content = pwv;
+                // Closing the window doesn't end the page in it: every sign-in window
+                // left its page running, hidden, until the app quit (Dec 5).
+                popup.Closed += (a, b) => { try { pwv.Dispose(); } catch { } };
                 popup.Show();
                 await pwv.EnsureCoreWebView2Async(env); // same env => shared cookies/session
                 pwv.CoreWebView2.Settings.UserAgent = CHROME_UA;
                 pwv.CoreWebView2.WindowCloseRequested += (a, b) => { try { popup.Close(); } catch { } };
+                if (!isAuth)
+                {
+                    // A blank window from outside the sign-in: a sign-in stays in it;
+                    // anything else was a plain link after all, and loads in the main
+                    // window like every other link (YouTube in the browser).
+                    bool decided = false;
+                    pwv.CoreWebView2.NavigationStarting += (a, b) =>
+                    {
+                        if (decided || IsBlankUrl(b.Uri)) return;
+                        decided = true;
+                        if (IsSignInUrl(b.Uri)) return;
+                        b.Cancel = true;
+                        string uri = b.Uri;
+                        popup.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            try { popup.Close(); } catch { }
+                            if (IsGoAd(uri)) GoAdBlocked(uri);
+                            else if (IsYouTube(uri)) { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true }); } catch { } }
+                            else try { core.Navigate(uri); } catch { }
+                        }));
+                    };
+                }
                 e.NewWindow = pwv.CoreWebView2;
             }
             catch { }
@@ -686,6 +716,15 @@ class Program
     static string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SoundCloudApp");
 
     static string HostOf(string url) { try { return new Uri(url).Host; } catch { return "?"; } }
+    // Sign-in pages (Google, Facebook, Apple, SoundCloud's own): their windows open
+    // in-app on this window's cookies, or the sign-in can't finish.
+    static bool IsSignInUrl(string url)
+    {
+        string h = HostOf(url).ToLowerInvariant();
+        return h.Contains("accounts.google") || h.Contains("appleid") || h.Contains("facebook.com")
+            || h.Contains("secure.soundcloud") || h.Contains("api-auth.soundcloud") || h.Contains("oauth");
+    }
+    static bool IsBlankUrl(string url) => string.IsNullOrEmpty(url) || url.StartsWith("about:", StringComparison.OrdinalIgnoreCase);
     static bool IsYouTube(string url)
     {
         string h = HostOf(url).ToLowerInvariant();
