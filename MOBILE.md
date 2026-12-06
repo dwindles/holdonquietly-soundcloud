@@ -177,11 +177,22 @@ as the return address isn't on SoundCloud's list. Catching it would mean rewriti
 SoundCloud's minified sign-in code on the way through (breaks on their next build),
 and it would put people's SoundCloud passwords through this server.
 
-**Since SoundCloud's JWT sign-ins (Dec 2026) both ways below last about a day:** a
-JWT sign-in lasts 24 h and SoundCloud renews it with an HttpOnly
-`oauth_refresh_token` cookie, which the code and the bookmark don't carry (the
+**SoundCloud's JWT sign-ins (Dec 2026) last 24 h**, and SoundCloud renews them with
+an HttpOnly `oauth_refresh_token` cookie that neither way below carries (the
 bookmark can't read it, and copying it would likely knock the PC out: SoundCloud
-issues a new one on each renewal). See GUIDE §5 (pair server).
+issues a new one on each renewal). So **a phone signed in with the PC's code renews
+from the PC:** claiming the code also sets a renewal key (`hoq_renew`, HttpOnly,
+path `/__hoq/pair` only), the PC's app sends its own renewed sign-in with every
+relay ask anyway, and the phone page trades its key for that newest sign-in
+(`POST /__hoq/pair/renew`, the proxy build's "renew the sign-in from the PC" block
+in `tools/build-userscript.js`; server side in `pair-server.js`, GUIDE §5). It asks
+a few seconds after a page opens, back in view and every half hour (at most every
+15 min; 6 h off after a "no key"). A new sign-in reaches SoundCloud's own sign-in
+module in place (`updateAuthToken`); the page reloads only when nothing plays, at
+most once in 6 h. Sign out (`a[href$="/logout"]`) drops the key first, so the next
+renewal can't sign the phone back in. **It keeps working as long as the PC app runs
+at least once a day.** Phones signed in before this have no key: one more scan of
+the PC's code gives them one. The No-PC bookmark still lasts about a day.
 
 So the desktop app hands its session over: Settings → Phone → **Show code**. On the phone, **Sign in → Scan
 the code** reads it with the page's own camera (getUserMedia, then jsQR from

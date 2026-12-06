@@ -14760,4 +14760,48 @@ if (document.readyState === 'loading') {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) renew(); });
 })();
 
+/* -------- reverse-proxy build: renew the sign-in from the PC -------- */
+(() => {
+  // A phone signed in with the PC's code holds a renewal key (a cookie the pair
+  // service set, HttpOnly: this page can't read it). SoundCloud's newer sign-ins
+  // last 24 hours; once the PC has renewed its own, the pair service swaps it in
+  // for this phone's (proxy/pair-server.js, renewRequest). Asked a few seconds after
+  // the page opens, when it comes back into view and every half hour, at most every
+  // 15 minutes. A new sign-in reaches SoundCloud's own code straight away; the page
+  // reloads only when nothing is playing, and at most once in 6 hours (a renewal
+  // comes about once a day: more often would mean the cookie isn't sticking).
+  const ASKED = 'hoqRenewAskedAt', NOKEY = 'hoqRenewNoKeyAt', RELOAD = 'hoqRenewReloadAt';
+  const num = (k, s) => { try { return +(s || localStorage).getItem(k) || 0; } catch (e) { return 0; } };
+  const put = (k, s) => { try { (s || localStorage).setItem(k, String(Date.now())); } catch (e) {} };
+  const ask = () => {
+    const now = Date.now();
+    if (now - num(ASKED) < 15 * 60 * 1000 || now - num(NOKEY) < 6 * 3600 * 1000) return;
+    put(ASKED);
+    fetch('/__hoq/pair/renew', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => {
+        if (!j) return;
+        if (j.key === false) { put(NOKEY); return; }   // not signed in from a PC
+        if (!j.renewed) return;
+        // SoundCloud's own sign-in module reads the new cookie (found by what it exports)
+        try { const a = hoqScFind('auth', (ex) => typeof ex.updateAuthToken === 'function' && typeof ex.getAuthToken === 'function'); if (a) a.updateAuthToken(); } catch (e) {}
+        let playing = false;
+        try { playing = !playerProgress().paused; } catch (e) {}
+        if (playing || Date.now() - num(RELOAD) < 6 * 3600 * 1000) return;
+        put(RELOAD);
+        location.reload();
+      }).catch(() => {});
+  };
+  setTimeout(ask, 4000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
+  setInterval(ask, 30 * 60 * 1000);
+  // Signing out on purpose: the key goes along, so a renewal can't sign this phone
+  // back in. SoundCloud's Sign out is a link to /logout; it goes ahead as always.
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href$="/logout"]');
+    if (!a) return;
+    try { fetch('/__hoq/pair/renew', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: '{"forget":true}' }).catch(() => {}); } catch (x) {}
+    try { localStorage.removeItem(NOKEY); localStorage.removeItem(ASKED); } catch (x) {}
+  }, true);
+})();
+
 })();

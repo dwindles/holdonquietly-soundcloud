@@ -598,11 +598,21 @@ The rest of the phone side on the server:
   log (`pm2 logs hoq-pair`) says why a sign-in is refused (SoundCloud's answer and
   the sign-in's shape: length, how it starts, a short hash; never the sign-in) and
   how long an accepted JWT lasts.
-  **Phone sign-in from the PC** (QR / link) copies `oauth_token` and `sc_session`
-  only, so with a JWT sign-in the phone stays signed in until that copy runs out
-  (under a day). Copying the refresh token too would let the phone renew, but
-  SoundCloud hands out a new refresh token on every renewal, so the two devices
-  would likely knock each other out. Not decided yet (Dec 5).
+  **Phone sign-in from the PC** (QR / link) copies `oauth_token` and `sc_session`,
+  not the refresh token (SoundCloud hands out a new one on every renewal, so two
+  devices sharing it would knock each other out). So the phone **renews from the
+  PC** instead: claiming the PC's code sets a renewal key (`hoq_renew`, random 256
+  bits, HttpOnly, Secure, path `/__hoq/pair`, kept here only as a SHA-256 hash with
+  the account id in `renew-keys.json`, dropped after 45 days unused). Every relay
+  ask from a PC (`/np`, `/stats` GET, Authorization header) leaves its sign-in as
+  that account's newest (memory only; only from PCs, never from what phones
+  report). `POST /__hoq/pair/renew` (same-origin JSON) swaps that in for the
+  phone's when it's newer and not about to run out, as the same host-only
+  year-long `oauth_token` cookie the pairing sets; `{forget: true}` (the page sends
+  it on Sign out) drops the key. Keys are only made from the PC's one-time code, so
+  a renewal key reaches no account its phone wasn't signed into. Phones signed in
+  before Dec 5 need one more scan. Test: `scratchpad/release/renew-test.js`
+  (server), `scratchpad/design/renew-page-test.js` (the phone block).
 - `proxy/hoq-proxy.conf` → nginx (`nginx -t` before `systemctl reload nginx`, and keep
   the old file). Diff it against the live one first: the server's copy is the truth.
   It includes `/etc/nginx/snippets/hoq-beta.conf`, which exists on the server only

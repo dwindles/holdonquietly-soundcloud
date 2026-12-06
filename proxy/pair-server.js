@@ -14,9 +14,13 @@
 // It also relays now-playing from the phone to the desktop app (/__hoq/np, see
 // below), so phone listening can show as Discord Rich Presence.
 //
-// Nothing is written to disk, and nothing is logged except counts.
+// Nothing is logged except counts and shapes. The only thing written to disk is the
+// renewal keys' SHA-256 hashes with their SoundCloud account ids (renew-keys.json,
+// see "renews its sign-in from that PC" below); sign-ins themselves stay in memory.
 const http = require('http');
 const crypto = require('crypto');
+const fs = require('fs');
+const pathMod = require('path');
 
 const PORT = +process.env.PORT || 3097;   // PORT=13097 for a local test copy
 const TTL_MS = 10 * 60 * 1000;
@@ -287,8 +291,10 @@ function npReport(req, res) {
 // otherwise holds the request up to 25 s for the next report.
 async function npListen(req, res) {
   const auth = String(req.headers.authorization || '');
-  const uid = await whoIs(auth.startsWith('OAuth ') ? auth.slice(6) : '');
+  const tok = auth.startsWith('OAuth ') ? auth.slice(6) : '';
+  const uid = await whoIs(tok);
   if (!uid) return send(res, 401, '{"error":"not signed in"}');
+  noteLatest(uid, tok);   // the PC's sign-in, for phones that renew from it
   const s = slot(uid);
   const have = Number(new URL(req.url, 'http://x').searchParams.get('v'));
   const reply = () => {
@@ -328,8 +334,10 @@ function statsReport(req, res) {
 }
 async function statsCollect(req, res) {
   const auth = String(req.headers.authorization || '');
-  const uid = await whoIs(auth.startsWith('OAuth ') ? auth.slice(6) : '');
+  const tok = auth.startsWith('OAuth ') ? auth.slice(6) : '';
+  const uid = await whoIs(tok);
   if (!uid) return send(res, 401, '{"error":"not signed in"}');
+  noteLatest(uid, tok);
   const s = slot(uid);
   send(res, 200, '{"at":' + (s.statsAt || 0) + ',"stats":' + (s.stats || 'null') + '}');
 }
@@ -342,6 +350,120 @@ async function statsCollect(req, res) {
 // POST /__hoq/pair/login {o, s, h} -> 204 with the cookies. The login only
 // passes through (the proxy carries it on every request anyway): nothing is
 // kept and nothing is logged.
+// ---------------------------------------------------------------------------
+// A phone signed in from the PC renews its sign-in from that PC.
+// SoundCloud's newer sign-ins (JWTs) last 24 h; SoundCloud renews them with a
+// refresh cookie, and a phone signed in with the PC's code never gets that one
+// (two devices sharing it would knock each other out: each renewal brings a new
+// one). The PC's app renews its own, and sends it with every relay ask (/np,
+// /stats): the newest one seen for each account is kept here, in memory only.
+// A phone signed in with the PC's one-time code or link holds a renewal key (a
+// cookie for /__hoq/pair only, HttpOnly: SoundCloud never sees it, the page can't
+// read it) and trades it for that newest sign-in once its own is older.
+//   - Keys are made only when a phone claims the PC's code or link, kept as
+//     SHA-256 hashes with the SoundCloud account id (RENEW_FILE), and dropped
+//     after 45 days unused, or when the phone signs out (forget).
+//   - A sign-in is only handed out within its own account, only one that came
+//     from a PC, and never one that's about to run out.
+const RENEW_FILE = process.env.RENEW_FILE || pathMod.join(__dirname, 'renew-keys.json');
+const RENEW_IDLE = 45 * 86400 * 1000;
+const renewKeys = new Map();   // sha256(key) -> { uid, at, used }
+const latest = new Map();      // uid -> { token, exp }: the PC's newest sign-in
+const renewAsked = new Map();  // sha256(key) -> when it last asked
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+function loadRenewKeys() {
+  try {
+    const o = JSON.parse(fs.readFileSync(RENEW_FILE, 'utf8'));
+    for (const [h, v] of Object.entries(o || {})) if (/^[0-9a-f]{64}$/.test(h) && v && v.uid) renewKeys.set(h, { uid: String(v.uid), at: +v.at || 0, used: +v.used || 0 });
+  } catch (e) { if (e.code !== 'ENOENT') console.log('renew: keys unreadable (' + (e.code || e.name) + ')'); }
+}
+let renewSaveTimer = null;
+function saveRenewKeys() {
+  clearTimeout(renewSaveTimer);
+  renewSaveTimer = setTimeout(() => {
+    try {
+      const tmp = RENEW_FILE + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(renewKeys)), { mode: 0o600 });
+      fs.renameSync(tmp, RENEW_FILE);
+    } catch (e) { console.log('renew: keys not saved (' + (e.code || e.name) + ')'); }
+  }, 300);
+}
+function pruneRenewKeys() {
+  const now = Date.now();
+  let n = 0;
+  for (const [h, v] of renewKeys) if (now - v.used > RENEW_IDLE) { renewKeys.delete(h); n++; }
+  if (n) saveRenewKeys();
+}
+loadRenewKeys();
+pruneRenewKeys();
+setInterval(pruneRenewKeys, 3600 * 1000).unref();
+// A JWT sign-in's expiry (unix seconds), 0 for anything else. Only exp is read.
+function jwtExp(token) {
+  const p = String(token || '').split('.');
+  if (p.length !== 3) return 0;
+  try { return +JSON.parse(Buffer.from(p[1], 'base64url').toString('utf8')).exp || 0; } catch (e) { return 0; }
+}
+// A PC asked with this sign-in, and SoundCloud says it's uid's.
+function noteLatest(uid, token) {
+  const exp = jwtExp(token);
+  if (!exp) return;   // an older kind of sign-in doesn't run out: nothing to renew
+  const was = latest.get(uid);
+  if (was && was.exp >= exp) return;
+  if (latest.size > 5000) latest.clear();
+  latest.set(uid, { token, exp });
+}
+// The phone claiming the PC's code: a renewal key for it, as a Set-Cookie (or '').
+async function mintRenewKey(token) {
+  if (!jwtExp(token)) return '';
+  const uid = await whoIs(token);
+  if (!uid) return '';
+  noteLatest(uid, token);
+  const key = crypto.randomBytes(32).toString('base64url');
+  const now = Date.now();
+  renewKeys.set(sha(key), { uid, at: now, used: now });
+  saveRenewKeys();
+  console.log('renew: a phone signed in from its PC got a renewal key (' + renewKeys.size + ' kept)');
+  return 'hoq_renew=' + key + '; Path=/__hoq/pair; Max-Age=' + YEAR + '; Secure; HttpOnly; SameSite=Lax';
+}
+// POST /__hoq/pair/renew {} -> { renewed, key }: the phone's own sign-in replaced
+// with its PC's newer one (Set-Cookie oauth_token, host-only and a year, as
+// loginCookies sets it). { forget: true }: the phone signed out; its key goes.
+function renewRequest(req, res) {
+  const site = String(req.headers['sec-fetch-site'] || '');
+  if (!/^application\/json\b/i.test(String(req.headers['content-type'] || '')) || (site && site !== 'same-origin')) {
+    return send(res, 403, '{"error":"same-origin JSON only"}');
+  }
+  readBody(req, (body) => {
+    let d;
+    try { d = JSON.parse(body || '{}'); } catch (e) { return send(res, 400, '{"error":"bad json"}'); }
+    const key = cookieOf(req.headers.cookie, 'hoq_renew');
+    const h = /^[A-Za-z0-9_-]{40,64}$/.test(key) ? sha(key) : '';
+    const k = h ? renewKeys.get(h) : null;
+    const head = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
+    if (d && d.forget === true) {
+      if (k) { renewKeys.delete(h); saveRenewKeys(); console.log('renew: a phone signed out, its key is gone'); }
+      res.writeHead(200, Object.assign(head, { 'Set-Cookie': 'hoq_renew=; Path=/__hoq/pair; Max-Age=0; Secure; HttpOnly; SameSite=Lax' }));
+      return res.end('{"forgot":true}');
+    }
+    if (!k) return send(res, 200, '{"renewed":false,"key":false}');
+    const now = Date.now();
+    if (now - (renewAsked.get(h) || 0) < 20000) return send(res, 429, '{"error":"slow down"}');
+    if (renewAsked.size > 5000) renewAsked.clear();
+    renewAsked.set(h, now);
+    if (now - k.used > 3600 * 1000) { k.used = now; saveRenewKeys(); }
+    const best = latest.get(k.uid);
+    const haveExp = jwtExp(cookieOf(req.headers.cookie, 'oauth_token'));
+    // Nothing newer than the phone's own (or nothing from the PC since this server
+    // started, or one that runs out within 2 minutes): keep what it has.
+    if (!best || best.exp * 1000 < now + 120000 || (haveExp && best.exp <= haveExp + 60)) {
+      return send(res, 200, JSON.stringify({ renewed: false, key: true, waiting: !best }));
+    }
+    console.log('renew: a phone got its PC\'s newer sign-in');
+    res.writeHead(200, Object.assign(head, { 'Set-Cookie': 'oauth_token=' + best.token + '; Path=/; Max-Age=' + YEAR + '; Secure; SameSite=Lax' }));
+    res.end('{"renewed":true,"key":true}');
+  });
+}
+
 const HOST_OK = /^(?:[a-z0-9-]+\.)*holdonquietly\.com$/i;
 const YEAR = 365 * 24 * 3600;
 function loginCookies(req, res) {
@@ -375,6 +497,11 @@ http.createServer((req, res) => {
 
   if (path === '/__hoq/pair/login') {
     if (req.method === 'POST') return loginCookies(req, res);
+    return send(res, 405, '{"error":"POST only"}');
+  }
+
+  if (path === '/__hoq/pair/renew') {
+    if (req.method === 'POST') return renewRequest(req, res);
     return send(res, 405, '{"error":"POST only"}');
   }
 
@@ -417,7 +544,13 @@ http.createServer((req, res) => {
       pending.delete(m[1]);
       if (!v || v.exp <= Date.now()) { console.log('pair: dead link claimed'); return send(res, 410, '{"error":"expired"}'); }
       console.log('pair: link used');
-      return send(res, 200, JSON.stringify({ frag: Buffer.from(JSON.stringify({ o: v.o, s: v.s })).toString('base64url') }));
+      const frag = JSON.stringify({ frag: Buffer.from(JSON.stringify({ o: v.o, s: v.s })).toString('base64url') });
+      // and a renewal key, so the phone can renew its sign-in from this PC (above)
+      return void mintRenewKey(v.o).catch(() => '').then((cookie) => {
+        res.writeHead(200, Object.assign({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' },
+          cookie ? { 'Set-Cookie': cookie } : {}));
+        res.end(frag);
+      });
     }
   }
 
