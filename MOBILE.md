@@ -166,8 +166,24 @@ silently shipping a stale bridge.
 
 ## Signing in on the phone (proxy)
 
-SoundCloud's own sign-in can't finish through the proxy, so the desktop app hands
-its session over: Settings → Phone → **Show code**. On the phone, **Sign in → Scan
+SoundCloud's own sign-in can't finish through the proxy (checked Dec 5): its
+sign-in page (`secure.soundcloud.com/web-auth`, embedded in an iframe) loads fine
+through `secure.sc.holdonquietly.com`, and it asks with SoundCloud's own registered
+return address, `https://soundcloud.com/signin/callback`. But once the password is
+in, its own code moves the iframe there (`safeRedirect` → `window.location.href`),
+to the real soundcloud.com, outside the proxy, where the code is exchanged and the
+cookies land on soundcloud.com. A page can't intercept that, and a proxy address
+as the return address isn't on SoundCloud's list. Catching it would mean rewriting
+SoundCloud's minified sign-in code on the way through (breaks on their next build),
+and it would put people's SoundCloud passwords through this server.
+
+**Since SoundCloud's JWT sign-ins (Dec 2026) both ways below last about a day:** a
+JWT sign-in lasts 24 h and SoundCloud renews it with an HttpOnly
+`oauth_refresh_token` cookie, which the code and the bookmark don't carry (the
+bookmark can't read it, and copying it would likely knock the PC out: SoundCloud
+issues a new one on each renewal). See GUIDE §5 (pair server).
+
+So the desktop app hands its session over: Settings → Phone → **Show code**. On the phone, **Sign in → Scan
 the code** reads it with the page's own camera (getUserMedia, then jsQR from
 jsDelivr, pinned with an integrity hash; the native BarcodeDetector where a
 browser has one). It signs in the same Safari tab or Home Screen web app you're
