@@ -872,6 +872,48 @@ iframe.webiEmbeddedModuleIframe, iframe[class*="webiIframe"], .webiIframeV2Layou
     justify-content: flex-start !important; align-items: center !important; gap: 10px !important;
     margin: 12px 0 0 !important; text-align: left !important;
   }
+  /* (the desktop page shifts the title 10px down, onto the artist here) */
+  html.hoq-mobile .fullHero .soundTitle__title { top: 0 !important; }
+  html.hoq-mobile .fullHero .soundTitle__usernameHeroContainer { margin: 0 !important; }
+  /* A playlist's "11 tracks, 54:07": a round badge laid over the artwork on the desktop,
+     over the tag here. One line of its own. */
+  html.hoq-mobile .fullHero__tracksSummary {
+    position: relative !important; inset: auto !important;   /* relative: above the artwork's backdrop */
+    width: auto !important; height: auto !important; margin: 12px 0 0 !important;
+  }
+  html.hoq-mobile .fullHero__tracksSummary .playlistTrackCount { width: auto !important; height: auto !important; }
+  html.hoq-mobile .fullHero__tracksSummary .genericTrackCount {
+    display: flex !important; align-items: baseline !important; gap: 6px !important; width: auto !important; height: auto !important;
+    padding: 0 !important; border-radius: 0 !important; background: none !important; text-align: left !important;
+    color: #c9c9d2 !important; -webkit-text-fill-color: #c9c9d2 !important;   /* (its accent is painted by the background) */
+  }
+  html.hoq-mobile .fullHero__tracksSummary .genericTrackCount > * { margin: 0 !important; color: inherit !important; -webkit-text-fill-color: currentColor !important; font-size: 13px !important; line-height: 18px !important; }
+  /* (and no room kept for a waveform until one of its songs plays) */
+  html.hoq-mobile .fullHero.m-showTracksSummary .fullHero__playerArea { display: none !important; }
+  /* A removed track's page: its box is 580px of fixed columns, and the message ran off
+     the screen. */
+  html.hoq-mobile .missingListenHero { height: auto !important; margin: 0 !important; padding: 0 !important; }
+  html.hoq-mobile .missingListenHero .backgroundGradient,
+  html.hoq-mobile .missingListenHero__titleArea { display: none !important; }   /* an empty wash and a dead play button */
+  html.hoq-mobile .missingListenHero__foreground,
+  html.hoq-mobile .missingListenHero__playerArea {
+    position: static !important; width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important;
+  }
+  html.hoq-mobile .missingListenHero__foreground { padding: 14px 0 !important; }
+  html.hoq-mobile .missingListenHero__blocked { flex: 1 1 auto !important; min-width: 0 !important; }
+  html.hoq-mobile .blockedTrack { height: auto !important; padding: 14px !important; border-radius: 12px !important; box-sizing: border-box !important; }
+  html.hoq-mobile .blockedTrackMessage { flex-wrap: wrap !important; width: 100% !important; line-height: 1.4 !important; }
+  /* Share: the five logos on one line, the link on its own, then its two options;
+     Embed's height choice ran off the side. */
+  html.hoq-mobile .socialButtonsPanel ul { display: flex !important; justify-content: space-between !important; }
+  html.hoq-mobile .socialButtonsPanel__shareButton { margin: 0 !important; }
+  html.hoq-mobile .shareLink { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 12px 8px !important; }
+  html.hoq-mobile .shareLink__field { flex: 1 1 100% !important; order: 1; min-width: 0 !important; margin: 0 !important; box-sizing: border-box !important; }
+  html.hoq-mobile .shareLink__from { order: 2; margin: 0 !important; }
+  html.hoq-mobile .shareLink__fromField { order: 3; flex: none !important; width: 74px !important; margin: 0 !important; box-sizing: border-box !important; }
+  html.hoq-mobile .shareLink__shortenLink { order: 4; margin: 0 0 0 auto !important; }
+  html.hoq-mobile .widgetCustomization__options { flex-wrap: wrap !important; gap: 12px !important; }
+  html.hoq-mobile .widgetCustomization__options .widgetCustomization__label { margin-left: 0 !important; }
   html.hoq-mobile .fullHero__uploadTime { order: 2; display: inline-block !important; text-align: left !important; }
   html.hoq-mobile .fullHero__playerArea, html.hoq-mobile .fullHero__waveform {
     width: 100% !important; position: static !important; float: none !important; min-height: 0 !important;
@@ -1189,10 +1231,13 @@ html.hoq-anon .header__moreButton { display: none !important; }
 html.hoq-anon .header__loginMenu,
 html.hoq-anon .loginButton,
 html.hoq-anon .signupButton { display: none !important; }
+/* "Follow X and others on SoundCloud": a box whose only way in is SoundCloud's sign-in. */
+html.hoq-anon .listenLogin { display: none !important; }
 /* The auth modal and whatever backdrop carries it. */
 html.hoq-anon div:has(> iframe[src*='web-auth']),
 html.hoq-anon div:has(> iframe[src*='one-tap']),
-html.hoq-anon .modal, html.hoq-anon .modal__modal,
+/* (not Share: signed out, its button did nothing) */
+html.hoq-anon .modal:not(:has(.sharePanel)), html.hoq-anon .modal__modal:not(:has(.sharePanel)),
 html.hoq-anon [class*='authModal' i],
 html.hoq-anon .g-modal-overlay { display: none !important; }
 html.hoq-anon body { overflow: auto !important; }
