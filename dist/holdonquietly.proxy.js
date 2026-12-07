@@ -5355,6 +5355,15 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'v1.6.52', title: 'v1.6.52: links, pop-ups and a cleaner theme', when: 'Dec 6, 2026', items: [
+    ['fix', 'pc', 'Links to other sites (an artist’s page, Buy, a share button) open in your browser. They used to load over SoundCloud and stop the song.'],
+    ['fix', 'pc', 'Continue with Google opens Google’s sign-in window. It used to leave a blank app.'],
+    ['fix', '', 'Pop-ups dim the page instead of covering it in a white haze, Share is one clean panel, and our Discord button no longer sits on Add to playlist.'],
+    ['fix', '', 'White, black and grey boxes and leftover orange across SoundCloud’s pages follow your theme: buttons, the feed note, empty Library places, the Likes and Following headers, long descriptions, removed songs.'],
+    ['fix', 'phone', 'Share works when you’re signed out.'],
+    ['fix', 'phone', 'Your picture fills its ring in the top bar, playlist pages no longer print the track count over the tag, and the message on a removed song fits the screen.'],
+    ['new', 'phone', 'A phone signed in with the code from your PC renews its sign-in from that PC. Already signed in? Scan the code once more to turn it on.'],
+  ] },
   { id: 'v1.6.51', title: 'v1.6.51: lyrics, mix tracklists, Fresh from favorites', when: 'Dec 5, 2026', items: [
     ['new', 'pc', 'Lyrics: a mic button by the player shows the song’s lyrics, the line that’s on lit up when they’re timed (from LRCLIB, an open lyrics site). Off unless you switch it on (Settings → Desktop).'],
     ['new', 'pc', 'Mix tracklists: a long mix that lists its songs with times in its description shows the one that’s on above the player, with previous, next and the whole list, and on Discord. It can also scrobble those songs instead of the mix. Off unless you switch it on (Settings → Desktop).'],
