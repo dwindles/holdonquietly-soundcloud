@@ -541,24 +541,17 @@ class Program
         //   - OAuth sign-in popups (Google, Facebook, Apple, SoundCloud's own
         //     secure host) MUST open in-app in a WebView2 that shares this cookie
         //     store, or the login can't complete.
-        //   - Everything else (Artist Studio, "Get unlimited uploads", Insights
-        //     links, etc.) was also opening as a stray popup window. Those should
-        //     just navigate the MAIN window instead.
+        //   - SoundCloud's own pages (Artist Studio, "Get unlimited uploads", Insights
+        //     links, etc.) were also opening as a stray popup window. Those just
+        //     navigate the MAIN window instead.
+        //   - Any other site (an artist's links, Buy, a share button) opens in the
+        //     default browser: in this window it took SoundCloud's place and stopped
+        //     the song (Dec 6; YouTube already did this).
         core.NewWindowRequested += async (s, e) =>
         {
             e.Handled = true;
 
             if (IsGoAd(e.Uri)) { GoAdBlocked(e.Uri); return; }
-
-            // YouTube's player (Go+ songs from YouTube) links out to youtube.com:
-            // that opens in the default browser. Navigating this window there
-            // would leave SoundCloud, and the song, behind.
-            if (IsYouTube(e.Uri))
-            {
-                if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var yu) && (yu.Scheme == Uri.UriSchemeHttps || yu.Scheme == Uri.UriSchemeHttp))
-                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(yu.AbsoluteUri) { UseShellExecute = true }); } catch { }
-                return;
-            }
 
             bool isAuth = IsSignInUrl(e.Uri);
             // SoundCloud's sign-in opens the Google window blank and only then sends
@@ -568,17 +561,18 @@ class Program
             // the sign-in frame is a sign-in window. A blank one from anywhere else
             // gets a window too, and the first page it goes to decides (below).
             bool blank = IsBlankUrl(e.Uri);
-            if (blank && !isAuth)
+            if (!isAuth && (blank || IsFacebook(e.Uri)))
             {
                 string from = "";
                 try { from = e.OriginalSourceFrameInfo?.Source ?? ""; } catch { }
                 isAuth = IsSignInUrl(from);
             }
 
-            // Non-auth link: navigate the main window, no popup.
+            // Non-auth link: the default browser, or the main window; no popup.
             if (!isAuth && !blank)
             {
-                try { core.Navigate(e.Uri); } catch { }
+                if (IsOutside(e.Uri)) OpenInBrowser(e.Uri);
+                else try { core.Navigate(e.Uri); } catch { }
                 return;
             }
 
@@ -606,8 +600,8 @@ class Program
                 if (!isAuth)
                 {
                     // A blank window from outside the sign-in: a sign-in stays in it;
-                    // anything else was a plain link after all, and loads in the main
-                    // window like every other link (YouTube in the browser).
+                    // anything else was a plain link after all, and goes where every
+                    // other link goes.
                     bool decided = false;
                     pwv.CoreWebView2.NavigationStarting += (a, b) =>
                     {
@@ -620,7 +614,7 @@ class Program
                         {
                             try { popup.Close(); } catch { }
                             if (IsGoAd(uri)) GoAdBlocked(uri);
-                            else if (IsYouTube(uri)) { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true }); } catch { } }
+                            else if (IsOutside(uri)) OpenInBrowser(uri);
                             else try { core.Navigate(uri); } catch { }
                         }));
                     };
@@ -721,16 +715,30 @@ class Program
     static bool IsSignInUrl(string url)
     {
         string h = HostOf(url).ToLowerInvariant();
-        return h.Contains("accounts.google") || h.Contains("appleid") || h.Contains("facebook.com")
-            || h.Contains("secure.soundcloud") || h.Contains("api-auth.soundcloud") || h.Contains("oauth");
+        if (h.Contains("accounts.google") || h.Contains("appleid")
+            || h.Contains("secure.soundcloud") || h.Contains("api-auth.soundcloud") || h.Contains("oauth")) return true;
+        // Facebook's sign-in only: an artist's Facebook page is a link like any other
+        // (it opened in the little sign-in window).
+        return IsFacebook(url) && System.Text.RegularExpressions.Regex.IsMatch(new Uri(url).AbsolutePath, @"^/(v[0-9.]+/)?(dialog/oauth|login|oauth)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    }
+    static bool IsFacebook(string url) { string h = HostOf(url).ToLowerInvariant(); return h == "facebook.com" || h.EndsWith(".facebook.com"); }
+    // A web page that isn't SoundCloud's.
+    static bool IsOutside(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttps && u.Scheme != Uri.UriSchemeHttp)) return false;
+        string h = u.Host.ToLowerInvariant();
+        return !(h == "soundcloud.com" || h.EndsWith(".soundcloud.com") || h == "sndcdn.com" || h.EndsWith(".sndcdn.com")
+              || h == "soundcloud.cloud" || h.EndsWith(".soundcloud.cloud"));
+    }
+    // Web links only: anything else would be handed to the shell as a program or file.
+    // A test copy only logs it, so a check never opens tabs in the owner's browser.
+    static void OpenInBrowser(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttps && u.Scheme != Uri.UriSchemeHttp)) return;
+        if (IsTestCopy) { Log("browser: would open " + u.Host + u.AbsolutePath); return; }
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); } catch { }
     }
     static bool IsBlankUrl(string url) => string.IsNullOrEmpty(url) || url.StartsWith("about:", StringComparison.OrdinalIgnoreCase);
-    static bool IsYouTube(string url)
-    {
-        string h = HostOf(url).ToLowerInvariant();
-        return h == "youtu.be" || h == "youtube.com" || h.EndsWith(".youtube.com", StringComparison.Ordinal)
-            || h == "youtube-nocookie.com" || h.EndsWith(".youtube-nocookie.com", StringComparison.Ordinal);
-    }
     // SoundCloud's Go+ sales / checkout page. Pressing play on a track only Go+ can
     // play opens it, and every new window here becomes a page load in the main
     // window: the sales page replaced SoundCloud (and the music). It never loads;
@@ -2093,9 +2101,7 @@ class Program
         if (m != null && m.StartsWith("cover:")) { await HandleCover(m.Substring(6)); return; }
         if (m != null && m.StartsWith("open:"))
         {
-            // Web links only: anything else here would be handed to the shell as a program or file.
-            if (Uri.TryCreate(m.Substring(5), UriKind.Absolute, out var ou) && (ou.Scheme == Uri.UriSchemeHttps || ou.Scheme == Uri.UriSchemeHttp))
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ou.AbsoluteUri) { UseShellExecute = true }); } catch { }
+            OpenInBrowser(m.Substring(5));
             return;
         }
         if (m != null && m.StartsWith("saveimg:")) { await SaveImage(m.Substring(8)); return; }
