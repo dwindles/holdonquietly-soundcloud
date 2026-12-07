@@ -545,7 +545,7 @@ models have). If any of it can't be found, the song's page opens instead.
      - `html.hoq-yt-solo` lays the song over the bar's song slot.
      - At the end, `hoqGoNextBtn` presses the next play button in the list.
 6. **Open links outside.** NewWindowRequested sends youtube.com links to the
-   default browser.
+   default browser, like every site that isn't SoundCloud's (§7).
 
 ---
 
@@ -827,7 +827,7 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
 - **The install folder's name is a hidden left-to-right mark.** PowerShell file
   cmdlets trim it, so use .NET calls with a `\\?\` path.
 - **Permission grants stick.** WebView2 saves what the host allows in the profile,
-  and links open other sites in the main window. Only soundcloud.com gets the
+  and other sites used to open in the main window. Only soundcloud.com gets the
   microphone (to unlock device names); mic grants older builds gave other sites are
   reset at startup.
 - **The host can't reach the page at startup.** WebView2 begins on a blank document,
@@ -886,7 +886,21 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   Google never opened. Now a blank window from a sign-in frame
   (`OriginalSourceFrameInfo`) is a sign-in window. A blank one from anywhere else
   gets a window too, and the first page it goes to decides: a sign-in page
-  (`IsSignInUrl`) stays in it, anything else loads in the main window.
+  (`IsSignInUrl`) stays in it, anything else goes where a plain link goes.
+- **Where a new window goes** (NewWindowRequested): a sign-in gets its own window, a
+  SoundCloud page loads in the main window, any other site opens in the default
+  browser (`IsOutside`, `OpenInBrowser`; a test copy only logs `browser: would
+  open …`). Until Dec 6 other sites loaded in the main window, which took
+  SoundCloud's place and stopped the song. facebook.com is both a sign-in and a
+  place artists link to: only its sign-in paths count (`/dialog/oauth`, `/login`).
+- **A clean colour audit isn't a look at the page.** It flags orange, light boxes
+  and dark text, and passed a black slab over the cover background, text off the
+  screen, a dialog inside a dialog and a button of ours on top of SoundCloud's.
+  After a sweep, look at the screenshots, with the cover background on.
+- **SoundCloud's dark surfaces are opaque** (#121212, #303030). On the cover
+  background they're slabs: give a surface a tint, and a fade a `mask-image`.
+- **`html.hoq-anon .modal` hides every dialog** on the signed-out phone site (it's
+  there for SoundCloud's sign-in prompts). Share has its own exception.
 - **Closing a WPF window doesn't end the WebView2 in it.** Every sign-in window
   left its page running, hidden, until the app quit; `popup.Closed` disposes it.
 

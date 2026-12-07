@@ -903,7 +903,9 @@ const BASE_CSS = `
      never styled. Here they are SoundCloud's own dark set, with its orange and its
      link blue on our accent and primary buttons in the accent (generated Dec 5 from
      its stylesheet: only the tokens its rules use whose light and dark values differ).
-     Specific rules here still win: these only decide what nothing else styles. */
+     Specific rules here still win: these only decide what nothing else styles.
+     Secondary and tertiary buttons are a light tint, not its flat #303030 / #121212:
+     those were grey and black slabs on the cover background (Dec 6). */
   /* our Library tabs (Friends' likes, Fresh drops) stay on one line */
   .collectionNav .hoq-fl-tab .g-tabs-link { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
   html:root, html .theme-light, html .theme-dark {
@@ -937,33 +939,33 @@ const BASE_CSS = `
     --button-primary-loading-icon-color: #fff;
     --button-primary-active-background-color: color-mix(in srgb, var(--sc-accent) 85%, #000);
     --button-primary-active-font-color: #fff;
-    --button-secondary-background-color: #303030;
+    --button-secondary-background-color: rgba(255,255,255,0.1);
     --button-secondary-font-color: #fff;
     --button-secondary-hover-font-color: hsla(0,0%,100%,0.4);
-    --button-secondary-disabled-background-color: #303030;
+    --button-secondary-disabled-background-color: rgba(255,255,255,0.1);
     --button-secondary-disabled-font-color: #fff;
-    --button-secondary-selected-background-color: #303030;
+    --button-secondary-selected-background-color: rgba(255,255,255,0.1);
     --button-secondary-selected-font-color: var(--sc-accent);
     --button-secondary-selected-hover-font-color: color-mix(in srgb, var(--sc-accent) 40%, transparent);
-    --button-secondary-selected-active-background-color: #303030;
+    --button-secondary-selected-active-background-color: rgba(255,255,255,0.1);
     --button-secondary-selected-active-font-color: var(--sc-accent);
-    --button-secondary-loading-background-color: #303030;
+    --button-secondary-loading-background-color: rgba(255,255,255,0.1);
     --button-secondary-loading-font-color: hsla(0,0%,100%,0.6);
     --button-secondary-loading-icon-color: #fff;
-    --button-secondary-active-background-color: #303030;
+    --button-secondary-active-background-color: rgba(255,255,255,0.1);
     --button-secondary-active-font-color: #fff;
     --button-tertiary-hover-font-color: hsla(0,0%,100%,0.4);
-    --button-tertiary-disabled-background-color: #121212;
+    --button-tertiary-disabled-background-color: rgba(255,255,255,0.05);
     --button-tertiary-disabled-font-color: #fff;
-    --button-tertiary-selected-background-color: #121212;
+    --button-tertiary-selected-background-color: rgba(255,255,255,0.05);
     --button-tertiary-selected-font-color: var(--sc-accent);
     --button-tertiary-selected-hover-font-color: color-mix(in srgb, var(--sc-accent) 40%, transparent);
-    --button-tertiary-selected-active-background-color: #121212;
+    --button-tertiary-selected-active-background-color: rgba(255,255,255,0.05);
     --button-tertiary-selected-active-font-color: var(--sc-accent);
-    --button-tertiary-loading-background-color: #121212;
+    --button-tertiary-loading-background-color: rgba(255,255,255,0.05);
     --button-tertiary-loading-font-color: hsla(0,0%,100%,0.6);
     --button-tertiary-loading-icon-color: #fff;
-    --button-tertiary-active-background-color: #121212;
+    --button-tertiary-active-background-color: rgba(255,255,255,0.05);
     --button-tertiary-active-font-color: #fff;
     --link-standard-color: var(--sc-accent);
     --link-standard-focus-box-shadow: 0 0 0 2px var(--sc-accent);
@@ -1177,6 +1179,22 @@ const BASE_CSS = `
     border: 1px solid color-mix(in srgb, var(--sc-accent, #ff5500) 30%, rgba(255,255,255,0.09)) !important;
     border-radius: 10px !important;
     backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  }
+  /* Flat black or grey on the cover background (signed-in pass, Dec 6). */
+  /* the empty places in a Library row */
+  .badgeList__item [class*="Placeholder"]::before { background: rgba(255,255,255,0.05) !important; border-radius: 12px !important; }
+  /* Likes / Following / Followers of someone: the header stays put while the list scrolls
+     under it, so it's glass, not clear */
+  .l-fixed-top-one-column > .l-top {
+    background: rgba(16,16,20,0.55) !important;
+    backdrop-filter: blur(24px) saturate(1.3) !important; -webkit-backdrop-filter: blur(24px) saturate(1.3) !important;
+    border-radius: 0 0 14px 14px !important;
+  }
+  .noConversations__writeOne { background: none !important; }
+  /* a long description fades out by itself instead of under a black strip */
+  .truncatedAudioInfo__wrapper::after { display: none !important; }
+  .truncatedAudioInfo.m-collapsed.m-overflow .truncatedAudioInfo__wrapper {
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), transparent); mask-image: linear-gradient(#000 calc(100% - 44px), transparent);
   }
   /* "This is your feed" and its like (Stream's intro note): a flat grey slab */
   .featureHeader {
@@ -3576,6 +3594,13 @@ const MUI_CSS = `
      it on the root lets #sc-bg show through; re-declaring it on <body> keeps
      form controls and scrollbars dark, since that only needs an ancestor. */
   html.hoq-webi { color-scheme: normal !important; }
+  /* Insights with nothing uploaded: a black square behind the round Upload button. */
+  html.hoq-webi .MuiBox-root:has(> a.MuiButton-outlined.MuiButton-fullWidth:only-child) { background: transparent !important; }
+  /* A removed track: the same panel as a real one, but SoundCloud gives it no "Track
+     header" to find it by. Its dead play button is the way to it. */
+  html.hoq-webi .MuiStack-root:has(> .MuiStack-root > .MuiStack-root > .MuiStack-root > .MuiStack-root > button.MuiButton-contained.Mui-disabled) {
+    background: rgba(16,16,20,0.45) !important; border: 1px solid rgba(255,255,255,0.08) !important;
+  }
   html.hoq-webi body { color-scheme: dark; }
 
 
