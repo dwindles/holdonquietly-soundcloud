@@ -310,7 +310,8 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
 - **Settings → Windows** (all off): start with Windows (HKCU Run, `--tray`, its path put
   right when the exe has moved), song progress on the taskbar icon, pause on lock, pause
   when the output in use disconnects (`hoqWatchOutputs`; a jack that isn't a device of
-  its own can't be told apart), and your own shortcuts (`RegisterHotKey`, host side).
+  its own can't be told apart), and your own shortcuts (`RegisterHotKey`, host side), with a number pad preset
+  (Alt + 5 plays, 4/6 back and on, 8/2 volume, 0 like, 3 compact, 9 show or hide; Num Lock on).
 - **Song pop-up** (Settings → Desktop, off by default): a small cover-and-title card
   in the corner of whatever screen you're on when the song changes. It never takes
   focus and clicks go through it. There's a Preview button. (The Desktop section

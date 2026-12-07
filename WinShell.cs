@@ -438,6 +438,9 @@ partial class Program
 
     // ---- your own shortcuts (Settings → Windows, off) ----
     static readonly string[] KeyActions = { "playpause", "next", "prev", "like", "mini", "showhide", "volup", "voldown" };
+    // The number pad as a remote, with Alt: 4 and 6 are back and on, 8 and 2 louder and
+    // quieter, 5 in the middle plays. (The page has the same list: HOQ_KEY_NUMPAD.)
+    static readonly (string a, int n)[] NumpadPreset = { ("playpause", 5), ("next", 6), ("prev", 4), ("like", 0), ("mini", 3), ("showhide", 9), ("volup", 8), ("voldown", 2) };
     const int HK_OWN = 0xB100;
     static readonly Dictionary<string, bool> keyOk = new();
     static void ApplyKeys(bool capturing = false)
@@ -515,6 +518,11 @@ partial class Program
         if (m == "startup:1" || m == "startup:0") { SetStartWithWindows(m.EndsWith("1")); SendSys(); return; }
         if (m == "keys:1" || m == "keys:0") { wd.KeysOn = m.EndsWith("1"); ApplyKeys(); SaveWinSoon(); SendSys(); return; }
         if (m == "keys:capture:1" || m == "keys:capture:0") { ApplyKeys(m.EndsWith("1")); if (m.EndsWith("0")) SendSys(); return; }   // so the keys pressed reach the page
+        if (m == "keys:preset:numpad")
+        {
+            wd.Keys = NumpadPreset.ToDictionary(k => k.a, k => new WinKey { Mods = 1 /* Alt */, Vk = 0x60 + k.n, Label = "Alt + Num " + k.n });
+            ApplyKeys(); SaveWinSoon(); SendSys(); return;
+        }
         if (m.StartsWith("keys:clear:")) { wd.Keys.Remove(m.Substring(11)); ApplyKeys(); SaveWinSoon(); SendSys(); return; }
         if (m.StartsWith("keys:set:"))
         {

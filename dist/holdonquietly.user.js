@@ -6094,12 +6094,15 @@ function ensureDiscordPanel() {
       #hoq-discord .hoq-keys[hidden] { display: none; }
       #hoq-discord .hoq-key { display: flex; align-items: center; gap: 8px; min-height: 40px; min-width: 0; color: #d9d9de; font-size: 13px; }
       #hoq-discord .hoq-key > span { flex: 1; min-width: 0; }
-      #hoq-discord .hoq-key button { height: 30px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 600;
+      #hoq-discord .hoq-key-pre { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; margin-top: 8px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06); }
+      #hoq-discord .hoq-key-pre span { color: #a2a2aa; font-size: 12px; line-height: 17px; }
+      #hoq-discord .hoq-key-pre button { flex: none; }
+      #hoq-discord .hoq-key button, #hoq-discord .hoq-key-pre button { height: 30px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 600;
         border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: #c9c9d2; white-space: nowrap; }
-      #hoq-discord .hoq-key button:hover { background: rgba(255,255,255,0.1); color: #fff; }
+      #hoq-discord .hoq-key button:hover, #hoq-discord .hoq-key-pre button:hover { background: rgba(255,255,255,0.1); color: #fff; }
       #hoq-discord .hoq-key .is-set { color: #fff; }
       #hoq-discord .hoq-key .is-bad { color: #ffb4a8; border-color: rgba(255,120,100,0.45); }
-      #hoq-discord .hoq-key .is-rec { color: #fff; border-color: var(--sc-accent,#ff5500); background: color-mix(in srgb, var(--sc-accent,#ff5500) 18%, transparent); }
+      #hoq-discord .hoq-key .is-rec, #hoq-discord .hoq-key-pre .is-rec { color: #fff; border-color: var(--sc-accent,#ff5500); background: color-mix(in srgb, var(--sc-accent,#ff5500) 18%, transparent); }
       #hoq-discord .hoq-key .hoq-key-x { width: 30px; padding: 0; }
       #hoq-discord .hoq-keys p { grid-column: 1 / -1; margin: 6px 0 0; color: #8a8a8c; font-size: 12px; line-height: 17px; }
       /* Discord webhook */
@@ -8411,7 +8414,9 @@ function hoqWinStart() {
 
 // Settings → Windows. Starting with Windows and the shortcuts live in the host (they're
 // this PC's); the rest are switches here.
-const HOQ_KEY_NAMES = [['playpause', 'Play / pause'], ['next', 'Next song'], ['prev', 'Previous song'], ['like', 'Like this song'], ['mini', 'Compact player'], ['showhide', 'Show or hide the app'], ['volup', 'Volume up'], ['voldown', 'Volume down']];
+const HOQ_KEY_NAMES = [['playpause', 'Play / pause'], ['next', 'Next song'], ['prev', 'Previous song'], ['like', 'Like this song'], ['mini', 'Compact player'], ['showhide', 'Show / hide app'], ['volup', 'Volume up'], ['voldown', 'Volume down']];
+// the preset: the number pad as a remote (WinShell.cs, NumpadPreset)
+const HOQ_KEY_NUMPAD = { playpause: 5, next: 6, prev: 4, like: 0, mini: 3, showhide: 9, volup: 8, voldown: 2 };
 function hoqKeyLabel(e) {
   const c = e.code || '';
   const k = /^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : /^F\d{1,2}$/.test(c) ? c : /^Numpad/.test(c) ? 'Num ' + c.slice(6)
@@ -8426,7 +8431,7 @@ function setupWinSettings(sec) {
   const up = sec.querySelector('[data-sys="startup"]'), on = sec.querySelector('[data-sys="keys"]'), box = sec.querySelector('.hoq-keys');
   up.addEventListener('change', () => scPost('sys:startup:' + (up.checked ? '1' : '0')));
   on.addEventListener('change', () => { box.hidden = !on.checked; scPost('sys:keys:' + (on.checked ? '1' : '0')); });
-  let st = { keys: {} }, rec = '', note = '';
+  let st = { keys: {} }, rec = '', note = '', sure = false;
   const draw = () => {
     box.innerHTML = HOQ_KEY_NAMES.map(([a, n]) => {
       const k = st.keys[a];
@@ -8434,8 +8439,14 @@ function setupWinSettings(sec) {
       const txt = rec === a ? 'Press the keys…' : k ? k.label : 'Set';
       return '<div class="hoq-key"><span>' + n + '</span><button type="button" data-set="' + a + '" class="' + cls + '"' + (k && !k.ok ? ' title="Windows or another app already uses these keys"' : '') + '>' + hoqEsc(txt) + '</button>' +
         (k && rec !== a ? '<button type="button" class="hoq-key-x" data-clear="' + a + '" title="Remove" aria-label="Remove">×</button>' : '') + '</div>';
-    }).join('') + '<p>' + hoqEsc(note || (Object.values(st.keys).some((k) => !k.ok) ? 'The ones in red are already used by Windows or another app. Pick other keys for them.' : 'Use Ctrl, Alt or the Windows key with another key, or a function key by itself. Esc cancels.')) + '</p>';
+    }).join('') + preset() + '<p>' + hoqEsc(note || (Object.values(st.keys).some((k) => !k.ok) ? 'The ones in red are already used by Windows or another app. Pick other keys for them.' : 'Use Ctrl, Alt or the Windows key with another key, or a function key by itself. Esc cancels.')) + '</p>';
   };
+  // Offered until it's what you have. With keys of your own set, it asks before replacing them.
+  function preset() {
+    if (HOQ_KEY_NAMES.every(([a]) => st.keys[a] && st.keys[a].label === 'Alt + Num ' + HOQ_KEY_NUMPAD[a])) return '';
+    return '<div class="hoq-key-pre"><button type="button" data-preset="numpad"' + (sure ? ' class="is-rec"' : '') + '>' + (sure ? 'Replace my keys?' : 'Use the number pad') + '</button>' +
+      '<span>Hold Alt and the number pad is a remote: 5 plays, 4 and 6 go back and on, 8 and 2 are the volume, 0 likes, 3 is the compact player, 9 shows or hides the app. Num Lock has to be on.</span></div>';
+  }
   const stop = () => { if (!rec) return; rec = ''; window.removeEventListener('keydown', key, true); scPost('sys:keys:capture:0'); draw(); };
   const key = (e) => {
     e.preventDefault(); e.stopImmediatePropagation();
@@ -8449,6 +8460,12 @@ function setupWinSettings(sec) {
   };
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.preset) {
+      stop();
+      if (!sure && Object.keys(st.keys).length) { sure = true; draw(); setTimeout(() => { if (sure) { sure = false; if (!rec) draw(); } }, 5000); return; }
+      sure = false; scPost('sys:keys:preset:numpad'); return;
+    }
+    sure = false;
     if (b.dataset.clear) { scPost('sys:keys:clear:' + b.dataset.clear); return; }
     if (rec === b.dataset.set) { stop(); return; }
     if (!rec) { window.addEventListener('keydown', key, true); scPost('sys:keys:capture:1'); }
