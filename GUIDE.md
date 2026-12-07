@@ -155,12 +155,14 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   - **Lyrics:** a line you remember → Genius's site search names the song (fetched
     by the host through the WebView's own network stack, see §7) → its best
     SoundCloud upload is found the same way.
-- **Fresh from favorites** (a Library tab next to Friends' likes, PC only): what
+- **Fresh** (a Library tab next to Friends, PC only; "Fresh from favorites" until v1.6.52): what
   your 20 most-played artists (this app's counts, last 30 days, all time if thin)
   posted in the last 60 days that you haven't liked or played, newest first. The
   artists are found among the people you follow and the uploaders of your likes,
   else by a search for that exact name. Kept a week (`hoqFrCache`). It shares
-  Friends' likes' view and player (`_flKind`, `hoqFlList`, `hoqFlClick`).
+  Friends' view and player (`_flKind`, `hoqFlList`, `hoqFlRender`, `hoqFlItems`, `hoqFlClick`).
+  **Friends** ("Friends' likes" until v1.6.52) and Fresh are drawn after SoundCloud's own Likes
+  page, measured off it: covers five across, its heading, view switch (`hoqFlView`) and Filter.
 - **Notifications / messages / "…" menu:** same card style as the other menus.
   The "…" menu scrolls instead of running off small windows.
 

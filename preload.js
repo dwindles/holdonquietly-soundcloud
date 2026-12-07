@@ -906,7 +906,7 @@ const BASE_CSS = `
      Specific rules here still win: these only decide what nothing else styles.
      Secondary and tertiary buttons are a light tint, not its flat #303030 / #121212:
      those were grey and black slabs on the cover background (Dec 6). */
-  /* our Library tabs (Friends' likes, Fresh drops) stay on one line */
+  /* our Library tabs (Friends, Fresh) stay on one line */
   .collectionNav .hoq-fl-tab .g-tabs-link { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
   html:root, html .theme-light, html .theme-dark {
 --surface-color: #121212;
@@ -8620,7 +8620,7 @@ function hoqLikesTools() {
 let _fl = { state: 'idle', items: [] }, _flPath = '', _flWasActive = null;
 // Two lists share this view and its player: Friends' likes ('likes') and Fresh from
 // favorites ('fresh', hoqFrLoad below).
-let _flKind = 'likes';
+let _flKind = 'likes', _flFilter = '';
 const hoqFlList = () => (_flKind === 'fresh' ? _fr : _fl);
 function hoqFlTab() {
   const nav = document.querySelector('.l-nav .collectionNav');
@@ -8638,10 +8638,9 @@ function hoqFlTab() {
     return li;
   };
   const likes = nav.querySelector('.networkTabs__likes');
-  const fl = tab('', 'Friends’ likes', 'sparkle', 'likes');
+  const fl = tab('', 'Friends', 'sparkle', 'likes');
   nav.insertBefore(fl, likes ? likes.nextSibling : null);
-  // (a short name: "Fresh from favorites" wrapped onto two lines in the narrow nav)
-  nav.insertBefore(tab(' hoq-fr-tab', 'Fresh drops', 'music', 'fresh'), fl.nextSibling);
+  nav.insertBefore(tab(' hoq-fr-tab', 'Fresh', 'music', 'fresh'), fl.nextSibling);
   // any other tab leaves it (Overview doesn't change the page address, so watch the clicks)
   nav.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a && !a.closest('.hoq-fl-tab')) hoqFlClose(); }, true);
 }
@@ -8650,30 +8649,88 @@ function hoqFlOpen(kind) {
   if (!main) return;
   _flKind = kind === 'fresh' ? 'fresh' : 'likes';
   _flPath = location.pathname;
+  _flFilter = '';
   if (!document.getElementById('hoq-fl-style')) {
     const st = document.createElement('style');
     st.id = 'hoq-fl-style';
-    st.textContent =
-      'html.hoq-fl-on .l-collection .l-main > :not(#hoq-fl){display:none!important}' +
-      '#hoq-fl{padding:4px 0 40px;font-family:Inter,-apple-system,"Segoe UI",Arial,sans-serif;color:#e8e8ec}' +
-      '#hoq-fl .hd{display:flex;align-items:flex-end;gap:16px;margin-bottom:16px}#hoq-fl .hd>div{flex:1;min-width:0}' +
-      '#hoq-fl h2{margin:0 0 4px;font-size:24px;font-weight:800;color:#fff;letter-spacing:-.2px}#hoq-fl .hd p{margin:0;color:#a3a3ab;font-size:13px}' +
-      '#hoq-fl .bt{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px;border:0;border-radius:99px;cursor:pointer;flex:none;' +
-      'font:600 13px Inter,-apple-system,"Segoe UI",Arial,sans-serif;background:rgba(255,255,255,0.09);color:#f1f1f3}#hoq-fl .bt:hover{background:rgba(255,255,255,0.15)}' +
-      '#hoq-fl .bt.is-main{background:var(--sc-accent,#ff5500);color:#fff}#hoq-fl .bt svg{width:15px;height:15px}' +
-      '#hoq-fl .msg{padding:40px 0;color:#a3a3ab;font-size:14px}' +
-      '#hoq-fl .row{display:grid;grid-template-columns:28px 48px minmax(0,1.4fr) minmax(0,1fr) 48px auto;align-items:center;gap:14px;padding:8px 10px;border-radius:10px}' +
-      '#hoq-fl .row:hover{background:rgba(255,255,255,0.05)}#hoq-fl .n{color:#8d8d95;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}' +
-      '#hoq-fl .row img{width:48px;height:48px;border-radius:6px;object-fit:cover;background:rgba(255,255,255,0.06)}' +
-      '#hoq-fl .t{min-width:0;display:flex;flex-direction:column;gap:2px}#hoq-fl .t b{color:#fff;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-      '#hoq-fl .t span,#hoq-fl .by{color:#a3a3ab;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#hoq-fl .by b{color:#d8d8dd;font-weight:600}' +
-      '#hoq-fl .d{color:#8d8d95;font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}' +
-      '#hoq-fl .ac{display:flex;gap:2px}#hoq-fl .ac button{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#b8b8bf;cursor:pointer}' +
-      '#hoq-fl .ac button:hover{background:rgba(255,255,255,0.1);color:#fff}#hoq-fl .ac svg{width:16px;height:16px}#hoq-fl .ac .is-done{color:#7fd99b}' +
-      '#hoq-fl .row:hover .pl{background:var(--sc-accent,#ff5500);color:#fff}' +
-      '#hoq-fl .row img,#hoq-fl .t b{cursor:pointer}#hoq-fl .t b:hover{text-decoration:underline}' +
-      '#hoq-fl .row.is-cur{background:color-mix(in srgb,var(--sc-accent,#ff5500) 10%,transparent)}#hoq-fl .row.is-cur .t b{color:var(--sc-accent,#ff5500)}' +
-      '#hoq-fl .row.is-cur .pl{background:var(--sc-accent,#ff5500);color:#fff}';
+    // Measured off SoundCloud's Likes page (5 across, 180px covers, 28px between), so
+    // going from Likes to these two is the same page with other songs on it.
+    st.textContent = `
+      html.hoq-fl-on .l-collection .l-main > :not(#hoq-fl) { display: none !important; }
+      #hoq-fl { padding: 0 16px 48px; color: #fff; font-size: 14px; line-height: 20px; }
+      #hoq-fl .hd { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 0; margin-bottom: 16px; }
+      /* the accent, lifted towards white: a dark cover's accent couldn't be read on its own background */
+      #hoq-fl h2, #hoq-fl .g .t { color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff); text-shadow: 0 1px 3px rgba(0,0,0,0.45); }
+      #hoq-fl h2 { margin: 0 10px 0 0; font-size: 17px; font-weight: 600; line-height: 24px; white-space: nowrap; }
+      #hoq-fl .bt { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 14px; border: 0;
+        border-radius: 99px; cursor: pointer; flex: none; font: 600 13px Inter, -apple-system, "Segoe UI", Arial, sans-serif;
+        background: rgba(255,255,255,0.09); color: #f1f1f3; transition: background .12s ease; }
+      #hoq-fl .bt:hover { background: rgba(255,255,255,0.15); }
+      #hoq-fl .bt.is-main { background: var(--sc-accent, #ff5500); color: #fff; }
+      #hoq-fl .bt.is-main:hover { background: color-mix(in srgb, var(--sc-accent, #ff5500) 88%, #fff); }
+      #hoq-fl .bt.is-ic { width: 32px; padding: 0; }
+      #hoq-fl .bt svg { width: 15px; height: 15px; }
+      #hoq-fl .sp { flex: 1; min-width: 8px; }
+      #hoq-fl .vw { color: #8a8a8c; margin-right: 1px; }
+      #hoq-fl .vb { width: 42px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 9px; cursor: pointer; flex: none;
+        background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.09); color: #c9c9d2; }
+      #hoq-fl .vb:hover { background: rgba(255,255,255,0.08); color: #fff; }
+      #hoq-fl .vb.on { color: var(--sc-accent, #ff5500); border-color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, transparent);
+        background: color-mix(in srgb, var(--sc-accent, #ff5500) 18%, transparent); }
+      #hoq-fl .vb svg { width: 16px; height: 16px; }
+      #hoq-fl .fi { width: 220px; height: 36px; box-sizing: border-box; margin-left: 8px; padding: 0 16px; border-radius: 9px; outline: none;
+        border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #fff; font: inherit; }
+      #hoq-fl .fi::placeholder { color: #9a9aa2; }
+      #hoq-fl .fi:focus { border-color: var(--sc-accent, #ff5500); }
+      #hoq-fl .msg { padding: 64px 0; color: #a3a3ab; font-size: 15px; text-align: center; }
+      /* covers */
+      #hoq-fl .g { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 32px 28px; }
+      #hoq-fl .g .it { min-width: 0; }
+      #hoq-fl .g .cv { position: relative; aspect-ratio: 1; border-radius: 14px; cursor: pointer; background: rgba(255,255,255,0.06);
+        box-shadow: 0 6px 18px rgba(0,0,0,0.4); transition: transform .22s ease, box-shadow .22s ease; }
+      #hoq-fl .cv img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: inherit; }
+      #hoq-fl .g .it:hover .cv { transform: translateY(-5px); box-shadow: 0 14px 30px rgba(0,0,0,0.5); }
+      #hoq-fl .g .pl { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; display: grid; place-items: center;
+        padding: 0; border: 0; border-radius: 50%; cursor: pointer; opacity: 0; color: #fff; transition: opacity .15s ease, transform .15s ease; transform: scale(.94);
+        background: color-mix(in srgb, var(--sc-accent, #ff5500) 82%, transparent); box-shadow: 0 8px 22px rgba(0,0,0,0.45); }
+      #hoq-fl .g .it:hover .pl, #hoq-fl .g .it.is-cur .pl, #hoq-fl .g .pl:focus-visible { opacity: 1; transform: none; }
+      #hoq-fl .g .pl svg { width: 28px; height: 28px; }
+      #hoq-fl .du { position: absolute; right: 8px; bottom: 8px; padding: 1px 6px; border-radius: 6px; background: rgba(0,0,0,0.62); color: #fff;
+        font-size: 11.5px; line-height: 17px; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .15s ease; }
+      #hoq-fl .g .it:hover .du { opacity: 1; }
+      #hoq-fl .t, #hoq-fl .ar, #hoq-fl .by span { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      #hoq-fl .ar, #hoq-fl .by { text-shadow: 0 1px 3px rgba(0,0,0,0.5); }   /* over a bright cover background */
+      #hoq-fl .t { font-weight: 600; cursor: pointer; }
+      #hoq-fl .g .t { margin-top: 9px; }
+      #hoq-fl .t:hover, #hoq-fl .ar:hover { text-decoration: underline; }
+      #hoq-fl .ar { width: fit-content; color: #b4b4bc; font-weight: 600; cursor: pointer; }
+      #hoq-fl .by { display: flex; align-items: center; gap: 5px; min-width: 0; margin-top: 2px; color: #a5a5ad; font-size: 12.5px; line-height: 18px; }
+      #hoq-fl .by svg { flex: none; width: 12px; height: 12px; fill: currentColor; color: var(--sc-accent, #ff5500); }
+      #hoq-fl .ac { display: flex; gap: 2px; }
+      #hoq-fl .g .ac { margin: 4px 0 0 -5px; }
+      #hoq-fl .ac button { width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; cursor: pointer;
+        background: none; color: #b4b4bc; transition: color .12s ease, background .12s ease; }
+      #hoq-fl .ac svg { filter: drop-shadow(0 1px 2px rgba(0,0,0,0.45)); }
+      #hoq-fl .ac button:hover { background: rgba(255,255,255,0.1); color: #fff; }
+      #hoq-fl .ac svg { width: 15px; height: 15px; }
+      #hoq-fl .ac .is-done { color: var(--sc-accent, #ff5500); }
+      /* the list view: the same songs, one line each */
+      #hoq-fl .l .it { display: grid; grid-template-columns: 48px minmax(0,1.5fr) minmax(0,1fr) 52px auto; align-items: center; gap: 16px; padding: 8px 10px; border-radius: 12px; }
+      #hoq-fl .l .it:hover { background: rgba(255,255,255,0.05); }
+      #hoq-fl .l .it.is-cur { background: color-mix(in srgb, var(--sc-accent, #ff5500) 12%, transparent); }
+      #hoq-fl .l .cv { position: relative; width: 48px; height: 48px; border-radius: 9px; cursor: pointer; background: rgba(255,255,255,0.06); }
+      #hoq-fl .l .pl { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; border: 0; border-radius: inherit; cursor: pointer; opacity: 0; color: #fff; background: rgba(0,0,0,0.5); }
+      #hoq-fl .l .it:hover .pl, #hoq-fl .l .it.is-cur .pl, #hoq-fl .l .pl:focus-visible { opacity: 1; }
+      #hoq-fl .l .pl svg { width: 20px; height: 20px; }
+      #hoq-fl .l .t { color: #fff; } #hoq-fl .l .is-cur .t { color: var(--sc-accent, #ff5500); }
+      #hoq-fl .l .by { margin: 0; }
+      #hoq-fl .l .du { position: static; opacity: 1; padding: 0; background: none; color: #96969e; text-align: right; font-size: 12.5px; }
+      /* while it looks: the shape of what's coming */
+      #hoq-fl .sk .cv, #hoq-fl .sk i { background: rgba(255,255,255,0.06); box-shadow: none; animation: hoq-fl-sk 1.4s ease-in-out infinite alternate; }
+      #hoq-fl .sk i { display: block; height: 11px; margin-top: 12px; border-radius: 6px; width: 80%; } #hoq-fl .sk i + i { margin-top: 9px; width: 50%; }
+      @keyframes hoq-fl-sk { to { opacity: .45; } }
+      @media (prefers-reduced-motion: reduce) { #hoq-fl .sk .cv, #hoq-fl .sk i { animation: none; } #hoq-fl .cv, #hoq-fl .pl { transition: none !important; } }
+    `;
     document.head.appendChild(st);
   }
   // our tab looks current while it's open; the page's own one comes back after
@@ -8757,45 +8814,85 @@ async function hoqFlLoad(force) {
   }
   hoqFlRender();
 }
+const HOQ_FL_GRID = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>';
+const hoqFlView = () => { try { return localStorage.getItem('hoqFlView') === 'list' ? 'list' : 'grid'; } catch (e) { return 'grid'; } };
 function hoqFlRender() {
-  if (_flKind === 'fresh') return hoqFrRender();
   const box = document.getElementById('hoq-fl');
   if (!box) return;
-  const esc = hoqEsc, F = _fl;
-  const ago = F.at ? Math.max(0, Math.round((Date.now() - F.at) / 60000)) : 0;
-  const head = '<div class="hd"><div><h2>Friends’ likes</h2><p>Songs the people you follow liked lately that you haven’t' +
-    (F.state === 'done' ? ' · from ' + (F.n || 0) + ' people · ' + (ago ? ago + ' min ago' : 'just now') : '') + '</p></div>' +
-    (F.state === 'done' && F.items.length ? '<button type="button" class="bt is-main" data-a="all">' + hoqIc('play') + '<span>Play all</span></button>' +
+  const fresh = _flKind === 'fresh', F = hoqFlList(), view = hoqFlView();
+  const has = F.state === 'done' && F.items.length > 0;
+  const min = F.at ? Math.max(0, Math.round((Date.now() - F.at) / 60000)) : 0;
+  const ago = min < 1 ? 'just now' : min < 60 ? min + ' min ago' : min < 2880 ? Math.round(min / 60) + ' h ago' : Math.round(min / 1440) + ' days ago';
+  const about = fresh ? 'What the artists you play most posted lately that you haven’t played or liked' : 'Songs the people you follow liked lately that you haven’t';
+  const info = F.state === 'done' ? 'Refresh (from ' + (F.n || 0) + (fresh ? ' artists, ' : ' people, ') + ago + ')' : 'Refresh';
+  box.innerHTML = '<div class="hd"><h2 title="' + about + '">' + (fresh ? 'Hear what’s new:' : 'Hear what friends like:') + '</h2>' +
+    (has ? '<button type="button" class="bt is-main" data-a="all">' + hoqIc('play') + '<span>Play all</span></button>' +
       '<button type="button" class="bt" data-a="shuffle">' + hoqIc('shuffle') + '<span>Shuffle</span></button>' : '') +
-    '<button type="button" class="bt" data-a="refresh">' + hoqIc('repost') + '<span>Refresh</span></button></div>';
-  let body;
-  if (F.state === 'loading' || F.state === 'idle') body = '<div class="msg">Looking through what the people you follow liked…</div>';
-  else if (F.state === 'signin') body = '<div class="msg">Sign in to SoundCloud to see what the people you follow are liking.</div>';
-  else if (F.state === 'error') body = '<div class="msg">' + esc(F.err) + '</div>';
-  else if (!F.items.length) body = '<div class="msg">Nothing new right now: you’ve liked everything the people you follow liked lately.</div>';
-  else {
-    const inJam = !!hoqJamSess();
-    body = F.items.map((it, i) => {
-      const who = it.by.slice(0, 2).map((n) => '<b>' + esc(n) + '</b>').join(', ') + (it.by.length > 2 ? ' +' + (it.by.length - 2) : '');
-      return '<div class="row" data-i="' + i + '"><span class="n">' + (i + 1) + '</span><img src="' + (esc(it.cover) || HOQ_LOGO) + '" alt="" loading="lazy" data-a="play" title="Play">' +
-        '<div class="t"><b data-a="open" title="Open the song">' + esc(it.title) + '</b><span>' + esc(it.artist) + (it.plays ? ' · ' + hoqNum(it.plays) + ' plays' : '') + '</span></div>' +
-        '<div class="by" title="Liked by ' + esc(it.by.join(', ')) + '">Liked by ' + who + '</div>' +
-        '<span class="d">' + (it.dur ? hoqClock(it.dur) : '') + '</span>' +
-        '<div class="ac"><button type="button" class="pl" data-a="play" title="Play">' + hoqIc('play') + '</button>' +
-        (inJam ? '<button type="button" data-a="jam" title="Add to the jam">' + hoqIc('plus') + '</button>' : '') +
-        '<button type="button" data-a="dc" title="Play in Discord">' + hoqIc('discord') + '</button></div></div>';
-    }).join('');
-  }
-  box.innerHTML = head + body;
+    '<button type="button" class="bt is-ic" data-a="refresh" title="' + info + '" aria-label="' + info + '">' + hoqIc('repost') + '</button>' +
+    '<span class="sp"></span>' +
+    (has ? '<span class="vw">View</span>' +
+      '<button type="button" class="vb' + (view === 'grid' ? ' on' : '') + '" data-a="v-grid" title="Covers" aria-label="Covers" aria-pressed="' + (view === 'grid') + '">' + HOQ_FL_GRID + '</button>' +
+      '<button type="button" class="vb' + (view === 'list' ? ' on' : '') + '" data-a="v-list" title="List" aria-label="List" aria-pressed="' + (view === 'list') + '">' + hoqIc('list') + '</button>' +
+      '<input class="fi" type="text" placeholder="Filter" aria-label="Filter" spellcheck="false">' : '') +
+    '</div><div class="ls"></div>';
+  const fi = box.querySelector('.fi');
+  if (fi) { fi.value = _flFilter; fi.addEventListener('input', () => { _flFilter = fi.value; hoqFlItems(); }); }
   box.onclick = hoqFlClick;
+  hoqFlItems();
+}
+// "Adam Beyer - Don't Go" by Adam Beyer is just "Don't Go": the artist is on the line below.
+function hoqFlTitle(it) {
+  const m = String(it.title || '').match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  if (!m) return it.title;
+  const a = hoqNorm(it.artist).split(' ').filter(Boolean), b = hoqNorm(m[1]).split(' ').filter(Boolean);
+  if (!a.length || !b.length) return it.title;
+  return b.every((w) => a.includes(w)) || a.every((w) => b.includes(w)) ? m[2] : it.title;
+}
+// The songs themselves (again on every letter typed in Filter; the box stays put).
+function hoqFlItems() {
+  const ls = document.querySelector('#hoq-fl .ls');
+  if (!ls) return;
+  const esc = hoqEsc, fresh = _flKind === 'fresh', F = hoqFlList(), view = hoqFlView();
+  const say = (t) => { ls.className = 'ls'; ls.innerHTML = '<div class="msg">' + esc(t) + '</div>'; };
+  if (F.state === 'loading' || F.state === 'idle') {
+    ls.className = 'ls g';
+    ls.innerHTML = ('<div class="it sk"><div class="cv"></div><i></i><i></i></div>').repeat(10);
+    return;
+  }
+  if (F.state === 'signin') return say('Sign in to SoundCloud to see what the people you follow are liking.');
+  if (F.state === 'empty') return say('Play some songs first: this list comes from the artists you play most.');
+  if (F.state === 'error') return say(F.err);
+  if (!F.items.length) return say(fresh ? 'Nothing new from your favorite artists in the last two months.' : 'Nothing new right now: you’ve liked everything the people you follow liked lately.');
+  const q = hoqNorm(_flFilter), inJam = !!hoqJamSess();
+  const age = (t) => { const d = Math.floor((Date.now() - t) / 86400000); return d < 1 ? 'Today' : d === 1 ? 'Yesterday' : d < 14 ? d + ' days ago' : Math.round(d / 7) + ' weeks ago'; };
+  const out = [];
+  F.items.forEach((it, i) => {
+    if (q && !hoqNorm(it.title + ' ' + it.artist + ' ' + (it.by || []).join(' ')).includes(q)) return;
+    const by = it.by || [];
+    const note = fresh ? '<div class="by"><span>' + age(it.at) + '</span></div>'
+      : '<div class="by" title="Liked by ' + esc(by.join(', ')) + '">' + hoqIc('heart') + '<span>' + esc(by[0] || '') + (by.length > 1 ? ' +' + (by.length - 1) : '') + '</span></div>';
+    const cover = '<div class="cv" data-a="play"><img src="' + (esc(String(it.cover || '').replace('-t200x200.', '-t300x300.')) || HOQ_LOGO) + '" alt="" loading="lazy">' +
+      '<button type="button" class="pl" data-a="play" title="Play" aria-label="Play">' + hoqIc('play') + '</button>' +
+      (view === 'grid' && it.dur ? '<span class="du">' + hoqClock(it.dur) + '</span>' : '') + '</div>';
+    const name = '<div class="t" data-a="open" title="' + esc(it.title) + '">' + esc(hoqFlTitle(it)) + '</div><div class="ar" data-a="artist" title="' + esc(it.artist) + '">' + esc(it.artist) + '</div>';
+    const acts = '<div class="ac"><button type="button" data-a="dc" title="Play in Discord" aria-label="Play in Discord">' + hoqIc('discord') + '</button>' +
+      (inJam ? '<button type="button" data-a="jam" title="Add to the jam" aria-label="Add to the jam">' + hoqIc('plus') + '</button>' : '') +
+      '<button type="button" data-a="copy" title="Copy link" aria-label="Copy link">' + hoqIc('link') + '</button></div>';
+    out.push('<div class="it" data-i="' + i + '">' + (view === 'grid' ? cover + name + note + acts
+      : cover + '<div style="min-width:0">' + name + '</div>' + note + '<span class="du">' + (it.dur ? hoqClock(it.dur) : '') + '</span>' + acts) + '</div>');
+  });
+  if (!out.length) return say('No song here matches “' + _flFilter.trim() + '”.');
+  ls.className = 'ls ' + (view === 'grid' ? 'g' : 'l');
+  ls.innerHTML = out.join('');
   hoqFlSync();
 }
 // Both lists' buttons (the one that's showing).
 function hoqFlClick(e) {
   const F = hoqFlList();
-  const b = e.target.closest('[data-a]'), row = e.target.closest('.row');
+  const b = e.target.closest('[data-a]'), row = e.target.closest('.it');
   const a = b ? b.dataset.a : '';
   if (a === 'refresh') { if (_flKind === 'fresh') hoqFrLoad(true); else hoqFlLoad(true); return; }
+  if (a === 'v-grid' || a === 'v-list') { try { localStorage.setItem('hoqFlView', a.slice(2)); } catch (er) {} hoqFlRender(); return; }
   if (a === 'all') { hoqFlPlay(0, false); return; }
   if (a === 'shuffle') { hoqFlPlay(Math.floor(Math.random() * F.items.length), true); return; }
   const i = row ? +row.dataset.i : -1, it = F.items[i];
@@ -8803,6 +8900,8 @@ function hoqFlClick(e) {
   const info = { url: it.url, title: it.title, artist: it.artist, cover: it.cover, dur: it.dur };
   if (a === 'play') hoqFlPlay(i, null);
   else if (a === 'open') { try { hoqSoftNav(new URL(it.url).pathname); } catch (er) {} }
+  else if (a === 'artist') { try { hoqSoftNav('/' + new URL(it.url).pathname.split('/')[1]); } catch (er) {} }   // whoever posted it
+  else if (a === 'copy') { hoqCopy(it.url); b.classList.add('is-done'); b.title = 'Copied'; }
   else if (a === 'dc') { if (queueTrack(info)) b.classList.add('is-done'); }
   else if (a === 'jam') hoqJamAdd(info).then((ok) => { if (ok) b.classList.add('is-done'); });
 }
@@ -8877,37 +8976,6 @@ async function hoqFrLoad(force) {
   }
   hoqFlRender();
 }
-function hoqFrRender() {
-  const box = document.getElementById('hoq-fl');
-  if (!box) return;
-  const esc = hoqEsc, F = _fr;
-  const age = (t) => { const d = Math.floor((Date.now() - t) / 86400000); return d < 1 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
-  const hrs = F.at ? Math.round((Date.now() - F.at) / 3600000) : 0;
-  const head = '<div class="hd"><div><h2>Fresh from favorites</h2><p>What the artists you play most posted lately that you haven’t played or liked' +
-    (F.state === 'done' ? ' · from ' + (F.n || 0) + ' artists · ' + (hrs < 1 ? 'just now' : hrs < 48 ? hrs + ' h ago' : Math.round(hrs / 24) + ' days ago') : '') + '</p></div>' +
-    (F.state === 'done' && F.items.length ? '<button type="button" class="bt is-main" data-a="all">' + hoqIc('play') + '<span>Play all</span></button>' +
-      '<button type="button" class="bt" data-a="shuffle">' + hoqIc('shuffle') + '<span>Shuffle</span></button>' : '') +
-    '<button type="button" class="bt" data-a="refresh">' + hoqIc('repost') + '<span>Refresh</span></button></div>';
-  let body;
-  if (F.state === 'loading' || F.state === 'idle') body = '<div class="msg">Looking through what your favorite artists posted…</div>';
-  else if (F.state === 'empty') body = '<div class="msg">Play some songs first: this list comes from the artists you play most.</div>';
-  else if (F.state === 'error') body = '<div class="msg">' + esc(F.err) + '</div>';
-  else if (!F.items.length) body = '<div class="msg">Nothing new from your favorite artists in the last two months.</div>';
-  else {
-    const inJam = !!hoqJamSess();
-    body = F.items.map((it, i) => '<div class="row" data-i="' + i + '"><span class="n">' + (i + 1) + '</span><img src="' + (esc(it.cover) || HOQ_LOGO) + '" alt="" loading="lazy" data-a="play" title="Play">' +
-      '<div class="t"><b data-a="open" title="Open the song">' + esc(it.title) + '</b><span>' + esc(it.artist) + (it.plays ? ' · ' + hoqNum(it.plays) + ' plays' : '') + '</span></div>' +
-      '<div class="by">Posted ' + age(it.at) + '</div>' +
-      '<span class="d">' + (it.dur ? hoqClock(it.dur) : '') + '</span>' +
-      '<div class="ac"><button type="button" class="pl" data-a="play" title="Play">' + hoqIc('play') + '</button>' +
-      (inJam ? '<button type="button" data-a="jam" title="Add to the jam">' + hoqIc('plus') + '</button>' : '') +
-      '<button type="button" data-a="dc" title="Play in Discord">' + hoqIc('discord') + '</button></div></div>').join('');
-  }
-  box.innerHTML = head + body;
-  box.onclick = hoqFlClick;
-  hoqFlSync();
-}
-
 // ---- SoundCloud's own player, from inside the page ----
 // SoundCloud's web app keeps its player in its own modules (webpack). Reaching
 // them is what lets a list of ours play the way SoundCloud's lists do: in place,
@@ -8983,7 +9051,7 @@ async function hoqFlPlay(i, shuffle) {
       const full = await hoqFlFullTracks(F.items.map((x) => x.id));
       const tracks = F.items.map((x) => full.get(x.id)).filter(Boolean);
       if (!tracks.length) throw new Error('no tracks');
-      const name = fresh ? 'Fresh from favorites' : 'Friends’ likes';
+      const name = fresh ? 'Fresh' : 'Friends';
       const pl = new P({ id: -((fresh ? 425200000 : 424200000) + (F.at % 100000)), kind: 'playlist', title: name, permalink: fresh ? 'fresh-from-favorites' : 'friends-likes',
         permalink_url: location.origin + location.pathname, tracks, track_count: tracks.length, sharing: 'public', is_album: false, set_type: '',
         user: { id: -1, kind: 'user', username: name, permalink: 'you', avatar_url: '' },
@@ -9015,7 +9083,7 @@ function hoqFlSync() {
   let curId = 0, playing = false;
   try { const c = pm && pm.getCurrentSound(); curId = c ? +c.id : 0; playing = !!(pm && pm.isPlaying()); } catch (e) {}
   const F = hoqFlList();
-  box.querySelectorAll('.row').forEach((r) => {
+  box.querySelectorAll('.it[data-i]').forEach((r) => {
     const it = F.items[+r.dataset.i];
     const on = !!(it && +it.id === curId);
     r.classList.toggle('is-cur', on);
