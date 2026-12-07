@@ -291,8 +291,26 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   whichever monitor the window is on.
 - **Small windows:** below 1280 px wide the page zooms out to fit, like browser
   zoom, so the layout never breaks. The compact player is never zoomed.
-- **Tray icon:** closing hides to the tray. Quit from the tray menu.
-- **Taskbar buttons:** previous / play / next on the taskbar thumbnail.
+- **Tray icon:** closing hides to the tray. Its menu has the song, play, next, previous,
+  like, a volume slider, the compact player and Quit (`BuildTrayMenu`; liked and the
+  volume are asked of the page as it opens, `__hoqWinState`).
+- **Taskbar buttons:** previous / play / next on the taskbar thumbnail. Right-click the
+  icon: the last 8 songs, Likes, Compact player, Start a jam (`BuildJumpList`). They
+  start the exe with `--do=…`, which the open app takes over the link pipe (`RunDo`).
+  Never a holdonquietly:// link: any website can open those, and could press Like.
+- **Windows' media controls** (`WinShell.cs`, `SetupMediaControls`): the app's own entry,
+  fed by the page's `media:` message (`hoqWinTick`). The browser inside made one too,
+  named msedgewebview2.exe; `--disable-features=HardwareMediaKeyHandling` switches it off.
+- **One app:** opening it again brings up the open one. The window opens where and how it
+  was left (`windows.json`, device pixels; a monitor that's gone: the nearest one).
+- **Coming back by itself:** the page crashed or is stuck: it's loaded again; the whole
+  browser gone: the app starts itself again (`--restarted=<pid>`, then `--tray`,
+  `--min` or `--back` for how the window was). Either way the song carries on
+  (`RecoverSong` → `__hoqRecover`). A fourth crash in 10 min stops with a message.
+- **Settings → Windows** (all off): start with Windows (HKCU Run, `--tray`, its path put
+  right when the exe has moved), song progress on the taskbar icon, pause on lock, pause
+  when the output in use disconnects (`hoqWatchOutputs`; a jack that isn't a device of
+  its own can't be told apart), and your own shortcuts (`RegisterHotKey`, host side).
 - **Song pop-up** (Settings → Desktop, off by default): a small cover-and-title card
   in the corner of whatever screen you're on when the song changes. It never takes
   focus and clicks go through it. There's a Preview button. (The Desktop section
@@ -680,6 +698,10 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
 
 ## 6. Testing
 
+- **Windows things without clicking Windows:** a test copy takes `sys:test:lock`, `sleep`,
+  `state` (progress, tray text, taskbar menu into the log), `menu` (menu.png in its data)
+  and `calm` (forget the crashes) from the page. It has its own app id, Run key and
+  media entry (`holdonquietly.desktop.test`).
 - **The permanent test copy** (`tools/test-copy.js`): a dev build of the working
   tree in `%LOCALAPPDATA%\SoundCloudApp-test\app`, with its own data in `...\data`,
   signed in to SoundCloud once by the owner, so signed-in pages can be checked.

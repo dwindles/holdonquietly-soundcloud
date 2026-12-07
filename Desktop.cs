@@ -48,7 +48,7 @@ static class SongToast
         catch { }
     }
 
-    public static void ShowNow(string title, string artist, string cover) { try { Show(title, artist, cover); } catch { } }
+    public static void ShowNow(string title, string artist, string cover, string head = "Now playing") { try { Show(title, artist, cover, head); } catch { } }
 
     // A new upload from someone you follow (Settings → Desktop → New uploads, the page
     // looks): the same card, but it takes a click (the song plays in the app) and stays

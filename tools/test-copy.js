@@ -49,7 +49,20 @@ const cdpUp = () => fetch('http://127.0.0.1:' + PORT + '/json/version').then((r)
 const cdpOurs = async () => (await cdpUp()) && webviewPids().includes(portOwner());
 
 async function browserClose() {
-  // Close the browser first, so it writes its cookies out, then the app.
+  // Close the browser first, so it writes its cookies out, then the app. Told first, or
+  // the app takes it for a crash and starts itself again (WinShell.cs, WatchBrowser).
+  try {
+    const l = await fetch('http://127.0.0.1:' + PORT + '/json').then((r) => r.json());
+    for (const t of l.filter((x) => x.type === 'page' && /^https:\/\/soundcloud\.com/.test(x.url))) {
+      await new Promise((res) => {
+        const ws = new WebSocket(t.webSocketDebuggerUrl);
+        ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: "window.chrome.webview.postMessage('sys:test:closing')" } }));
+        ws.onmessage = ws.onerror = () => { try { ws.close(); } catch (e) {} res(); };
+        setTimeout(res, 2000);
+      });
+    }
+    await sleep(250);
+  } catch (e) {}
   try {
     const v = await fetch('http://127.0.0.1:' + PORT + '/json/version').then((r) => r.json());
     await new Promise((res) => {

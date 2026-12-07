@@ -16,7 +16,7 @@ using System.Threading.Tasks;
 using Microsoft.Web.WebView2.Wpf;
 using Microsoft.Web.WebView2.Core;
 
-class Program
+partial class Program
 {
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     // Multi-monitor: maximize / mini go to the monitor the window is ON, not the
@@ -115,14 +115,20 @@ class Program
     {
         // A holdonquietly:// link (a jam invite) started this: if the app is already
         // open, the link goes to it and this process stops here (no second window).
-        string link = LinkArg();
+        // Starting the app again (or a command from its taskbar menu) goes to the open one
+        // the same way (WinShell.cs, RunDo).
+        bool restarted = WaitForOld(), inTray = HasArg("--tray"), running = AnotherRunning();
+        string link = LinkArg(), act = DoArg();
         if (link != null && HandOffLink(link)) return;
-        pendingLink = link;
+        if (link == null && !restarted && running && HandOffLink(act ?? (inTray ? "do:none" : "do:show"), 5000)) return;
+        pendingLink = link ?? act;
+        LoadWin();
         RegisterUrlScheme();
         RegisterDiscordScheme();
         // Give the process a stable app identity so Windows' "now playing" flyout
         // shows the app instead of "Unknown app".
-        try { SetCurrentProcessExplicitAppUserModelID("holdonquietly.desktop.app"); } catch { }
+        // (a test copy has its own: the taskbar menu belongs to the id, and it would replace the app's)
+        try { SetCurrentProcessExplicitAppUserModelID(IsTestCopy ? "holdonquietly.desktop.test" : "holdonquietly.desktop.app"); } catch { }
         // Register a Start-Menu shortcut with the same id so Windows resolves the
         // media flyout to "holdonquietly" + our icon instead of "Unknown app".
         // Its own name: the desktop widget's Start-Menu shortcut is "holdonquietly",
@@ -196,10 +202,29 @@ class Program
         SetupTray();
         win.Closing += (s, e) =>
         {
+            NotePlace(); SaveWin();
             if (!realQuit) { e.Cancel = true; win.Hide(); }
         };
 
-        win.Show();
+        PlaceWindow();
+        FixStartPath();
+        if (inTray)
+        {
+            // started with Windows: up and running, but only in the tray
+            win.ShowActivated = false; win.ShowInTaskbar = false; win.WindowState = WindowState.Minimized;
+            win.Show(); win.Hide();
+            win.ShowInTaskbar = true; win.ShowActivated = true;
+            startMax = wd.Max;
+        }
+        else
+        {
+            // back after a crash (WinShell.cs, RestartSelf): the way it was, not in front of what you're doing
+            if (HasArg("--min") || HasArg("--back")) win.ShowActivated = false;
+            if (HasArg("--min")) { win.WindowState = WindowState.Minimized; startMax = wd.Max; win.Show(); }
+            else { win.Show(); if (wd.Max) ToggleMaximize(); }
+        }
+        WatchWindows();
+        BuildJumpList();
         app.Run();
     }
 
@@ -210,17 +235,20 @@ class Program
             tray = new System.Windows.Forms.NotifyIcon { Text = AppTitle, Visible = true };
             try { tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName); } catch { }
             tray.DoubleClick += (s, e) => ShowFromTray();
-            var menu = new System.Windows.Forms.ContextMenuStrip();
-            menu.Items.Add("Show holdonquietly", null, (s, e) => ShowFromTray());
-            menu.Items.Add("Quit", null, (s, e) => { realQuit = true; try { Updater.LaunchSwap(); } catch { } try { tray.Visible = false; tray.Dispose(); } catch { } win.Close(); });
-            tray.ContextMenuStrip = menu;
+            tray.ContextMenuStrip = BuildTrayMenu();
         }
         catch { }
     }
 
+    static bool startMax;   // it was maximized, and has only been in the tray so far
     static void ShowFromTray()
     {
-        try { win.Show(); win.WindowState = WindowState.Normal; win.Activate(); } catch { }
+        try
+        {
+            win.Show(); win.WindowState = WindowState.Normal; win.Activate();
+            if (startMax) { startMax = false; if (!maxed && !miniOn) ToggleMaximize(); }
+        }
+        catch { }
     }
 
     // A new-upload pop-up was clicked: the app comes up and plays the song.
@@ -258,12 +286,12 @@ class Program
     }
 
     // true: the running app took the link
-    static bool HandOffLink(string link)
+    static bool HandOffLink(string link, int waitMs = 800)
     {
         try
         {
             using var c = new NamedPipeClientStream(".", LinkPipeName(), PipeDirection.Out);
-            c.Connect(800);
+            c.Connect(waitMs);
             try { AllowSetForegroundWindow(-1); } catch { }   // let it come to the front
             var b = Encoding.UTF8.GetBytes(link);
             c.Write(b, 0, b.Length);
@@ -328,6 +356,8 @@ class Program
 
     static void OpenLink(string link, bool raise)
     {
+        // "do:likes" and the like: from this app's own second launch, never from a link
+        if (link != null && link.StartsWith("do:", StringComparison.Ordinal)) { RunDo(link.Substring(3)); return; }
         // started (or handed over) by Discord's own Join: the join itself comes from Discord
         if (string.Equals((link ?? "").TrimEnd('/'), URL_SCHEME + "://discord", StringComparison.OrdinalIgnoreCase))
         {
@@ -416,7 +446,8 @@ class Program
             try { Directory.CreateDirectory(assetDir); ExtractResource("logo.png", Path.Combine(assetDir, "logo.png")); } catch { }
         }
 
-        var opts = new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true };
+        SetupMediaControls();
+        var opts = new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true, AdditionalBrowserArguments = MediaArgs };
         // Scrollbars are fully custom-styled in preload.js (::-webkit-scrollbar:
         // no arrow buttons, transparent track, accent-gradient thumb that shows on
         // hover). We deliberately DON'T enable the Win overlay scrollbar here — its
@@ -425,6 +456,7 @@ class Program
         await wv.EnsureCoreWebView2Async(env);
         FitZoom();
         var core = wv.CoreWebView2;
+        WatchBrowser(core);
 
         core.Settings.UserAgent = CHROME_UA;
         core.Settings.IsStatusBarEnabled = false;
@@ -2251,7 +2283,15 @@ class Program
         if (m == "dcwidget") { _ = DcWidget(); return; }
         if (m == "update:apply") { Updater.ApplyAndRestart?.Invoke(); return; }
         if (m == "update:check") { Updater.CheckNow(); return; }   // the header's "Check for updates"
-        if (m == "update:status") { Updater.PageReady(); OpenPendingLink(); return; }   // the page has loaded: its update toasts (and a link this launch started with) can go now
+        if (m != null && m.StartsWith("media:")) { OnMediaMessage(m.Substring(6)); return; }
+        if (m != null && m.StartsWith("sys:")) { OnSysMessage(m.Substring(4)); return; }
+        if (m != null && m.StartsWith("like:said:"))
+        {
+            // the Like shortcut, pressed in a game: say what it did
+            SongToast.ShowNow(now.Title, now.Artist, now.Cover, m.EndsWith("1") ? "Liked" : "Like removed");
+            return;
+        }
+        if (m == "update:status") { Updater.PageReady(); RecoverSong(); OpenPendingLink(); return; }   // the page has loaded: its update toasts (and a link this launch started with) can go now
         if (m != null && m.StartsWith("jam:req:")) { _ = JamRequest(m.Substring(8)); return; }
         if (m != null && m.StartsWith("jam:watch:")) { JamWatch(m.Substring(10)); return; }
         if (m == "jam:unwatch") { JamWatch(null); return; }
@@ -2354,6 +2394,7 @@ class Program
         RegisterHotKey(hwnd, HK_NEXT, 0, VK_MEDIA_NEXT_TRACK);
         RegisterHotKey(hwnd, HK_PREV, 0, VK_MEDIA_PREV_TRACK);
         RegisterHotKey(hwnd, HK_STOP, 0, VK_MEDIA_STOP);
+        ApplyKeys();   // your own (Settings → Windows)
     }
 
     static IntPtr HotkeyHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -2361,6 +2402,7 @@ class Program
         if (msg == WM_HOTKEY)
         {
             int id = wParam.ToInt32();
+            if (OwnHotKey(id)) { handled = true; return IntPtr.Zero; }
             string act = id == HK_NEXT ? "next" : id == HK_PREV ? "prev" : id == HK_PLAYPAUSE ? "playpause" : id == HK_STOP ? "stop" : null;
             if (act != null)
             {

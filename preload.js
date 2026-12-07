@@ -770,7 +770,8 @@ window.__hoqMedia = function (action) {
     if (action === 'next') { const b = q('.playControls__next') || q('.skipControl__next'); if (b) b.click(); }
     else if (action === 'prev') { const b = q('.playControls__prev') || q('.skipControl__previous'); if (b) b.click(); }
     // Stop only ever pauses: as a toggle, pressing it while paused started the music.
-    else if (action === 'stop') { const b = q('.playControls__play'); if (b && b.classList.contains('playing')) b.click(); }
+    else if (action === 'stop' || action === 'pause') { const b = q('.playControls__play'); if (b && b.classList.contains('playing')) b.click(); }
+    else if (action === 'play') { const b = q('.playControls__play'); if (b && !b.classList.contains('playing')) b.click(); }
     else { const b = q('.playControls__play'); if (b) b.click(); } // playpause
   } catch (e) {}
 };
@@ -5326,7 +5327,12 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
-  { id: 'v1.6.52', title: 'v1.6.52: links, pop-ups and a cleaner theme', when: 'Dec 6, 2026', items: [
+  { id: 'v1.6.52', title: 'v1.6.52: at home in Windows, and a cleaner theme', when: 'Dec 6, 2026', items: [
+    ['new', 'pc', 'Windows’ media controls (the volume pop-up, the lock screen) show holdonquietly with the cover, the artist and a seek bar that works.'],
+    ['new', 'pc', 'Right-click the app on the taskbar for your recent songs, Likes, the compact player and Start a jam. The tray icon’s menu has the song, play, next, like and the volume.'],
+    ['new', 'pc', 'Settings → Windows, all off until you switch them on: start with Windows, song progress on the taskbar icon, pause when you lock the PC or your headphones disconnect, and your own shortcuts that work anywhere.'],
+    ['new', 'pc', 'The window opens where and how you left it, and opening the app twice brings up the one that’s open. If SoundCloud crashes inside it, it comes back by itself and carries on with the song.'],
+    ['new', 'pc', 'Friends and Fresh (were Friends’ likes and Fresh from favorites) look like your Likes page: covers or a list, and a filter.'],
     ['fix', 'pc', 'Links to other sites (an artist’s page, Buy, a share button) open in your browser. They used to load over SoundCloud and stop the song.'],
     ['fix', 'pc', 'Continue with Google opens Google’s sign-in window. It used to leave a blank app.'],
     ['fix', '', 'Pop-ups dim the page instead of covering it in a white haze, Share is one clean panel, and our Discord button no longer sits on Add to playlist.'],
@@ -5886,6 +5892,19 @@ function ensureDiscordPanel() {
         transition: background .12s ease, color .12s ease; }
       #hoq-discord .hoq-rp-seg button:hover { color: #fff; }
       #hoq-discord .hoq-rp-seg button.on { background: var(--sc-accent,#ff5500); color: #fff; }
+      /* your own shortcuts */
+      #hoq-discord .hoq-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 28px; padding: 4px 0 14px; border-top: 1px solid rgba(255,255,255,0.06); }
+      #hoq-discord .hoq-keys[hidden] { display: none; }
+      #hoq-discord .hoq-key { display: flex; align-items: center; gap: 8px; min-height: 40px; min-width: 0; color: #d9d9de; font-size: 13px; }
+      #hoq-discord .hoq-key > span { flex: 1; min-width: 0; }
+      #hoq-discord .hoq-key button { height: 30px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 600;
+        border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: #c9c9d2; white-space: nowrap; }
+      #hoq-discord .hoq-key button:hover { background: rgba(255,255,255,0.1); color: #fff; }
+      #hoq-discord .hoq-key .is-set { color: #fff; }
+      #hoq-discord .hoq-key .is-bad { color: #ffb4a8; border-color: rgba(255,120,100,0.45); }
+      #hoq-discord .hoq-key .is-rec { color: #fff; border-color: var(--sc-accent,#ff5500); background: color-mix(in srgb, var(--sc-accent,#ff5500) 18%, transparent); }
+      #hoq-discord .hoq-key .hoq-key-x { width: 30px; padding: 0; }
+      #hoq-discord .hoq-keys p { grid-column: 1 / -1; margin: 6px 0 0; color: #8a8a8c; font-size: 12px; line-height: 17px; }
       /* Discord webhook */
       #hoq-discord .hoq-hook-state.is-bad { color: #ffb4a8; }
       #hoq-discord .hoq-hook-edit { display: flex; gap: 8px; padding: 0 0 12px; }
@@ -6257,6 +6276,32 @@ function ensureDiscordPanel() {
           </label>
         </div>
       </div>
+      <div class="hoq-dc-sec hoq-win-sec">
+        <div class="hoq-dc-label">Windows</div>
+        <div class="hoq-rp">
+          <label class="hoq-rp-row">
+            <span><b>Start with Windows</b><em>Opens quietly in the tray when you sign in to your PC.</em></span>
+            <input type="checkbox" class="hoq-rp-sw" data-sys="startup">
+          </label>
+          <label class="hoq-rp-row">
+            <span><b>Song progress on the taskbar</b><em>The app's taskbar icon fills up as the song plays.</em></span>
+            <input type="checkbox" class="hoq-rp-sw" data-k="hoqTaskProg">
+          </label>
+          <label class="hoq-rp-row">
+            <span><b>Pause when I lock my PC</b><em>It stays paused until you press play.</em></span>
+            <input type="checkbox" class="hoq-rp-sw" data-k="hoqLockPause">
+          </label>
+          <label class="hoq-rp-row">
+            <span><b>Pause when headphones disconnect</b><em>The song pauses instead of carrying on out of your speakers.</em></span>
+            <input type="checkbox" class="hoq-rp-sw" data-k="hoqUnplug">
+          </label>
+          <label class="hoq-rp-row">
+            <span><b>My own shortcuts</b><em>Keys that work anywhere, in games too.</em></span>
+            <input type="checkbox" class="hoq-rp-sw" data-sys="keys">
+          </label>
+          <div class="hoq-keys" hidden></div>
+        </div>
+      </div>
       <div class="hoq-dc-sec hoq-hook-sec">
         <div class="hoq-dc-label">Discord webhook</div>
         <div class="hoq-rp">
@@ -6331,7 +6376,7 @@ function ensureDiscordPanel() {
     </div>`;
   // Configuration lives behind the Settings sub-tab; everything else is Social.
   // ('desktop' was missing: its switches sat under Social)
-  const SET_SECS = ['settings', 'holdonquietly account', 'accounts', 'scrobbling', 'last.fm scrobbling', 'discord rich presence', 'desktop', 'discord webhook', 'phone', 'your info'];
+  const SET_SECS = ['settings', 'holdonquietly account', 'accounts', 'scrobbling', 'last.fm scrobbling', 'discord rich presence', 'desktop', 'windows', 'discord webhook', 'phone', 'your info'];
   p.querySelectorAll('.hoq-dc-sec').forEach((sec) => {
     const lab = sec.querySelector('.hoq-dc-label');
     const t = lab ? lab.textContent.trim().toLowerCase() : '';
@@ -6393,6 +6438,8 @@ function ensureDiscordPanel() {
       scPost('toast:test:' + JSON.stringify({ title: np.title || 'Nothing playing yet', artist: np.artist || 'holdonquietly', cover: np.cover || '' }));
     });
   }
+  const winSec = p.querySelector('.hoq-win-sec');
+  if (winSec) { if (hoqHasHost()) setupWinSettings(winSec); else winSec.remove(); }
   const hookSec = p.querySelector('.hoq-hook-sec');
   if (hookSec) { if (hoqHasHost()) setupHookSettings(hookSec); else hookSec.remove(); }
   const hoqSec = p.querySelector('.hoq-hoq-sec');
@@ -8062,6 +8109,160 @@ function setupPairSettings(sec) {
   }
 }
 
+// ---- Windows (the host's side is WinShell.cs) ----------------------------------
+// What's on, for Windows' media controls (volume flyout, lock screen), the taskbar
+// icon and the tray. On every change, on a jump in the song, and every 10 s while it
+// plays; Windows moves the bar by itself in between.
+const hoqOn = (k) => { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } };
+const _win = { key: '', pos: 0, at: 0, rate: 1, paused: true };
+function hoqWinTick() {
+  if (!hoqHasHost()) return;
+  const np = currentNowPlaying(), pr = playerProgress(), m = hoqMediaNow();
+  const dur = (m && m.dur > 0 && m.dur) || pr.dur || 0;
+  const pos = m && m.dur > 0 ? m.pos : pr.pos || 0;
+  let rate = 1; try { rate = hoqFxState().speed || 1; } catch (e) {}
+  let path = ''; try { const u = npPublicUrl('.playbackSoundBadge__titleLink'); path = u ? new URL(u).pathname : ''; } catch (e) {}
+  const progress = hoqOn('hoqTaskProg'), lockPause = hoqOn('hoqLockPause');
+  const key = [np.title, np.artist, np.cover, path, pr.paused, Math.round(dur), rate, progress, lockPause].join('|');
+  const t = Date.now(), should = _win.pos + (_win.paused ? 0 : (t - _win.at) / 1000 * _win.rate);
+  if (key === _win.key && Math.abs(pos - should) < 1.6 && (pr.paused || t - _win.at < 10000)) return;
+  Object.assign(_win, { key, pos, at: t, rate, paused: pr.paused });
+  scPost('media:' + JSON.stringify({ title: np.title, artist: np.artist, cover: np.cover, path, pos, dur, rate, paused: pr.paused, progress, lockPause }));
+}
+// The app's volume, wherever it's changed from, with the slider following.
+function hoqSetVolume(v) {
+  v = Math.min(1, Math.max(0, v));
+  if (window.__scSetVolume) window.__scSetVolume(v);
+  const main = document.querySelector('.hoq-vol');
+  if (main) {
+    main.value = String(Math.round(v * 100)); updateVolFill(main);
+    const pct = main.parentElement && main.parentElement.querySelector('.hoq-vol-pct');
+    if (pct) pct.textContent = main.value + '%';
+  }
+}
+const hoqVolume = () => (window.__scGetVolume ? window.__scGetVolume() : 1);
+// The player bar's own Like. A Go+ song on our own player isn't in that bar.
+const hoqBarLike = () => (hoqYtSolo() ? null : document.querySelector('.playbackSoundBadge__like'));
+const hoqBarLiked = (b) => !!b && b.classList.contains('sc-button-selected');
+// From the taskbar menu, the tray, and your own shortcuts.
+window.__hoqCmd = function (c) {
+  try {
+    c = String(c);
+    if (c === 'playpause' || c === 'next' || c === 'prev') window.__hoqMedia(c);
+    else if (c.startsWith('seek:')) hoqSeek(Math.max(0, +c.slice(5) || 0));
+    else if (c.startsWith('vol:')) hoqSetVolume((+c.slice(4) || 0) / 100);
+    else if (c === 'volup' || c === 'voldown') hoqSetVolume(hoqVolume() + (c === 'volup' ? 0.05 : -0.05));
+    else if (c === 'like' || c === 'like:say') {
+      const b = hoqBarLike();
+      if (!b) return;
+      const was = hoqBarLiked(b);
+      b.click();
+      if (c === 'like:say') setTimeout(() => { const now = hoqBarLiked(hoqBarLike()); if (now !== was) scPost('like:said:' + (now ? '1' : '0')); }, 450);
+    } else if (c === 'mini') { const b = document.getElementById('hoq-mini-btn'); if (b) b.click(); }
+    else if (c === 'likes') {
+      if (document.documentElement.classList.contains('hoq-mini') && window.__hoqExitMini) window.__hoqExitMini();
+      if (document.documentElement.classList.contains('hoq-tab')) closeDiscord();
+      hoqSoftNav('/you/likes');
+    } else if (c === 'jam') {
+      if (document.documentElement.classList.contains('hoq-mini') && window.__hoqExitMini) window.__hoqExitMini();
+      if (!document.documentElement.classList.contains('hoq-tab')) toggleDiscord();
+      const b = document.querySelector('#hoq-discord .hoq-subtab[data-pane="social"]'); if (b) b.click();
+      if (!hoqJamSess()) hoqJamStart();
+    }
+  } catch (e) {}
+  setTimeout(() => { try { hoqWinTick(); } catch (e) {} }, 120);
+};
+// for the tray menu, asked as it opens
+window.__hoqWinState = function () {
+  const b = hoqBarLike();
+  let accent = ''; try { accent = getComputedStyle(document.documentElement).getPropertyValue('--sc-accent').trim(); } catch (e) {}
+  return JSON.stringify({ canLike: !!b, liked: hoqBarLiked(b), vol: Math.round(hoqVolume() * 100), accent });
+};
+// The page is back after the browser crashed: the song that was on, from where it was.
+window.__hoqRecover = function (path, pos) {
+  if (!/^\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(String(path || ''))) return;
+  setTimeout(() => { if (!window.__hoqMediaEl || window.__hoqMediaEl.paused) hoqPfOpenAndPlay(path, Math.max(0, (+pos || 0) - 2)); }, 1500);
+};
+
+// Headphones gone: pause. The output that was in use (the one picked in the header, or
+// Windows' default) isn't there any more. Only a device that really leaves counts;
+// Windows switching to one you just plugged in doesn't.
+let _outs = null;
+const hoqOutputs = () => navigator.mediaDevices.enumerateDevices().then((ds) => {
+  const all = ds.filter((d) => d.kind === 'audiooutput');
+  const real = all.filter((d) => d.deviceId !== 'default' && d.deviceId !== 'communications');
+  const def = all.find((d) => d.deviceId === 'default');
+  const now = (window.__hoqSinkId && real.find((d) => d.deviceId === window.__hoqSinkId)) ||
+    (def && real.find((d) => d.groupId === def.groupId && def.label.endsWith(d.label))) || (def && real.find((d) => d.groupId === def.groupId)) || null;
+  return { ids: new Set(real.map((d) => d.deviceId)), used: now ? now.deviceId : '' };
+});
+function hoqWatchOutputs() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  const look = () => hoqOutputs().then((o) => {
+    const was = _outs; _outs = o;
+    if (was && was.used && !o.ids.has(was.used) && o.ids.size && hoqOn('hoqUnplug') && !playerProgress().paused) window.__hoqMedia('pause');
+  }).catch(() => {});
+  look();
+  navigator.mediaDevices.addEventListener('devicechange', look);
+  setInterval(look, 60000);   // the output in use can change without the list changing
+}
+function hoqWinStart() {
+  if (!hoqHasHost() || window.top !== window) return;
+  setInterval(() => { try { hoqWinTick(); } catch (e) {} }, 500);
+  setTimeout(() => { try { hoqWatchOutputs(); } catch (e) {} }, 4000);
+}
+
+// Settings → Windows. Starting with Windows and the shortcuts live in the host (they're
+// this PC's); the rest are switches here.
+const HOQ_KEY_NAMES = [['playpause', 'Play / pause'], ['next', 'Next song'], ['prev', 'Previous song'], ['like', 'Like this song'], ['mini', 'Compact player'], ['showhide', 'Show or hide the app'], ['volup', 'Volume up'], ['voldown', 'Volume down']];
+function hoqKeyLabel(e) {
+  const c = e.code || '';
+  const k = /^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : /^F\d{1,2}$/.test(c) ? c : /^Numpad/.test(c) ? 'Num ' + c.slice(6)
+    : ({ ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Space: 'Space' })[c] || (e.key && e.key.length === 1 ? e.key.toUpperCase() : e.key || c);
+  return [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Win', k].filter(Boolean).join(' + ');
+}
+function setupWinSettings(sec) {
+  sec.querySelectorAll('input[data-k]').forEach((sw) => {
+    sw.checked = hoqOn(sw.dataset.k);
+    sw.addEventListener('change', () => { try { localStorage.setItem(sw.dataset.k, sw.checked ? '1' : '0'); } catch (e) {} try { hoqWinTick(); } catch (e) {} });
+  });
+  const up = sec.querySelector('[data-sys="startup"]'), on = sec.querySelector('[data-sys="keys"]'), box = sec.querySelector('.hoq-keys');
+  up.addEventListener('change', () => scPost('sys:startup:' + (up.checked ? '1' : '0')));
+  on.addEventListener('change', () => { box.hidden = !on.checked; scPost('sys:keys:' + (on.checked ? '1' : '0')); });
+  let st = { keys: {} }, rec = '', note = '';
+  const draw = () => {
+    box.innerHTML = HOQ_KEY_NAMES.map(([a, n]) => {
+      const k = st.keys[a];
+      const cls = rec === a ? 'is-rec' : k ? (k.ok ? 'is-set' : 'is-bad') : '';
+      const txt = rec === a ? 'Press the keys…' : k ? k.label : 'Set';
+      return '<div class="hoq-key"><span>' + n + '</span><button type="button" data-set="' + a + '" class="' + cls + '"' + (k && !k.ok ? ' title="Windows or another app already uses these keys"' : '') + '>' + hoqEsc(txt) + '</button>' +
+        (k && rec !== a ? '<button type="button" class="hoq-key-x" data-clear="' + a + '" title="Remove" aria-label="Remove">×</button>' : '') + '</div>';
+    }).join('') + '<p>' + hoqEsc(note || (Object.values(st.keys).some((k) => !k.ok) ? 'The ones in red are already used by Windows or another app. Pick other keys for them.' : 'Use Ctrl, Alt or the Windows key with another key, or a function key by itself. Esc cancels.')) + '</p>';
+  };
+  const stop = () => { if (!rec) return; rec = ''; window.removeEventListener('keydown', key, true); scPost('sys:keys:capture:0'); draw(); };
+  const key = (e) => {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.key === 'Escape') { note = ''; stop(); return; }
+    if (['Control', 'Alt', 'Shift', 'Meta', 'AltGraph'].includes(e.key)) return;   // the rest is still coming
+    const f = /^F\d{1,2}$/.test(e.code);
+    if (!(e.ctrlKey || e.altKey || e.metaKey || f)) { note = 'Add Ctrl or Alt: a key by itself would stop working everywhere else.'; draw(); return; }
+    const a = rec; note = ''; rec = '';
+    window.removeEventListener('keydown', key, true);
+    scPost('sys:keys:set:' + JSON.stringify({ a, vk: e.keyCode, mods: (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.shiftKey ? 4 : 0) | (e.metaKey ? 8 : 0), label: hoqKeyLabel(e) }));
+  };
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.clear) { scPost('sys:keys:clear:' + b.dataset.clear); return; }
+    if (rec === b.dataset.set) { stop(); return; }
+    if (!rec) { window.addEventListener('keydown', key, true); scPost('sys:keys:capture:1'); }
+    rec = b.dataset.set; note = ''; draw();
+  });
+  window.addEventListener('blur', stop);
+  window.__hoqSys = (x) => { st = x && x.keys ? x : { keys: {} }; up.checked = !!st.startup; on.checked = !!st.keysOn; box.hidden = !st.keysOn; if (!rec) draw(); };
+  draw();
+  scPost('sys:get');
+}
+
 // Push now-playing to the C# host (Discord Rich Presence + friends backend).
 let _lastRpc = '';
 function rpcTick() {
@@ -8585,11 +8786,13 @@ function hoqLikesTools() {
     const st = document.createElement('style');
     st.id = 'hoq-lt-style';
     st.textContent = '.hoq-lt{display:inline-flex;gap:8px;margin-left:16px;flex:none}' +
-      // the View switch's shape (.listDisplayToggle__options): 32px high, 9px corners
-      '.hoq-lt-b{display:inline-flex;align-items:center;gap:7px;height:32px;box-sizing:border-box;padding:0 13px;border:0;border-radius:9px;cursor:pointer;' +
-      'font-family:inherit;font-size:13px;font-weight:600;line-height:1;background:rgba(255,255,255,0.09);color:#f1f1f3;transition:background .12s ease}' +
-      '.hoq-lt-b:hover{background:rgba(255,255,255,0.15)}.hoq-lt-b svg{width:15px;height:15px}' +
-      '.hoq-lt-b.is-main{background:var(--sc-accent,#ff5500);color:#fff}.hoq-lt-b.is-main:hover{background:color-mix(in srgb,var(--sc-accent,#ff5500) 88%,#fff)}';
+      // the View switch's look (.listDisplayToggle__options): Shuffle as its plain button, Play all as the selected one
+      '.hoq-lt-b{display:inline-flex;align-items:center;gap:7px;height:32px;box-sizing:border-box;padding:0 13px;border:1px solid rgba(255,255,255,0.1);border-radius:9px;cursor:pointer;' +
+      'font-family:inherit;font-size:13px;font-weight:600;line-height:1;background:transparent;color:#b7b7ba;transition:background .12s ease,border-color .12s ease,color .12s ease}' +
+      '.hoq-lt-b:hover{background:rgba(255,255,255,0.06);color:#fff}.hoq-lt-b svg{width:15px;height:15px}' +
+      '.hoq-lt-b.is-main{background:color-mix(in srgb,var(--sc-accent,#ff5500) 18%,transparent);border-color:color-mix(in srgb,var(--sc-accent,#ff5500) 45%,transparent);' +
+      'color:color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff);box-shadow:0 0 12px color-mix(in srgb,var(--sc-accent,#ff5500) 32%,transparent)}' +
+      '.hoq-lt-b.is-main:hover{background:color-mix(in srgb,var(--sc-accent,#ff5500) 28%,transparent);color:#fff}';
     document.head.appendChild(st);
   }
   const box = document.createElement('div');
@@ -8663,20 +8866,17 @@ function hoqFlOpen(kind) {
       /* the accent, lifted towards white: a dark cover's accent couldn't be read on its own background */
       #hoq-fl h2, #hoq-fl .g .t { color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff); text-shadow: 0 1px 3px rgba(0,0,0,0.45); }
       #hoq-fl h2 { margin: 0 10px 0 0; font-size: 17px; font-weight: 600; line-height: 24px; white-space: nowrap; }
-      /* all in the View switch's shape: 32px high, 9px corners */
+      /* every button up here in the View switch's look; Play all is its selected one */
       #hoq-fl .bt, #hoq-fl .vb { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; box-sizing: border-box; padding: 0 13px;
-        border: 0; border-radius: 9px; cursor: pointer; flex: none; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1;
-        transition: background .12s ease, border-color .12s ease, color .12s ease; }
-      #hoq-fl .bt { background: rgba(255,255,255,0.09); color: #f1f1f3; }
-      #hoq-fl .bt:hover { background: rgba(255,255,255,0.15); }
-      #hoq-fl .bt.is-main { background: var(--sc-accent, #ff5500); color: #fff; }
-      #hoq-fl .bt.is-main:hover { background: color-mix(in srgb, var(--sc-accent, #ff5500) 88%, #fff); }
-      #hoq-fl .bt svg { width: 15px; height: 15px; }
-      #hoq-fl .vb { border: 1px solid rgba(255,255,255,0.1); background: transparent; color: #b7b7ba; }
-      #hoq-fl .vb:hover { background: rgba(255,255,255,0.06); color: #fff; }
-      #hoq-fl .vb.on { background: color-mix(in srgb, var(--sc-accent, #ff5500) 18%, transparent); color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff);
-        border-color: color-mix(in srgb, var(--sc-accent, #ff5500) 45%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--sc-accent, #ff5500) 32%, transparent); }
+        border: 1px solid rgba(255,255,255,0.1); border-radius: 9px; cursor: pointer; flex: none; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1;
+        background: transparent; color: #b7b7ba; transition: background .12s ease, border-color .12s ease, color .12s ease; }
+      #hoq-fl .bt:hover, #hoq-fl .vb:hover { background: rgba(255,255,255,0.06); color: #fff; }
+      #hoq-fl .bt.is-main, #hoq-fl .vb.on { background: color-mix(in srgb, var(--sc-accent, #ff5500) 18%, transparent);
+        border-color: color-mix(in srgb, var(--sc-accent, #ff5500) 45%, transparent); color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff);
+        box-shadow: 0 0 12px color-mix(in srgb, var(--sc-accent, #ff5500) 32%, transparent); }
+      #hoq-fl .bt.is-main:hover { background: color-mix(in srgb, var(--sc-accent, #ff5500) 28%, transparent); color: #fff; }
       #hoq-fl .bt.is-ic, #hoq-fl .vb { width: 42px; padding: 0; }
+      #hoq-fl .bt svg { width: 15px; height: 15px; }
       #hoq-fl .sp { flex: 1; min-width: 8px; }
       #hoq-fl .vw { color: #8a8a8c; margin-right: 1px; }
       #hoq-fl .vb svg { width: 16px; height: 16px; }
@@ -13665,6 +13865,7 @@ function boot() {
   setInterval(() => { try { mountDiscordActions(); } catch (e) {} }, 1000);
   // Discord Rich Presence + live activity-card updates.
   setInterval(() => { try { rpcTick(); updateDiscordActivity(); } catch (e) {} }, 3000);
+  hoqWinStart();
   try { hoqExtrasStart(); } catch (e) {}   // love, timed comments, tracklists, lyrics, new uploads
   // the Social tab's progress bars (yours and friends'), only while it's open
   setInterval(() => { try { if (document.querySelector('#hoq-discord.open')) { hoqNpProgress(); hoqFriendsTick(); } } catch (e) {} }, 1000);
