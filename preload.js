@@ -1178,6 +1178,11 @@ const BASE_CSS = `
     border-radius: 10px !important;
     backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
   }
+  /* "This is your feed" and its like (Stream's intro note): a flat grey slab */
+  .featureHeader {
+    background: rgba(20,20,24,0.5) !important; border: 1px solid rgba(255,255,255,0.09) !important; border-radius: 12px !important;
+    backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  }
   .banner a, .targetedProUpsellBanner__link {
     color: var(--sc-accent, #ff5500) !important; font-weight: 600;
   }
@@ -3124,11 +3129,25 @@ const BASE_CSS = `
     backdrop-filter: blur(24px) saturate(1.45) !important;
     -webkit-backdrop-filter: blur(24px) saturate(1.45) !important;
   }
+  /* ...one sheet of it: the share panel sits inside SoundCloud's dialog box, and both
+     were dressed, so Share showed a box in a box with its content against the edge. */
+  .modal__modal :is(.g-modal, .shareSheet, .sharePanel, .share__inner, [class*="shareModal" i]) {
+    background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  }
+  /* New playlist, "Add some from your likes": SoundCloud fades long titles out under the
+     button with a strip of its flat black, a smudge on glass. Titles stop before it. */
+  .createPlaylistSuggestion__addContainer { background: none !important; }
+  .createPlaylistSuggestion .soundBadge { max-width: calc(100% - 136px) !important; }
   /* dim + blur the page behind the modal */
   .modal__background, .modalBackground, .g-modal-overlay, .modal__overlay {
     background: rgba(0,0,0,0.5) !important;
     backdrop-filter: blur(5px) !important; -webkit-backdrop-filter: blur(5px) !important;
   }
+  /* SoundCloud's own dialog backdrop ("whiteout") is 40% white in its dark set too:
+     a pale haze over the whole page. Dimmed only, no blur: the dialog sits inside it,
+     and a blur here would take the page away from the dialog's own glass. */
+  .modal.modalWhiteout { background: rgba(0,0,0,0.55) !important; }
 
   /* ===== Header, right side: one tidy grouped row =====
      Upload | output · EQ · mini | notifications · messages · more | avatar.
@@ -4103,7 +4122,8 @@ function recolorOrange() {
     const el = els[i];
     // The phone UI's own elements (#hoq-tabs ...) are painted from the accent
     // already; repainting them inline froze their on/off states (a tab stayed lit).
-    if (_seenOrange.has(el) || el.id === 'sc-titlebar' || el.closest('#sc-titlebar, #sc-palette, #hoq-discord, #hoq-fl, .hoq-ta, .hoq-lt, #hoq-recap, .header__upsellWrapper, .header__forArtistsButton, .hoq-q, #hoq-pf-tools, #hoq-pf-you, #hoq-out-btn, .hoq-hdr-icon, .notificationIcon__badge, .playbackTimeline__timePassed, .playbackTimeline__duration, .volume__button, .playControls__play, .playbackSoundBadge, .hoq-vol-pop, #hoq-tabs, #hoq-pill, #hoq-mnp, #hoq-acts, #hoq-mtoast, #hoq-signin-cta, #hoq-signin-sheet')) {
+    // Share > Embed's colour choices are the colours themselves.
+    if (_seenOrange.has(el) || el.id === 'sc-titlebar' || el.closest('#sc-titlebar, #sc-palette, #hoq-discord, .widgetCustomizationColor__colorList, #hoq-fl, .hoq-ta, .hoq-lt, #hoq-recap, .header__upsellWrapper, .header__forArtistsButton, .hoq-q, #hoq-pf-tools, #hoq-pf-you, #hoq-out-btn, .hoq-hdr-icon, .notificationIcon__badge, .playbackTimeline__timePassed, .playbackTimeline__duration, .volume__button, .playControls__play, .playbackSoundBadge, .hoq-vol-pop, #hoq-tabs, #hoq-pill, #hoq-mnp, #hoq-acts, #hoq-mtoast, #hoq-signin-cta, #hoq-signin-sheet')) {
       continue;
     }
     _seenOrange.add(el);
@@ -8391,6 +8411,7 @@ function addQueueButtons(d) {
   try { rows = d.querySelectorAll(HOQ_TRACK_ROWS); } catch (e) { return; }
   rows.forEach((row) => {
     if (row.querySelector('.hoq-q')) return;
+    if (row.closest('.modal')) return;   // a song in a dialog has its own button there (Add to playlist): ours sat on it
     let info = null;
     for (const a of row.querySelectorAll('a[href]')) {
       info = trackLinkInfo(a);
@@ -9430,7 +9451,7 @@ async function hoqJamInvitesPoll() {
   }
   if (next.map((x) => x.code).join() !== was) hoqJamRender();
 }
-setInterval(() => { try { hoqJamInvitesPoll(); } catch (e) {} }, 20000);
+setInterval(() => { hoqJamInvitesPoll().catch(() => {}); }, 20000);   // async: a try here would catch nothing
 
 // A holdonquietly:// link reached the app (Program.cs OpenLink): join the jam. A
 // guest goes straight to the host's song, so a heads-up says where you are.
@@ -9827,7 +9848,7 @@ function addJamButtons(d) {
   let rows;
   try { rows = d.querySelectorAll(HOQ_TRACK_ROWS); } catch (e) { return; }
   rows.forEach((row) => {
-    if (row.querySelector('.hoq-jq')) return;
+    if (row.querySelector('.hoq-jq') || row.closest('.modal')) return;
     let info = null;
     for (const a of row.querySelectorAll('a[href]')) { info = trackLinkInfo(a); if (info) break; }
     if (!info) return;
@@ -13429,6 +13450,10 @@ function boot() {
   try { applyAccent(readAccent()); } catch (e) {}
   // The titlebar, interactions, panels and context menu are top-frame ONLY.
   if (window.top !== window) return;
+  // The browser's own "can't reach this page": no storage, and nothing of SoundCloud's
+  // to dress. It needs the window buttons and edge resizing only (the titlebar's palette
+  // reads settings and throws there, which used to take the resizing with it).
+  try { void localStorage.length; } catch (e) { try { buildTitlebar(); } catch (er) {} setupResize(); return; }
   buildTitlebar();
   setupResize();
   applyCoverBgState(); // create #sc-bg + apply saved cover-background state

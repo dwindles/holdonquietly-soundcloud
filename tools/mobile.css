@@ -177,9 +177,12 @@ iframe.webiEmbeddedModuleIframe, iframe[class*="webiIframe"], .webiIframeV2Layou
   html.hoq-mobile .header__userNavUsernameButton { order: 3 !important; width: 44px !important; }
   html.hoq-mobile .header__userNavUsernameButtonIcon,
   html.hoq-mobile .header__userNavUsername { display: none !important; }
-  html.hoq-mobile .header__userNavAvatar, html.hoq-mobile .header__userNavAvatar span {
+  /* (.header + .sc-artwork: the desktop 26px rule for the picture names both, and kept it
+     small in the top-left of a 30px ring) */
+  html.hoq-mobile .header .header__userNavAvatar, html.hoq-mobile .header .header__userNavAvatar .sc-artwork {
     width: 30px !important; height: 30px !important; margin: 0 !important; border-radius: 50% !important;
   }
+  html.hoq-mobile .header .header__userNavAvatar .sc-artwork { box-shadow: none !important; }   /* one ring */
 
   /* SoundCloud's dropdowns (you, notifications, messages) open from the top bar:
      keep them on screen. */

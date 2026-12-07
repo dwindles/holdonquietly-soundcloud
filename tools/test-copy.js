@@ -39,7 +39,9 @@ const ids = (out) => (out ? out.split(/\s+/).map(Number).filter(Boolean) : []);
 
 // The test copy's own processes, found by path: never the real app.
 const hostPids = () => ids(ps("Get-CimInstance Win32_Process -Filter \"Name='holdonquietly.exe'\" | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith(" + q(APP + path.sep) + ", [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { $_.ProcessId }"));
-const webviewPids = () => ids(ps("Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf(" + q(DATA + path.sep) + ", [StringComparison]::OrdinalIgnoreCase) -ge 0 } | ForEach-Object { $_.ProcessId }"));
+// Not the crash reporter: one can outlive its browser for hours, with nothing to save
+// (Dec 6: "still closing" all day).
+const webviewPids = () => ids(ps("Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine -notmatch 'type=crashpad-handler' -and $_.CommandLine.IndexOf(" + q(DATA + path.sep) + ", [StringComparison]::OrdinalIgnoreCase) -ge 0 } | ForEach-Object { $_.ProcessId }"));
 const portOwner = () => Number(ps('(Get-NetTCPConnection -LocalPort ' + PORT + ' -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess') || 0);
 const cdpUp = () => fetch('http://127.0.0.1:' + PORT + '/json/version').then((r) => r.ok, () => false);
 // Is what answers on the port really this test copy? (Another copy once sat on
