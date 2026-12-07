@@ -2300,7 +2300,7 @@ const BASE_CSS = `
   .listDisplayToggle__options .sc-button.sc-button-selected {
     background: color-mix(in srgb, var(--sc-accent, #ff5500) 18%, transparent) !important;
     border-color: color-mix(in srgb, var(--sc-accent, #ff5500) 45%, transparent) !important;
-    color: var(--sc-accent, #ff5500) !important;
+    color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff) !important;   /* lifted: a dark cover's accent disappeared on its own tint */
     box-shadow: 0 0 12px color-mix(in srgb, var(--sc-accent, #ff5500) 32%, transparent) !important;
   }
 
@@ -8585,8 +8585,9 @@ function hoqLikesTools() {
     const st = document.createElement('style');
     st.id = 'hoq-lt-style';
     st.textContent = '.hoq-lt{display:inline-flex;gap:8px;margin-left:16px;flex:none}' +
-      '.hoq-lt-b{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px;border:0;border-radius:99px;cursor:pointer;' +
-      'font:600 13px Inter,-apple-system,"Segoe UI",Arial,sans-serif;background:rgba(255,255,255,0.09);color:#f1f1f3}' +
+      // the View switch's shape (.listDisplayToggle__options): 32px high, 9px corners
+      '.hoq-lt-b{display:inline-flex;align-items:center;gap:7px;height:32px;box-sizing:border-box;padding:0 13px;border:0;border-radius:9px;cursor:pointer;' +
+      'font-family:inherit;font-size:13px;font-weight:600;line-height:1;background:rgba(255,255,255,0.09);color:#f1f1f3;transition:background .12s ease}' +
       '.hoq-lt-b:hover{background:rgba(255,255,255,0.15)}.hoq-lt-b svg{width:15px;height:15px}' +
       '.hoq-lt-b.is-main{background:var(--sc-accent,#ff5500);color:#fff}.hoq-lt-b.is-main:hover{background:color-mix(in srgb,var(--sc-accent,#ff5500) 88%,#fff)}';
     document.head.appendChild(st);
@@ -8662,21 +8663,22 @@ function hoqFlOpen(kind) {
       /* the accent, lifted towards white: a dark cover's accent couldn't be read on its own background */
       #hoq-fl h2, #hoq-fl .g .t { color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff); text-shadow: 0 1px 3px rgba(0,0,0,0.45); }
       #hoq-fl h2 { margin: 0 10px 0 0; font-size: 17px; font-weight: 600; line-height: 24px; white-space: nowrap; }
-      #hoq-fl .bt { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 14px; border: 0;
-        border-radius: 99px; cursor: pointer; flex: none; font: 600 13px Inter, -apple-system, "Segoe UI", Arial, sans-serif;
-        background: rgba(255,255,255,0.09); color: #f1f1f3; transition: background .12s ease; }
+      /* all in the View switch's shape: 32px high, 9px corners */
+      #hoq-fl .bt, #hoq-fl .vb { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; box-sizing: border-box; padding: 0 13px;
+        border: 0; border-radius: 9px; cursor: pointer; flex: none; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1;
+        transition: background .12s ease, border-color .12s ease, color .12s ease; }
+      #hoq-fl .bt { background: rgba(255,255,255,0.09); color: #f1f1f3; }
       #hoq-fl .bt:hover { background: rgba(255,255,255,0.15); }
       #hoq-fl .bt.is-main { background: var(--sc-accent, #ff5500); color: #fff; }
       #hoq-fl .bt.is-main:hover { background: color-mix(in srgb, var(--sc-accent, #ff5500) 88%, #fff); }
-      #hoq-fl .bt.is-ic { width: 32px; padding: 0; }
       #hoq-fl .bt svg { width: 15px; height: 15px; }
+      #hoq-fl .vb { border: 1px solid rgba(255,255,255,0.1); background: transparent; color: #b7b7ba; }
+      #hoq-fl .vb:hover { background: rgba(255,255,255,0.06); color: #fff; }
+      #hoq-fl .vb.on { background: color-mix(in srgb, var(--sc-accent, #ff5500) 18%, transparent); color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff);
+        border-color: color-mix(in srgb, var(--sc-accent, #ff5500) 45%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--sc-accent, #ff5500) 32%, transparent); }
+      #hoq-fl .bt.is-ic, #hoq-fl .vb { width: 42px; padding: 0; }
       #hoq-fl .sp { flex: 1; min-width: 8px; }
       #hoq-fl .vw { color: #8a8a8c; margin-right: 1px; }
-      #hoq-fl .vb { width: 42px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 9px; cursor: pointer; flex: none;
-        background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.09); color: #c9c9d2; }
-      #hoq-fl .vb:hover { background: rgba(255,255,255,0.08); color: #fff; }
-      #hoq-fl .vb.on { color: var(--sc-accent, #ff5500); border-color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, transparent);
-        background: color-mix(in srgb, var(--sc-accent, #ff5500) 18%, transparent); }
       #hoq-fl .vb svg { width: 16px; height: 16px; }
       #hoq-fl .fi { width: 220px; height: 36px; box-sizing: border-box; margin-left: 8px; padding: 0 16px; border-radius: 9px; outline: none;
         border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #fff; font: inherit; }
