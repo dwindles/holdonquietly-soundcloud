@@ -3475,6 +3475,41 @@ const MUI_CSS = `
   .MuiMenu-list .MuiMenuItem-root.Mui-selected { background: color-mix(in srgb, var(--sc-accent, #ff5500) 16%, transparent) !important; color: #fff !important; }
   .MuiMenu-list .MuiMenuItem-root.Mui-selected svg { color: var(--sc-accent, #ff5500) !important; fill: var(--sc-accent, #ff5500) !important; }
 
+  /* --- profile card (hovering an artist's name, e.g. under Related tracks) ---
+     A MUI tooltip with buttons in it, painted #121212 with a 4px corner. Give
+     it the dialogs' glass. The blur only reaches what's inside the frame; the
+     cover background outside it is already soft, so it just tints through.
+     Its buttons take the outlined shape of Play all / Shuffle: Follow is the
+     tinted main one, Message the plain outline. Plain text tooltips have no
+     buttons and keep their own look. */
+  .MuiTooltip-tooltip:has(.MuiButton-root) {
+    background: rgba(14,14,18,0.72) !important; background-image: none !important;
+    backdrop-filter: blur(24px) saturate(1.4) !important; -webkit-backdrop-filter: blur(24px) saturate(1.4) !important;
+    border: 1px solid rgba(255,255,255,0.10) !important; border-radius: 16px !important;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06) !important;
+    padding: 10px 12px !important;
+  }
+  .MuiTooltip-tooltip:has(.MuiButton-root) .MuiTooltip-arrow { color: rgba(14,14,18,0.72) !important; }
+  .MuiTooltip-tooltip:has(.MuiButton-root) .MuiTooltip-arrow::before { border: 1px solid rgba(255,255,255,0.10) !important; }
+  .MuiTooltip-tooltip:has(.MuiButton-root) img { box-shadow: 0 0 0 1px rgba(255,255,255,0.10) !important; }
+  .MuiTooltip-tooltip .MuiButton-root {
+    border-radius: 9px !important; height: 32px !important; box-shadow: none !important; filter: none !important;
+    background: transparent !important; background-image: none !important;
+    border: 1px solid rgba(255,255,255,0.10) !important; color: #ececf0 !important;
+    transition: background .15s ease, border-color .15s ease !important;
+  }
+  .MuiTooltip-tooltip .MuiButton-root:hover { background: rgba(255,255,255,0.06) !important; border-color: rgba(255,255,255,0.18) !important; }
+  .MuiTooltip-tooltip .MuiButton-contained.MuiButton-colorPrimary {
+    background: color-mix(in srgb, var(--sc-accent, #ff5500) 18%, transparent) !important;
+    border-color: color-mix(in srgb, var(--sc-accent, #ff5500) 45%, transparent) !important;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--sc-accent, #ff5500) 22%, transparent) !important;
+    color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff) !important;
+  }
+  .MuiTooltip-tooltip .MuiButton-contained.MuiButton-colorPrimary:hover {
+    background: color-mix(in srgb, var(--sc-accent, #ff5500) 28%, transparent) !important;
+    border-color: color-mix(in srgb, var(--sc-accent, #ff5500) 65%, transparent) !important;
+  }
+
   /* --- song and playlist cards in the new pages ----------------------------- */
   .MuiCard-root:has(.entity__stretched-link), html.hoq-insights .MuiCard-root:has(.entity__stretched-link) {
     background: transparent !important; border: 0 !important; border-radius: 12px !important; box-shadow: none !important;
