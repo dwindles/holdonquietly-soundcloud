@@ -2943,6 +2943,35 @@ const BASE_CSS = `
     background: transparent !important; border: 0 !important; box-shadow: none !important;
     backdrop-filter: none !important;
   }
+  /* Pop-ups that show on hover: the label on an icon button (#303030 until now) and
+     the artist card on the small pictures, e.g. a profile's followers (#121212). The
+     newer pages' versions are in MUI_CSS. */
+  .tooltip:not(.onboarding), .dialog.sc-border-box {
+    background: rgba(14,14,18,0.72) !important; color: #ececf0 !important;
+    backdrop-filter: blur(24px) saturate(1.4) !important; -webkit-backdrop-filter: blur(24px) saturate(1.4) !important;
+    border: 1px solid rgba(255,255,255,0.10) !important;
+  }
+  .tooltip:not(.onboarding) { border-radius: 9px !important; box-shadow: 0 10px 30px rgba(0,0,0,0.45) !important; }
+  .tooltip:not(.onboarding) .tooltip__content { color: #ececf0 !important; }
+  .tooltip:not(.onboarding) .tooltip__arrow, .dialog.sc-border-box .dialog__arrow { display: none !important; }
+  .dialog.sc-border-box {
+    border-radius: 16px !important; box-shadow: 0 18px 50px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06) !important; }
+  .dialog.sc-border-box .sc-button-follow {
+    height: 32px !important; border-radius: 9px !important;
+    background: color-mix(in srgb, var(--sc-accent, #ff5500) 18%, transparent) !important;
+    border: 1px solid color-mix(in srgb, var(--sc-accent, #ff5500) 45%, transparent) !important;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--sc-accent, #ff5500) 22%, transparent) !important;
+    color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff) !important; }
+  .dialog.sc-border-box .sc-button-follow:hover { background: color-mix(in srgb, var(--sc-accent, #ff5500) 28%, transparent) !important; }
+  .dialog.sc-border-box .sc-button-follow.sc-button-selected {
+    background: transparent !important; border-color: rgba(255,255,255,0.10) !important; box-shadow: none !important; color: #ececf0 !important; }
+  html.hoq-no-frost .tooltip:not(.onboarding), html.hoq-no-frost .dialog.sc-border-box,
+  html.hoq-lowend .tooltip:not(.onboarding), html.hoq-lowend .dialog.sc-border-box {
+    background: rgba(16,16,20,0.98) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  /* the artist bar that slides in on a profile: one pane of glass, not a black slab on it */
+  .dropbar .userDropbar { background: transparent !important; border-color: transparent !important; }
+  .dropbar.m-active > .dropbar__content:has(> .userDropbar) { background: transparent !important; border-color: transparent !important;
+    box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
   /* When a dropdownMenu wraps a .linkMenu (comment-sort AND the Library
      "All / Created / Liked" filter), let the .linkMenu be the SINGLE acrylic pane
      — make the outer shell + its scrollable wrappers transparent (no double glass). */
@@ -3482,13 +3511,62 @@ const MUI_CSS = `
 
   /* --- menus (Insights' date range, and every other MUI menu) --------------- */
   .MuiMenu-paper, .MuiPopover-paper {
-    background: #1b1b1f !important; background-image: none !important; color: #ececf0 !important;
-    border: 1px solid rgba(255,255,255,0.09) !important; border-radius: 12px !important; box-shadow: 0 18px 50px rgba(0,0,0,0.55) !important;
+    background: rgba(14,14,18,0.72) !important; background-image: none !important; color: #ececf0 !important;
+    backdrop-filter: blur(24px) saturate(1.4) !important; -webkit-backdrop-filter: blur(24px) saturate(1.4) !important;
+    border: 1px solid rgba(255,255,255,0.10) !important; border-radius: 14px !important; box-shadow: 0 18px 50px rgba(0,0,0,0.55) !important;
   }
   .MuiMenu-list .MuiMenuItem-root { margin: 2px 6px !important; border-radius: 8px !important; }
   .MuiMenu-list .MuiMenuItem-root:hover { background: rgba(255,255,255,0.07) !important; }
   .MuiMenu-list .MuiMenuItem-root.Mui-selected { background: color-mix(in srgb, var(--sc-accent, #ff5500) 16%, transparent) !important; color: #fff !important; }
   .MuiMenu-list .MuiMenuItem-root.Mui-selected svg { color: var(--sc-accent, #ff5500) !important; fill: var(--sc-accent, #ff5500) !important; }
+
+  /* --- pop-ups that show on hover ------------------------------------------
+     All of them are MUI tooltips, painted #121212 with a 4px corner: plain
+     labels, the artist card (an artist's name under Related tracks) and the
+     comment card (the faces on the waveform). They get the dialogs' glass. The
+     blur only reaches what's inside the frame; the cover background outside it
+     is already soft, so it just tints through. */
+  .MuiTooltip-tooltip {
+    background: rgba(14,14,18,0.72) !important; background-image: none !important;
+    backdrop-filter: blur(24px) saturate(1.4) !important; -webkit-backdrop-filter: blur(24px) saturate(1.4) !important;
+    border: 1px solid rgba(255,255,255,0.10) !important; border-radius: 10px !important;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45) !important; color: #ececf0 !important;
+  }
+  .MuiTooltip-tooltip :is(a, h3) { color: color-mix(in srgb, var(--sc-accent, #ff5500) 72%, #fff) !important; }
+  .MuiTooltip-tooltip span.MuiTypography-caption { color: rgba(255,255,255,0.62) !important; }
+  .MuiTooltip-tooltip .MuiTooltip-arrow { color: rgba(14,14,18,0.72) !important; }
+  .MuiTooltip-tooltip .MuiTooltip-arrow::before { border: 1px solid rgba(255,255,255,0.10) !important; }
+  /* the cards: the ones with buttons in them */
+  .MuiTooltip-tooltip:has(.MuiButton-root) {
+    border-radius: 16px !important; padding: 10px 12px !important;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06) !important;
+  }
+  .MuiTooltip-tooltip:has(.MuiButton-root) img { box-shadow: 0 0 0 1px rgba(255,255,255,0.10) !important; }
+  /* Follow and Message take the outlined shape of Play all / Shuffle. The comment
+     card's Reply and Like are text buttons and stay plain text. */
+  .MuiTooltip-tooltip :is(.MuiButton-contained, .MuiButton-outlined) {
+    border-radius: 9px !important; height: 32px !important; box-shadow: none !important; filter: none !important;
+    background: transparent !important; background-image: none !important;
+    border: 1px solid rgba(255,255,255,0.10) !important; color: #ececf0 !important;
+    transition: background .15s ease, border-color .15s ease !important;
+  }
+  .MuiTooltip-tooltip :is(.MuiButton-contained, .MuiButton-outlined):hover { background: rgba(255,255,255,0.06) !important; border-color: rgba(255,255,255,0.18) !important; }
+  .MuiTooltip-tooltip .MuiButton-contained.MuiButton-colorPrimary {
+    background: color-mix(in srgb, var(--sc-accent, #ff5500) 18%, transparent) !important;
+    border-color: color-mix(in srgb, var(--sc-accent, #ff5500) 45%, transparent) !important;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--sc-accent, #ff5500) 22%, transparent) !important;
+    color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff) !important;
+  }
+  .MuiTooltip-tooltip .MuiButton-contained.MuiButton-colorPrimary:hover {
+    background: color-mix(in srgb, var(--sc-accent, #ff5500) 28%, transparent) !important;
+    border-color: color-mix(in srgb, var(--sc-accent, #ff5500) 65%, transparent) !important;
+  }
+  .MuiTooltip-tooltip .MuiButton-text { background: transparent !important; color: color-mix(in srgb, var(--sc-accent, #ff5500) 72%, #fff) !important; }
+  .MuiTooltip-tooltip .MuiButton-text:hover { color: #fff !important; }
+  /* the comment card is one line: a long name is cut short, not the comment or Reply / Like */
+  .MuiTooltip-tooltip:has(.MuiButton-text) { max-width: min(560px, 92vw) !important; }
+  .MuiTooltip-tooltip:has(.MuiButton-text) .MuiStack-root > a { flex: 0 1 auto !important; max-width: 200px !important; min-width: 0 !important; overflow: hidden !important; }
+  .MuiTooltip-tooltip:has(.MuiButton-text) .MuiStack-root > a > span { display: block !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
 
   /* --- song and playlist cards in the new pages ----------------------------- */
   .MuiCard-root:has(.entity__stretched-link), html.hoq-insights .MuiCard-root:has(.entity__stretched-link) {
@@ -5342,6 +5420,13 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'v1.6.53', title: 'v1.6.53: a better right-click menu, and themed pop-ups', when: 'Dec 15, 2026', items: [
+    ['new', 'pc', 'The right-click menu has a new look: the song that’s on with its cover, play, next and like in one row, then whatever you right-clicked.'],
+    ['fix', 'pc', 'The right-click menu closes when you click anywhere else. On song pages it used to stay open.'],
+    ['fix', '', 'Pop-ups that show when you hover follow your theme: the artist card, the comment card on the waveform, the labels on buttons, and SoundCloud’s menus.'],
+    ['fix', '', 'The artist bar that slides in as you scroll a profile is glass, not a black slab.'],
+    ['new', 'pc', 'Settings → Windows → your own shortcuts has a number pad preset: Alt with 5 plays and pauses, 4 and 6 change the song, 8 and 2 the volume.'],
+  ] },
   { id: 'v1.6.52', title: 'v1.6.52: at home in Windows, and a cleaner theme', when: 'Dec 6, 2026', items: [
     ['new', 'pc', 'Windows’ media controls (the volume pop-up, the lock screen) show holdonquietly with the cover, the artist and a seek bar that works.'],
     ['new', 'pc', 'Right-click the app on the taskbar for your recent songs, Likes, the compact player and Start a jam. The tray icon’s menu has the song, play, next, like and the volume.'],
@@ -13116,30 +13201,75 @@ function buildContextMenu() {
   if (document.getElementById('hoq-ctx')) return;
   const st = document.createElement('style');
   st.textContent = `
-    #hoq-ctx { position: fixed; z-index: 2147483000; min-width: 158px; display: none;
-      background: rgba(19,19,22,0.98); backdrop-filter: blur(22px) saturate(1.2);
-      border: 1px solid rgba(255,255,255,0.09); border-radius: 10px; padding: 4px;
-      box-shadow: 0 14px 40px rgba(0,0,0,0.6); font-family: Inter,-apple-system,Arial,sans-serif;
+    #hoq-ctx { position: fixed; z-index: 2147483000; width: 224px; box-sizing: border-box; display: none; padding: 6px;
+      background: rgba(12,12,16,0.58); backdrop-filter: blur(24px) saturate(1.5); -webkit-backdrop-filter: blur(24px) saturate(1.5);
+      border: 1px solid rgba(255,255,255,0.10); border-radius: 14px;
+      box-shadow: 0 18px 52px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06); font-family: Inter,-apple-system,Arial,sans-serif;
       user-select: none; -webkit-user-select: none; }
-    #hoq-ctx.open { display: block; animation: hoqCtx .11s ease; }
+    html.hoq-no-frost #hoq-ctx, html.hoq-lowend #hoq-ctx { background: rgba(16,16,20,0.98); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    #hoq-ctx.open { display: block; animation: hoqCtx .12s ease; }
     @keyframes hoqCtx { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
-    #hoq-ctx .hoq-ci { display: flex; align-items: center; gap: 10px; padding: 6px 9px;
-      border-radius: 7px; color: #d4d4d7; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
-    #hoq-ctx .hoq-ci:hover { background: var(--sc-accent,#ff5500); color: #fff; }
-    #hoq-ctx .hoq-ci .ico { width: 14px; text-align: center; opacity: .82; font-size: 12px; }
-    #hoq-ctx .hoq-sep { height: 1px; margin: 4px 6px; background: rgba(255,255,255,0.08); }
+    #hoq-ctx button { all: unset; box-sizing: border-box; cursor: pointer; }
+    #hoq-ctx svg { width: 16px; height: 16px; flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #hoq-ctx svg.f { fill: currentColor; }
+    #hoq-ctx .hoq-cnow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border-radius: 10px; }
+    #hoq-ctx .hoq-cnow img { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; flex: none; box-shadow: 0 0 0 1px rgba(255,255,255,0.10); }
+    #hoq-ctx .hoq-cnow span { min-width: 0; display: block; }
+    #hoq-ctx .hoq-cnow b, #hoq-ctx .hoq-cnow i { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
+    #hoq-ctx .hoq-cnow b { font-size: 12.5px; font-weight: 600; color: #fff; line-height: 17px; }
+    #hoq-ctx .hoq-cnow i { font-size: 11.5px; color: rgba(255,255,255,0.6); line-height: 16px; }
+    #hoq-ctx .hoq-cbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 4px 6px 6px; }
+    #hoq-ctx .hoq-cbar button { height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 9px;
+      border: 1px solid rgba(255,255,255,0.10); color: #ececf0; transition: background .15s ease, border-color .15s ease; }
+    #hoq-ctx .hoq-cbar button:hover { background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.18); }
+    #hoq-ctx .hoq-cbar button.on { color: color-mix(in srgb, var(--sc-accent,#ff5500) 60%, #fff);
+      background: color-mix(in srgb, var(--sc-accent,#ff5500) 18%, transparent); border-color: color-mix(in srgb, var(--sc-accent,#ff5500) 45%, transparent); }
+    #hoq-ctx .hoq-ci { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px;
+      border-radius: 9px; color: #dcdce0; font-size: 12.5px; line-height: 18px; white-space: nowrap; }
+    #hoq-ctx .hoq-ci svg { color: rgba(255,255,255,0.6); }
+    #hoq-ctx .hoq-cnow:hover, #hoq-ctx .hoq-ci:hover { background: rgba(255,255,255,0.07); color: #fff; }
+    #hoq-ctx .hoq-ci:hover svg { color: color-mix(in srgb, var(--sc-accent,#ff5500) 75%, #fff); }
+    #hoq-ctx button:focus-visible { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sc-accent,#ff5500) 70%, transparent); }
+    #hoq-ctx .hoq-sep { height: 1px; margin: 5px 8px; background: rgba(255,255,255,0.08); }
   `;
   (document.head || document.documentElement).appendChild(st);
   const menu = document.createElement('div');
   menu.id = 'hoq-ctx';
   document.body.appendChild(menu);
 
+  menu.setAttribute('role', 'menu');
+  // Any press outside closes it. Capturing: parts of the page stop the event before it
+  // gets back up to the window. A press inside a frame never gets here at all, so
+  // attachFrameContextMenu closes it from there.
   const hide = () => menu.classList.remove('open');
-  window.addEventListener('mousedown', (e) => { if (!menu.contains(e.target)) hide(); });
-  window.addEventListener('scroll', hide, true);
-  window.addEventListener('blur', hide);
+  window.__hoqCloseCtx = hide;
+  const outside = (e) => { if (!menu.contains(e.target)) hide(); };
+  for (const t of ['pointerdown', 'mousedown', 'wheel']) window.addEventListener(t, outside, { capture: true, passive: true });
+  window.addEventListener('scroll', (e) => { if (e.target === document) hide(); }, true);
+  window.addEventListener('blur', () => { if (!menu.contains(document.activeElement)) hide(); });
   window.addEventListener('resize', hide);
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+  const keys = window.__hoqCtxKey = (e) => {
+    if (!menu.classList.contains('open')) return;
+    if (e.key === 'Escape') { hide(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault(); e.stopPropagation();
+    const b = [...menu.querySelectorAll('button')], i = b.indexOf(document.activeElement);
+    b[(i + (e.key === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + b.length) % b.length].focus();
+  };
+  window.addEventListener('keydown', keys, true);
+  const I = {
+    prev: '<svg class="f" viewBox="0 0 24 24"><path d="M19 6v12l-9-6zM6 6v12"/></svg>',
+    next: '<svg class="f" viewBox="0 0 24 24"><path d="M5 6v12l9-6zM18 6v12"/></svg>',
+    play: '<svg class="f" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
+    pause: '<svg class="f" viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" stroke-width="4"/></svg>',
+    like: '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg>',
+    copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15"/></svg>',
+    link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.1 3.1a4 4 0 0 0 5.7 5.7l1.1-1.1"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    image: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg>',
+    reload: '<svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5"/></svg>',
+    inspect: '<svg viewBox="0 0 24 24"><path d="M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5"/></svg>',
+  };
 
   // Extracted from the listener so the SAME menu can be opened from inside the
   // webi iframe: contextmenu events raised in a child document never reach this
@@ -13152,19 +13282,22 @@ function buildContextMenu() {
     // Right-clicking dead space can target the document itself, and
     // getComputedStyle() throws on a non-element — fall back to <body>.
     if (!t || t.nodeType !== 1) t = doc.body;
-    if (!t) return;
+    if (!t || menu.contains(t)) return;
     const link = t.closest && t.closest('a[href]');
     const sel = ((view.getSelection && String(view.getSelection())) || '').trim();
-    const clickSel = (s) => { const el = document.querySelector(s); if (el) el.click(); };
-    const pr = playerProgress();
+    const pr = playerProgress(), np = currentNowPlaying(), like = hoqBarLike(), liked = hoqBarLiked(like);
 
-    // App-relevant actions first: playback + like.
-    const items = [
-      { ico: '⏮', label: 'Previous', act: () => clickSel('.skipControl__previous') },
-      { ico: pr.paused ? '▶' : '⏸', label: pr.paused ? 'Play' : 'Pause', act: () => clickSel('.playControls__play') },
-      { ico: '⏭', label: 'Next', act: () => clickSel('.skipControl__next') },
-      { ico: '♥', label: 'Like / Unlike', act: () => clickSel('.playbackSoundBadge__like, .playControls__like') },
-    ];
+    // The song that's on, and its controls. Then what was right-clicked, then the app.
+    const items = [], top = [];
+    if (np.title) {
+      let path = ''; try { const u = npPublicUrl('.playbackSoundBadge__titleLink'); path = u ? new URL(u).pathname : ''; } catch (e) {}
+      items.push({ now: np, act: () => { if (path) hoqSoftNav(path); } });
+      top.push({ ico: I.prev, label: 'Previous', act: () => window.__hoqCmd('prev') });
+      top.push({ ico: pr.paused ? I.play : I.pause, label: pr.paused ? 'Play' : 'Pause', act: () => window.__hoqCmd('playpause') });
+      top.push({ ico: I.next, label: 'Next', act: () => window.__hoqCmd('next') });
+      if (like) top.push({ ico: liked ? I.like.replace('<svg', '<svg class="f"') : I.like, label: liked ? 'Unlike' : 'Like', on: liked, act: () => window.__hoqCmd('like') });
+      items.push({ bar: top });
+    }
     // Image under the cursor: a real <img>, or an element with a CSS background
     // image (SoundCloud draws artwork that way).
     let imgUrl = '';
@@ -13181,24 +13314,25 @@ function buildContextMenu() {
     if (imgUrl) imgUrl = imgUrl.replace(/-t\d+x\d+\./, '-t500x500.'); // bump SC thumbs to a bigger size
 
     if (sel || link || imgUrl) {
-      items.push({ sep: true });
-      if (sel) items.push({ ico: '❝', label: 'Copy', act: () => hoqCopy(sel) });
+      if (items.length) items.push({ sep: true });
+      if (sel) items.push({ ico: I.copy, label: 'Copy', act: () => hoqCopy(sel) });
       const qInfo = trackLinkInfo(link);
-      if (qInfo) items.push({ ico: '▶', label: 'Play in Discord', act: () => queueTrack(qInfo) });
-      if (qInfo && hoqJamSess()) items.push({ ico: '+', label: 'Add to Jam', act: () => hoqJamAdd(qInfo) });
-      if (link) items.push({ ico: '🔗', label: 'Copy link', act: () => hoqCopy(link.href) });
-      if (imgUrl) items.push({ ico: '🖼', label: 'Save image', act: () => scPost('saveimg:' + imgUrl) });
+      if (qInfo) items.push({ ico: I.play, label: 'Play in Discord', act: () => queueTrack(qInfo) });
+      if (qInfo && hoqJamSess()) items.push({ ico: I.plus, label: 'Add to Jam', act: () => hoqJamAdd(qInfo) });
+      if (link) items.push({ ico: I.link, label: 'Copy link', act: () => hoqCopy(link.href) });
+      if (imgUrl) items.push({ ico: I.image, label: 'Save image', act: () => scPost('saveimg:' + imgUrl) });
     }
-    items.push({ sep: true });
-    items.push({ ico: '⟳', label: 'Reload', act: () => location.reload() });
-    items.push({ ico: '🔍', label: 'Inspect element', act: () => scPost('opendevtools') });
+    if (items.length) items.push({ sep: true });
+    items.push({ ico: I.reload, label: 'Reload', act: () => location.reload() });
+    items.push({ ico: I.inspect, label: 'Inspect element', act: () => scPost('opendevtools') });
 
-    menu.innerHTML = items.map((it, i) => it.sep
-      ? '<div class="hoq-sep"></div>'
-      : '<div class="hoq-ci" data-i="' + i + '"><span class="ico">' + it.ico + '</span><span>' + it.label + '</span></div>').join('');
-    menu.querySelectorAll('.hoq-ci').forEach((el) => {
-      const it = items[+el.dataset.i];
-      el.addEventListener('click', (ev) => { ev.stopPropagation(); hide(); try { it.act(); } catch (er) {} });
+    const acts = [], btn = (cls, it, html) => '<button type="button" role="menuitem" class="' + cls + '" data-i="' + (acts.push(it.act) - 1) + '"' + (it.ico && cls !== 'hoq-ci' ? ' title="' + it.label + '" aria-label="' + it.label + '"' : '') + '>' + html + '</button>';
+    menu.innerHTML = items.map((it) => it.sep ? '<div class="hoq-sep"></div>'
+      : it.now ? btn('hoq-cnow', it, (it.now.cover ? '<img alt="" src="' + hoqEsc(it.now.cover) + '">' : '') + '<span><b>' + hoqEsc(it.now.title) + '</b><i>' + hoqEsc(it.now.artist) + '</i></span>')
+        : it.bar ? '<div class="hoq-cbar">' + it.bar.map((b) => btn(b.on ? 'on' : '', b, b.ico)).join('') + '</div>'
+          : btn('hoq-ci', it, it.ico + '<span>' + it.label + '</span>')).join('');
+    menu.querySelectorAll('button').forEach((el) => {
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); hide(); try { acts[+el.dataset.i](); } catch (er) {} });
     });
 
     menu.style.left = '-9999px'; menu.style.top = '0';
@@ -13253,6 +13387,10 @@ function attachFrameContextMenu(d, frameEl) {
     const r = frameEl.getBoundingClientRect();
     window.__hoqOpenCtx(e.target, e.clientX + r.left, e.clientY + r.top, d);
   });
+  // ...and close it: the top page never hears of a press, a scroll or a key in here
+  const close = () => { if (window.__hoqCloseCtx) window.__hoqCloseCtx(); };
+  for (const t of ['pointerdown', 'mousedown', 'wheel']) d.addEventListener(t, close, { capture: true, passive: true });
+  d.addEventListener('keydown', (e) => { if (window.__hoqCtxKey) window.__hoqCtxKey(e); }, true);
 }
 
 // TEMP (4 min): as the user browses, log the class chains of every popover /

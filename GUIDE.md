@@ -340,9 +340,16 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   while the panel is open, with the song's own name and artist (`hoqLyricsNames`:
   "Artist - Song (Free Download)" by a label → Song by Artist). `HOQ_LRCLIB_ROOT`
   points it at a stand-in.
-- **Right-click menu:** Copy, Copy link, Save image, Like, Play in Discord,
-  Previous / Next, Reload, Inspect element. Ctrl+Shift+C opens the real element
-  inspector.
+- **Right-click menu** (`buildContextMenu`): the song that's on (cover, title; a click opens
+  it) with previous / play / next / like in a row, then Copy, Play in Discord, Add to Jam,
+  Copy link, Save image for what was right-clicked, then Reload and Inspect element.
+  Any press outside closes it. The newer pages are frames and their events never reach
+  the top page, so `attachFrameContextMenu` opens it, closes it and passes it keys from
+  inside them. Ctrl+Shift+C opens the real element inspector.
+- **Pop-ups on hover** come in two kinds: `.tooltip` and `.dialog` (the artist card) on the
+  older pages, MUI tooltips in the frames (labels, the artist card, the waveform's
+  comment card). A page audit never sees them: hover for them, or run
+  `popups.js` from the checks folder.
 - **Ad skipper:** mutes and fast-forwards audio ads (titlebar button). Local, optional.
 
 ### Phone
