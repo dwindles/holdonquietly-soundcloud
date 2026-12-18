@@ -149,7 +149,8 @@ function jamView(j) {
   const host = j.members.get(j.host);
   return {
     code: j.code, v: j.v, host: j.host, hostAge: host ? now - host.ts : 0,
-    members: [...j.members].map(([id, m]) => ({ id, name: m.name, sc: m.sc, host: id === j.host })),
+    // aux: their app can take the jam over (Pass the aux, apps from 1.6.54)
+    members: [...j.members].map(([id, m]) => ({ id, name: m.name, sc: m.sc, host: id === j.host, aux: !!m.aux })),
     queue: j.queue.map((q) => ({ qid: q.qid, url: q.url, title: q.title, artist: q.artist, cover: q.cover, dur: q.dur, by: q.by, byId: q.byId })),
     // age: how long ago the host's app sampled pos, so a guest adds that on
     now: j.now ? Object.assign({}, j.now.t, { pos: j.now.pos, paused: j.now.paused, rate: j.now.rate, age: now - j.now.at }) : null,
@@ -235,6 +236,7 @@ function jamRoute(req, res, ip) {
     try { d = JSON.parse(body); } catch (e) { return send(res, 400, { error: 'bad json' }); }
     if (!d || typeof d !== 'object') return send(res, 400, { error: 'bad json' });
     const id = s(d.id, 64), name = s(d.name, 60).trim() || 'Someone', sc = scProfile(d.sc, 200);
+    const aux = Array.isArray(d.caps) && d.caps.indexOf('aux') !== -1;
 
     if (op === 'start') {
       if (!id) return send(res, 400, { error: 'no id' });
@@ -244,7 +246,7 @@ function jamRoute(req, res, ip) {
       const code = newJamCode(), key = newKey();
       const j = { code, host: id, v: 1, qn: 0, queue: [], now: null, waiters: new Set(),
         reacts: [], rn: 0, skips: new Set(), skipFor: '', caps: [],
-        members: new Map([[id, { name, sc, key, ts: Date.now() }]]) };
+        members: new Map([[id, { name, sc, key, aux, ts: Date.now() }]]) };
       jams.set(code, j);
       return send(res, 200, { code, key, state: jamView(j) });
     }
@@ -268,11 +270,12 @@ function jamRoute(req, res, ip) {
       if (was) {
         if (typeof d.key !== 'string' || d.key !== was.key) return send(res, 409, { error: 'already in' });
         was.ts = Date.now();
+        was.aux = aux;
         return send(res, 200, { code: j.code, key: was.key, state: jamView(j) });
       }
       if (j.members.size >= MAX_MEMBERS) return send(res, 409, { error: 'full' });
       const key = newKey();
-      j.members.set(id, { name, sc, key, ts: Date.now() });
+      j.members.set(id, { name, sc, key, aux, ts: Date.now() });
       jamTouch(j);
       return send(res, 200, { code: j.code, key, state: jamView(j) });
     }
@@ -354,6 +357,19 @@ function jamRoute(req, res, ip) {
       list.push({ code: j.code, from: m.name, sc: m.sc, fromId: c.id, at: Date.now() });
       invites.set(to, list.slice(-MAX_INVITES));
       return send(res, 200, { ok: true });
+    }
+    if (op === 'pass') {
+      // { to }: the host hands the jam to someone in it, whose app then plays for
+      // everyone; the old host stays in as a guest. Only to an app that said it can.
+      if (!isHost) return send(res, 403, { error: 'host only' });
+      const to = s(d.to, 64), tm = j.members.get(to);
+      if (!tm || to === c.id) return send(res, 404, { error: 'not in this jam' });
+      if (!tm.aux) return send(res, 409, { error: 'can\'t host' });
+      j.host = to;
+      tm.ts = Date.now();   // its idle clock starts now, not from its last check-in
+      j.skips = new Set(); j.caps = [];   // the new host's app says what it can with its first report
+      jamTouch(j);
+      return send(res, 200, jamView(j));
     }
     if (op === 'leave' || op === 'end') {
       if (isHost) { jamEnd(j.code); return send(res, 200, { ok: true, ended: true }); }

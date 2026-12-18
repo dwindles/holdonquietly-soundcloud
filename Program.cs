@@ -86,7 +86,7 @@ partial class Program
                 int eq = line.IndexOf('=');
                 if (line.StartsWith("#") || eq <= 0) continue;
                 string key = line.Substring(0, eq).Trim(), val = line.Substring(eq + 1).Trim();
-                if (key != "HOQ_DATADIR" && key != "HOQ_BACKEND" && key != "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") continue;
+                if (key != "HOQ_DATADIR" && key != "HOQ_BACKEND" && key != "HOQ_PROXY" && key != "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") continue;
                 if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key))) Environment.SetEnvironmentVariable(key, val);
             }
             return f;
@@ -1167,7 +1167,7 @@ partial class Program
     // jam:req:{rid,op,body} and hears back window.__hoqJamRes(rid, status, json).
     // jam:watch keeps one long-poll open on the jam and hands each change to
     // window.__hoqJam(state); {"ended":true,...} when it's over for this app.
-    static readonly string[] JAM_OPS = { "start", "join", "add", "remove", "now", "leave", "end", "invite", "invites", "react", "skip" };
+    static readonly string[] JAM_OPS = { "start", "join", "add", "remove", "now", "leave", "end", "invite", "invites", "react", "skip", "pass" };
     static System.Threading.CancellationTokenSource jamWatch;
 
     static async Task JamRequest(string json)
@@ -1393,7 +1393,10 @@ partial class Program
     // fragment (after #), which browsers never send to any server — not even our
     // proxy — and the proxy page turns them back into cookies (preload:
     // "redeem side"). Neither cookie is HttpOnly, so a page script can set them.
-    const string PROXY_ORIGIN = "https://sc.holdonquietly.com";
+    // HOQ_PROXY points a test copy at a local proxy/pair-server.js (http://127.0.0.1:13097,
+    // run with PORT=13097 HOQ_PAIR_TEST=1), so the phone relay and remote can be tried.
+    static readonly string TestProxy = IsTestCopy ? (Environment.GetEnvironmentVariable("HOQ_PROXY") ?? "").Trim().TrimEnd('/') : "";
+    static readonly string PROXY_ORIGIN = TestProxy.StartsWith("http://127.0.0.1:", StringComparison.Ordinal) ? TestProxy : "https://sc.holdonquietly.com";
 
     // The QR holds a one-time link (64 characters: a 33-square code, easy for any
     // camera), not the login itself: that ran to several hundred characters and

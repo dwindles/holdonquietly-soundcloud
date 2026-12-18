@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         holdonquietly for SoundCloud
 // @namespace    https://github.com/dwindles/holdonquietly-soundcloud
-// @version      2026.12.16
+// @version      2026.12.18
 // @description  The holdonquietly theme for SoundCloud, on mobile.
 // @author       dwindles
 // @match        https://soundcloud.com/*
@@ -5965,6 +5965,35 @@ function ensureDiscordPanel() {
       #hoq-discord .hoq-dc-hint { color: #a9a9b0; font-size: 12px; line-height: 1.45; margin-top: 8px; text-shadow: none; }
       /* Social's order on a wide window: Now playing, then friends beside the jam,
          stats, and the two small ones side by side. */
+      /* Your PC (the phone remote): phone only; on top while the PC is there, a
+         line at the bottom saying how to turn it on while it isn't */
+      html:not(.hoq-mobile) #hoq-discord .hoq-pc-sec, #hoq-discord .hoq-pc-sec.is-off { display: none !important; }
+      #hoq-discord .hoq-pc-sec { order: 0; }
+      #hoq-discord .hoq-pc-sec.is-hint .hoq-dc-label { display: none; }
+      #hoq-discord .hoq-pc-hint { display: flex; gap: 10px; align-items: center; color: #a9a9b0; font-size: 12.5px; line-height: 1.45; }
+      #hoq-discord .hoq-pc-hint svg { flex: none; width: 18px; height: 18px; }
+      #hoq-discord .hoq-pc-card { padding: 12px; border-radius: 16px; background: rgba(12,12,14,0.5); border: 1px solid rgba(255,255,255,0.08); }
+      #hoq-discord .hoq-pc-top { display: flex; gap: 12px; align-items: center; }
+      #hoq-discord .hoq-pc-top img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; flex: none; background: rgba(255,255,255,0.06); }
+      #hoq-discord .hoq-pc-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+      #hoq-discord .hoq-pc-txt b, #hoq-discord .hoq-pc-txt span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      #hoq-discord .hoq-pc-txt b { color: #fff; font-size: 15px; } #hoq-discord .hoq-pc-txt span { color: #a9a9b0; font-size: 13px; }
+      #hoq-discord .hoq-pc-bar { position: relative; height: 22px; margin: 10px 0 0; cursor: pointer; touch-action: none; }
+      #hoq-discord .hoq-pc-bar::before, #hoq-discord .hoq-pc-bar i { content: ''; position: absolute; left: 0; top: 9px; height: 4px; border-radius: 2px; }
+      #hoq-discord .hoq-pc-bar::before { right: 0; background: rgba(255,255,255,0.14); }
+      #hoq-discord .hoq-pc-bar i { width: 0; background: var(--sc-accent, #ff5500); }
+      #hoq-discord .hoq-pc-times { display: flex; justify-content: space-between; color: #8e8e96; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+      #hoq-discord .hoq-pc-ctl { display: flex; justify-content: center; align-items: center; gap: 22px; margin: 6px 0 4px; }
+      #hoq-discord .hoq-pc-ctl button { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; }
+      #hoq-discord .hoq-pc-ctl button svg { width: 24px; height: 24px; }
+      #hoq-discord .hoq-pc-ctl .hoq-pc-pp { width: 58px; height: 58px; background: var(--sc-accent, #ff5500); }
+      #hoq-discord .hoq-pc-ctl .hoq-pc-pp svg { width: 26px; height: 26px; }
+      #hoq-discord .hoq-pc-vol { display: flex; align-items: center; gap: 10px; margin-top: 6px; color: #a9a9b0; }
+      #hoq-discord .hoq-pc-vol svg { flex: none; width: 18px; height: 18px; }
+      #hoq-discord .hoq-pc-vol input { flex: 1; accent-color: var(--sc-accent, #ff5500); }
+      #hoq-discord .hoq-jam-done-ic { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px;
+        background: rgba(255,255,255,0.06); color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff); }
+      #hoq-discord .hoq-jam-done-ic svg { width: 16px; height: 16px; }
       #hoq-discord .hoq-np-sec { order: 1; } #hoq-discord .hoq-friends-sec { order: 2; } #hoq-discord .hoq-jam-sec { order: 3; }
       #hoq-discord .hoq-stat-sec { order: 4; } #hoq-discord .hoq-desk-sec { order: 5; } #hoq-discord .hoq-srv-sec { order: 6; }
       #hoq-discord .hoq-dc-name, #hoq-discord .hoq-dc-sc { width: 100%; box-sizing: border-box; padding: 10px 12px;
@@ -6414,6 +6443,10 @@ function ensureDiscordPanel() {
         <button class="hoq-subtab hoq-chg-tab" data-pane="changes">Changes<i class="hoq-chg-dot" hidden></i></button>
       </div>
       <div class="hoq-dc-body">
+      <div class="hoq-dc-sec hoq-wide hoq-pc-sec">
+        <div class="hoq-dc-label">Your PC</div>
+        <div class="hoq-pc"></div>
+      </div>
       <div class="hoq-dc-sec hoq-wide hoq-np-sec">
         <div class="hoq-dc-label">Now playing</div>
         <div class="hoq-dc-presence">
@@ -6612,6 +6645,10 @@ function ensureDiscordPanel() {
             <span><b>Phone not nearby?</b><em class="hoq-pair-linkstate">Copy a link to send yourself. It works once, within 10 minutes.</em></span>
             <button class="hoq-pair-linkbtn" type="button">Copy link</button>
           </div>
+          <label class="hoq-rp-row">
+            <span><b>Phone remote</b><em>Play, pause, skip and change the volume here from holdonquietly on your phone (Social → Your PC), signed in to the same SoundCloud account. What's playing here goes through holdonquietly's server to get there.</em></span>
+            <input type="checkbox" class="hoq-rp-sw" data-k="hoqRemote">
+          </label>
         </div>
       </div>
       <div class="hoq-dc-sec hoq-acct-sec">
@@ -8407,12 +8444,13 @@ function hoqWinTick() {
   const pos = m && m.dur > 0 ? m.pos : pr.pos || 0;
   let rate = 1; try { rate = hoqFxState().speed || 1; } catch (e) {}
   let path = ''; try { const u = npPublicUrl('.playbackSoundBadge__titleLink'); path = u ? new URL(u).pathname : ''; } catch (e) {}
-  const progress = hoqOn('hoqTaskProg'), lockPause = hoqOn('hoqLockPause');
-  const key = [np.title, np.artist, np.cover, path, pr.paused, Math.round(dur), rate, progress, lockPause].join('|');
+  const progress = hoqOn('hoqTaskProg'), lockPause = hoqOn('hoqLockPause'), remote = hoqOn('hoqRemote');
+  const vol = Math.round(hoqVolume() * 100);
+  const key = [np.title, np.artist, np.cover, path, pr.paused, Math.round(dur), rate, progress, lockPause, remote, vol].join('|');
   const t = Date.now(), should = _win.pos + (_win.paused ? 0 : (t - _win.at) / 1000 * _win.rate);
   if (key === _win.key && Math.abs(pos - should) < 1.6 && (pr.paused || t - _win.at < 10000)) return;
   Object.assign(_win, { key, pos, at: t, rate, paused: pr.paused });
-  scPost('media:' + JSON.stringify({ title: np.title, artist: np.artist, cover: np.cover, path, pos, dur, rate, paused: pr.paused, progress, lockPause }));
+  scPost('media:' + JSON.stringify({ title: np.title, artist: np.artist, cover: np.cover, path, pos, dur, rate, paused: pr.paused, progress, lockPause, remote, vol }));
 }
 // The app's volume, wherever it's changed from, with the slider following.
 function hoqSetVolume(v) {
@@ -8434,6 +8472,8 @@ window.__hoqCmd = function (c) {
   try {
     c = String(c);
     if (c === 'playpause' || c === 'next' || c === 'prev') window.__hoqMedia(c);
+    // from the phone remote: play or pause, whatever it is now (two taps can't cancel out)
+    else if (c === 'play' || c === 'pause') { const p = (hoqMediaNow() || {}).playing; if (!!p !== (c === 'play')) window.__hoqMedia('playpause'); }
     else if (c.startsWith('seek:')) hoqSeek(Math.max(0, +c.slice(5) || 0));
     else if (c.startsWith('vol:')) hoqSetVolume((+c.slice(4) || 0) / 100);
     else if (c === 'volup' || c === 'voldown') hoqSetVolume(hoqVolume() + (c === 'volup' ? 0.05 : -0.05));
@@ -8829,6 +8869,13 @@ const HOQ_IC_LINE = {
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   prev: '<path d="M19 20 9 12l10-8z"/><path d="M5 19V5"/>',
   mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  radio: '<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/>',
+  alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  crown: '<path d="M2 18 4 7l5 5 3-7 3 7 5-5 2 11z"/><path d="M4 21h16"/>',
+  listplus: '<path d="M3 6h12M3 12h12M3 18h8M18 15v6M15 18h6"/>',
+  monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/>',
 };
 function hoqIc(name) {
   if (HOQ_IC_FILL[name]) return '<svg class="hoq-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + HOQ_IC_FILL[name] + '</svg>';
@@ -9097,11 +9144,16 @@ function hoqLikesTools() {
   const box = document.createElement('div');
   box.className = 'hoq-lt';
   box.innerHTML = '<button type="button" class="hoq-lt-b is-main" data-a="play">' + hoqIc('play') + '<span>Play all</span></button>' +
-    '<button type="button" class="hoq-lt-b" data-a="shuffle">' + hoqIc('shuffle') + '<span>Shuffle</span></button>';
+    '<button type="button" class="hoq-lt-b" data-a="shuffle">' + hoqIc('shuffle') + '<span>Shuffle</span></button>' +
+    '<button type="button" class="hoq-lt-b" data-a="forgot" title="Shuffle your likes, the ones you haven’t played in months first">' + hoqIc('history') + '<span>Forgotten</span></button>' +
+    '<button type="button" class="hoq-lt-b" data-a="dead" title="Liked songs that went Go+ only, aren’t in your country, or are gone from SoundCloud">' + hoqIc('alert') + '<span>Dead songs</span></button>';
   head.after(box);
+  setTimeout(hoqDeadQuiet, 4000);   // once a day: notice likes that disappear
   box.addEventListener('click', async (e) => {
     const b = e.target.closest('.hoq-lt-b');
     if (!b) return;
+    if (b.dataset.a === 'forgot') return hoqBusy(b, 'Finding…', hoqForgotPlay);
+    if (b.dataset.a === 'dead') return hoqFlOpen('dead');
     const scope = top.closest('.collectionSection') || top.closest('.l-main') || document;
     const btns = [...scope.querySelectorAll('.playableTile__playButton .sc-button-play, .soundList__item .sc-button-play, .soundBadge .sc-button-play, .trackItem .sc-button-play')];
     if (!btns.length) return;
@@ -9124,7 +9176,7 @@ let _fl = { state: 'idle', items: [] }, _flPath = '', _flWasActive = null;
 // Two lists share this view and its player: Friends' likes ('likes') and Fresh from
 // favorites ('fresh', hoqFrLoad below).
 let _flKind = 'likes', _flFilter = '';
-const hoqFlList = () => (_flKind === 'fresh' ? _fr : _fl);
+const hoqFlList = () => (_flKind === 'fresh' ? _fr : _flKind === 'dead' ? _dead : _fl);
 function hoqFlTab() {
   const nav = document.querySelector('.l-nav .collectionNav');
   const on = document.documentElement.classList.contains('hoq-fl-on');
@@ -9150,7 +9202,7 @@ function hoqFlTab() {
 function hoqFlOpen(kind) {
   const main = document.querySelector('.l-collection .l-main');
   if (!main) return;
-  _flKind = kind === 'fresh' ? 'fresh' : 'likes';
+  _flKind = kind === 'fresh' || kind === 'dead' ? kind : 'likes';
   _flPath = location.pathname;
   _flFilter = '';
   if (!document.getElementById('hoq-fl-style')) {
@@ -9184,6 +9236,10 @@ function hoqFlOpen(kind) {
       #hoq-fl .fi::placeholder { color: #9a9aa2; }
       #hoq-fl .fi:focus { border-color: var(--sc-accent, #ff5500); }
       #hoq-fl .msg { padding: 64px 0; color: #a3a3ab; font-size: 15px; text-align: center; }
+      #hoq-fl .nt { display: flex; align-items: center; gap: 8px; margin: 0 0 18px; color: #a3a3ab; font-size: 13px; }
+      #hoq-fl .nt.is-after { margin: 26px 0 0; } #hoq-fl .msg + .nt { justify-content: center; margin-top: -40px; }
+      #hoq-fl .nt svg { flex: none; width: 15px; height: 15px; }
+      #hoq-fl .by.is-gone, #hoq-fl .by.is-blocked { color: #d9a0a0; }
       /* covers */
       #hoq-fl .g { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 32px 28px; }
       #hoq-fl .g .it { min-width: 0; }
@@ -9237,12 +9293,13 @@ function hoqFlOpen(kind) {
   // our tab looks current while it's open; the page's own one comes back after
   const links = [...document.querySelectorAll('.collectionNav .g-tabs-link')];
   _flWasActive = links.find((a) => a.classList.contains('active') && !a.closest('.hoq-fl-tab')) || _flWasActive;
-  links.forEach((a) => a.classList.toggle('active', !!a.closest(_flKind === 'fresh' ? '.hoq-fr-tab' : '.hoq-fl-tab:not(.hoq-fr-tab)')));
+  // (Dead songs has no tab of its own: it opens from Likes, and Likes takes you back)
+  links.forEach((a) => a.classList.toggle('active', _flKind !== 'dead' && !!a.closest(_flKind === 'fresh' ? '.hoq-fr-tab' : '.hoq-fl-tab:not(.hoq-fr-tab)')));
   document.documentElement.classList.add('hoq-fl-on');
   let box = document.getElementById('hoq-fl');
   if (!box) { box = document.createElement('div'); box.id = 'hoq-fl'; main.prepend(box); }
   hoqFlRender();
-  if (_flKind === 'fresh') hoqFrLoad(false); else hoqFlLoad(false);
+  if (_flKind === 'fresh') hoqFrLoad(false); else if (_flKind === 'dead') hoqDeadLoad(false); else hoqFlLoad(false);
 }
 function hoqFlClose() {
   document.documentElement.classList.remove('hoq-fl-on');
@@ -9320,15 +9377,17 @@ const hoqFlView = () => { try { return localStorage.getItem('hoqFlView') === 'li
 function hoqFlRender() {
   const box = document.getElementById('hoq-fl');
   if (!box) return;
-  const fresh = _flKind === 'fresh', F = hoqFlList(), view = hoqFlView();
+  const fresh = _flKind === 'fresh', dead = _flKind === 'dead', F = hoqFlList(), view = hoqFlView();
   const has = F.state === 'done' && F.items.length > 0;
   const min = F.at ? Math.max(0, Math.round((Date.now() - F.at) / 60000)) : 0;
   const ago = min < 1 ? 'just now' : min < 60 ? min + ' min ago' : min < 2880 ? Math.round(min / 60) + ' h ago' : Math.round(min / 1440) + ' days ago';
-  const about = fresh ? 'What the artists you play most posted lately that you haven’t played or liked' : 'Songs the people you follow liked lately that you haven’t';
-  const info = F.state === 'done' ? 'Refresh (from ' + (F.n || 0) + (fresh ? ' artists, ' : ' people, ') + ago + ')' : 'Refresh';
-  box.innerHTML = '<div class="hd"><h2 title="' + about + '">' + (fresh ? 'Hear what’s new:' : 'Hear what friends like:') + '</h2>' +
-    (has ? '<button type="button" class="bt is-main" data-a="all">' + hoqIc('play') + '<span>Play all</span></button>' +
+  const about = dead ? 'Liked songs that went Go+ only, aren’t in your country, or are gone from SoundCloud. Each one can play from YouTube.'
+    : fresh ? 'What the artists you play most posted lately that you haven’t played or liked' : 'Songs the people you follow liked lately that you haven’t';
+  const info = F.state === 'done' ? (dead ? 'Check again (' + (F.n || 0) + ' likes checked, ' + ago + ')' : 'Refresh (from ' + (F.n || 0) + (fresh ? ' artists, ' : ' people, ') + ago + ')') : dead ? 'Check again' : 'Refresh';
+  box.innerHTML = '<div class="hd"><h2 title="' + about + '">' + (dead ? 'Songs that stopped playing:' : fresh ? 'Hear what’s new:' : 'Hear what friends like:') + '</h2>' +
+    (has && !dead ? '<button type="button" class="bt is-main" data-a="all">' + hoqIc('play') + '<span>Play all</span></button>' +
       '<button type="button" class="bt" data-a="shuffle">' + hoqIc('shuffle') + '<span>Shuffle</span></button>' : '') +
+    (_flKind === 'likes' && F.state !== 'signin' ? '<button type="button" class="bt" data-a="radio" title="An endless mix from everything the people you follow like, the songs you’ve liked too">' + hoqIc('radio') + '<span>Radio</span></button>' : '') +
     '<button type="button" class="bt is-ic" data-a="refresh" title="' + info + '" aria-label="' + info + '">' + hoqIc('repost') + '</button>' +
     '<span class="sp"></span>' +
     (has ? '<span class="vw">View</span>' +
@@ -9353,30 +9412,39 @@ function hoqFlTitle(it) {
 function hoqFlItems() {
   const ls = document.querySelector('#hoq-fl .ls');
   if (!ls) return;
-  const esc = hoqEsc, fresh = _flKind === 'fresh', F = hoqFlList(), view = hoqFlView();
+  const esc = hoqEsc, fresh = _flKind === 'fresh', dead = _flKind === 'dead', F = hoqFlList(), view = hoqFlView();
   const say = (t) => { ls.className = 'ls'; ls.innerHTML = '<div class="msg">' + esc(t) + '</div>'; };
   if (F.state === 'loading' || F.state === 'idle') {
     ls.className = 'ls g';
     ls.innerHTML = ('<div class="it sk"><div class="cv"></div><i></i><i></i></div>').repeat(10);
     return;
   }
-  if (F.state === 'signin') return say('Sign in to SoundCloud to see what the people you follow are liking.');
+  if (F.state === 'signin') return say(dead ? 'Sign in to SoundCloud to check your likes.' : 'Sign in to SoundCloud to see what the people you follow are liking.');
   if (F.state === 'empty') return say('Play some songs first: this list comes from the artists you play most.');
   if (F.state === 'error') return say(F.err);
-  if (!F.items.length) return say(fresh ? 'Nothing new from your favorite artists in the last two months.' : 'Nothing new right now: you’ve liked everything the people you follow liked lately.');
+  // the first check can't know what was deleted before it: say so
+  const firstNote = dead && F.first ? '<div class="nt">' + hoqIc('history') + '<span>Songs deleted from SoundCloud show up here from now on: the app keeps a list of your likes to notice when one goes.</span></div>' : '';
+  if (!F.items.length) {
+    if (dead) { say('All ' + (F.n || 0) + ' of your likes still play.'); if (firstNote) ls.insertAdjacentHTML('beforeend', firstNote); return; }
+    return say(fresh ? 'Nothing new from your favorite artists in the last two months.' : 'Nothing new right now: you’ve liked everything the people you follow liked lately.');
+  }
   const q = hoqNorm(_flFilter), inJam = !!hoqJamSess();
   const age = (t) => { const d = Math.floor((Date.now() - t) / 86400000); return d < 1 ? 'Today' : d === 1 ? 'Yesterday' : d < 14 ? d + ' days ago' : Math.round(d / 7) + ' weeks ago'; };
   const out = [];
   F.items.forEach((it, i) => {
     if (q && !hoqNorm(it.title + ' ' + it.artist + ' ' + (it.by || []).join(' ')).includes(q)) return;
     const by = it.by || [];
-    const note = fresh ? '<div class="by"><span>' + age(it.at) + '</span></div>'
+    const note = dead ? '<div class="by is-' + esc(it.why) + '"><span>' + esc(HOQ_DEAD_WHY[it.why] || '') + '</span></div>'
+      : fresh ? '<div class="by"><span>' + age(it.at) + '</span></div>'
       : '<div class="by" title="Liked by ' + esc(by.join(', ')) + '">' + hoqIc('heart') + '<span>' + esc(by[0] || '') + (by.length > 1 ? ' +' + (by.length - 1) : '') + '</span></div>';
     const cover = '<div class="cv" data-a="play"><img src="' + (esc(String(it.cover || '').replace('-t200x200.', '-t300x300.')) || HOQ_LOGO) + '" alt="" loading="lazy">' +
-      '<button type="button" class="pl" data-a="play" title="Play" aria-label="Play">' + hoqIc('play') + '</button>' +
+      '<button type="button" class="pl" data-a="play" title="' + (dead ? 'Play from YouTube' : 'Play') + '" aria-label="Play">' + hoqIc('play') + '</button>' +
       (view === 'grid' && it.dur ? '<span class="du">' + hoqClock(it.dur) + '</span>' : '') + '</div>';
     const name = '<div class="t" data-a="open" title="' + esc(it.title) + '">' + esc(hoqFlTitle(it)) + '</div><div class="ar" data-a="artist" title="' + esc(it.artist) + '">' + esc(it.artist) + '</div>';
-    const acts = '<div class="ac"><button type="button" data-a="dc" title="Play in Discord" aria-label="Play in Discord">' + hoqIc('discord') + '</button>' +
+    const acts = dead ? '<div class="ac"><button type="button" data-a="ytopen" title="Look for it on YouTube" aria-label="Look for it on YouTube">' + hoqIc('youtube') + '</button>' +
+      (it.why !== 'gone' && it.url ? '<button type="button" data-a="copy" title="Copy link" aria-label="Copy link">' + hoqIc('link') + '</button>' : '') +
+      (it.why === 'gone' ? '<button type="button" data-a="hide" title="Take it off this list" aria-label="Take it off this list">' + hoqIc('x') + '</button>' : '') + '</div>'
+      : '<div class="ac"><button type="button" data-a="dc" title="Play in Discord" aria-label="Play in Discord">' + hoqIc('discord') + '</button>' +
       (inJam ? '<button type="button" data-a="jam" title="Add to the jam" aria-label="Add to the jam">' + hoqIc('plus') + '</button>' : '') +
       '<button type="button" data-a="copy" title="Copy link" aria-label="Copy link">' + hoqIc('link') + '</button></div>';
     out.push('<div class="it" data-i="' + i + '">' + (view === 'grid' ? cover + name + note + acts
@@ -9385,6 +9453,7 @@ function hoqFlItems() {
   if (!out.length) return say('No song here matches “' + _flFilter.trim() + '”.');
   ls.className = 'ls ' + (view === 'grid' ? 'g' : 'l');
   ls.innerHTML = out.join('');
+  if (firstNote) ls.insertAdjacentHTML('afterend', firstNote.replace('class="nt"', 'class="nt is-after"'));
   hoqFlSync();
 }
 // Both lists' buttons (the one that's showing).
@@ -9392,13 +9461,23 @@ function hoqFlClick(e) {
   const F = hoqFlList();
   const b = e.target.closest('[data-a]'), row = e.target.closest('.it');
   const a = b ? b.dataset.a : '';
-  if (a === 'refresh') { if (_flKind === 'fresh') hoqFrLoad(true); else hoqFlLoad(true); return; }
+  if (a === 'refresh') { if (_flKind === 'fresh') hoqFrLoad(true); else if (_flKind === 'dead') hoqDeadLoad(true); else hoqFlLoad(true); return; }
+  if (a === 'radio') { hoqBusy(b, 'Tuning in…', () => hoqRadioBatch(true)); return; }
   if (a === 'v-grid' || a === 'v-list') { try { localStorage.setItem('hoqFlView', a.slice(2)); } catch (er) {} hoqFlRender(); return; }
   if (a === 'all') { hoqFlPlay(0, false); return; }
   if (a === 'shuffle') { hoqFlPlay(Math.floor(Math.random() * F.items.length), true); return; }
   const i = row ? +row.dataset.i : -1, it = F.items[i];
   if (!it) return;
   const info = { url: it.url, title: it.title, artist: it.artist, cover: it.cover, dur: it.dur };
+  if (_flKind === 'dead') {
+    if (a === 'play') { hoqDeadPlay(it); setTimeout(hoqFlSync, 300); }
+    else if (a === 'ytopen') scPost('open:https://www.youtube.com/results?search_query=' + encodeURIComponent((it.artist ? it.artist + ' ' : '') + it.title));
+    else if (a === 'hide') hoqDeadHide(it.id);
+    else if (a === 'copy') { hoqCopy(it.url); b.classList.add('is-done'); b.title = 'Copied'; }
+    else if (a === 'open' && it.why !== 'gone') { try { hoqSoftNav(new URL(it.url).pathname); } catch (er) {} }
+    else if (a === 'artist' && it.url) { try { hoqSoftNav('/' + new URL(it.url).pathname.split('/')[1]); } catch (er) {} }
+    return;
+  }
   if (a === 'play') hoqFlPlay(i, null);
   else if (a === 'open') { try { hoqSoftNav(new URL(it.url).pathname); } catch (er) {} }
   else if (a === 'artist') { try { hoqSoftNav('/' + new URL(it.url).pathname.split('/')[1]); } catch (er) {} }   // whoever posted it
@@ -9583,14 +9662,260 @@ function hoqFlSync() {
   const pm = hoqScPlayer();
   let curId = 0, playing = false;
   try { const c = pm && pm.getCurrentSound(); curId = c ? +c.id : 0; playing = !!(pm && pm.isPlaying()); } catch (e) {}
-  const F = hoqFlList();
+  const F = hoqFlList(), dead = _flKind === 'dead';
+  // a dead song plays on the YouTube stand-in, not SoundCloud's player
+  if (dead) { const m = _yt && hoqMediaNow(); playing = !!(m && m.playing); }
+  const ytPath = dead && _yt ? _yt.path : '';
   box.querySelectorAll('.it[data-i]').forEach((r) => {
     const it = F.items[+r.dataset.i];
-    const on = !!(it && +it.id === curId);
+    let on = !!(it && +it.id === curId);
+    if (dead) { on = false; try { on = !!(it && ytPath && hoqSamePath(new URL(it.url).pathname, ytPath)); } catch (e) {} }
     r.classList.toggle('is-cur', on);
     const b = r.querySelector('.pl'), want = on && playing ? 'pause' : 'play';
     if (b && b.dataset.ic !== want) { b.dataset.ic = want; b.innerHTML = hoqIc(want); b.title = want === 'pause' ? 'Pause' : 'Play'; }
   });
+}
+
+// ---- More lists of our own: Forgotten likes, Friends' radio, Dead songs ----
+// Each hands SoundCloud's player a playlist that exists only in this page, the way
+// Friends' likes does (hoqFlPlay): Next, Previous, the queue panel and the bar all
+// work as with any list. Never saved to the account.
+const HOQ_OWN_IDS = { forgot: 426200000, radio: 427200000 };
+const _own = {};   // name → { pl, ids }
+async function hoqPlayOwn(name, ids, title) {
+  const pm = hoqScPlayer(), P = hoqScPlaylistModel();
+  if (!pm || !P || !ids.length) return false;
+  const full = await hoqFlFullTracks(ids);
+  const tracks = ids.map((id) => full.get(id)).filter(Boolean);
+  if (!tracks.length) return false;
+  const pl = new P({ id: -(HOQ_OWN_IDS[name] + (Date.now() % 100000)), kind: 'playlist', title, permalink: name, permalink_url: location.origin + location.pathname,
+    tracks, track_count: tracks.length, sharing: 'public', is_album: false, set_type: '',
+    user: { id: -1, kind: 'user', username: title, permalink: 'you', avatar_url: '' },
+    duration: tracks.reduce((n, t) => n + (t.duration || 0), 0) }, { parse: true });
+  const sc = pl.soundsCollection || (pl.getSoundsCollection && pl.getSoundsCollection());
+  const start = sc && sc.at && sc.at(0);
+  if (!start) return false;
+  _own[name] = { pl, ids: tracks.map((t) => +t.id) };
+  // the order is ours already: SoundCloud's shuffle would undo it
+  const sh = document.querySelector('.playControls .shuffleControl');
+  if (sh && /m-shuffling|sc-button-selected/.test(sh.className)) sh.click();
+  pm.playSource(pl, start, { restoreUrl: location.pathname, sourceInfo: { type: 'playlist' } }, {});
+  return true;
+}
+const hoqOwnActive = (name) => { const L = _own[name], pm = hoqScPlayer(); try { return !!(L && pm && pm.isSourceActive(L.pl)); } catch (e) { return false; } };
+// Weighted shuffle: a song of weight 3 tends to come before one of weight 1, but any can come first.
+const hoqWeighted = (list, w) => list.map((x) => ({ x, k: Math.pow(Math.random(), 1 / Math.max(0.001, w(x))) })).sort((a, b) => b.k - a.k).map((r) => r.x);
+function hoqSay(title, text) { try { window.__hoqUpdate && window.__hoqUpdate('notice', title, text || ''); } catch (e) {} }
+// A button that's working on something: says so, and can't be pressed twice.
+async function hoqBusy(btn, label, fn) {
+  if (!btn || btn.dataset.busy) return;
+  const span = btn.querySelector('span'), was = span ? span.textContent : '';
+  btn.dataset.busy = '1'; btn.disabled = true;
+  if (span) span.textContent = label;
+  try { return await fn(); } finally { delete btn.dataset.busy; btn.disabled = false; if (span) span.textContent = was; }
+}
+
+// Your liked tracks, newest first (at most `max`). null when SoundCloud didn't answer.
+// complete: every like was read (no page failed, none left over).
+async function hoqMyLikes(max) {
+  const me = hoqScAuth() ? await hoqScApi('/me', true) : null;
+  if (!me || !me.id) return null;
+  const likes = [];
+  let next = '/users/' + me.id + '/track_likes?limit=200', complete = true;
+  for (let i = 0; next; i++) {
+    if (likes.length >= max) { complete = false; break; }
+    const p = await hoqScApi(next, true);
+    if (!p) { if (!likes.length) return null; complete = false; break; }
+    for (const it of p.collection || []) if (it && it.track && it.track.id) likes.push({ t: it.track, at: Date.parse(it.created_at) || 0 });
+    next = p.next_href || '';
+  }
+  return { me, likes, complete };
+}
+// How many days ago this app last played a song, by its title (the stats count by
+// title): from the per-day counts (70 days kept). 999: played, but before that.
+// -1: never played in this app.
+function hoqPlayedAgo() {
+  const s = hoqStatsShown(), last = {}, ever = {};
+  for (const k in (s.days || {})) for (const t in ((s.days[k] && s.days[k].tracks) || {})) { const lk = t.toLowerCase(); if (!last[lk] || k > last[lk]) last[lk] = k; }
+  for (const t in (s.tracks || {})) ever[t.toLowerCase()] = 1;
+  const today = Date.parse(hoqDayKey(Date.now()));
+  return (title) => {
+    const lk = String(title || '').toLowerCase();
+    if (last[lk]) return Math.max(0, Math.round((today - Date.parse(last[lk])) / 86400000));
+    return ever[lk] ? 999 : -1;
+  };
+}
+
+// Forgotten likes: all your likes shuffled, the ones you haven't played in months
+// up front. A song played this week can still turn up, just rarely.
+async function hoqForgotPlay() {
+  const L = await hoqMyLikes(3000);
+  if (!L) return hoqSay('Couldn’t read your likes', 'SoundCloud didn’t answer. Try again in a moment.');
+  if (!L.likes.length) return hoqSay('No likes yet', 'Like some songs first.');
+  const ago = hoqPlayedAgo();
+  const weight = (x) => { const d = ago(x.t.title); return d < 0 || d >= 70 ? 1 : d < 7 ? 0.03 : d < 21 ? 0.12 : d < 45 ? 0.35 : 0.7; };
+  const order = hoqWeighted(L.likes, weight).slice(0, 300);
+  if (!(await hoqPlayOwn('forgot', order.map((x) => +x.t.id), 'Forgotten likes'))) hoqSay('Couldn’t start it', 'SoundCloud’s player isn’t ready. Try again in a moment.');
+}
+
+// Friends' radio: an endless mix from what the people you follow like. The pool is
+// their latest 40 likes each (60 people at most), shuffled so songs more of them
+// liked come up sooner; 150 at a time, and the next 150 as the last one ends.
+let _radio = null;   // { pool: [{ id, n }], at, next }
+async function hoqRadioPool() {
+  const me = hoqScAuth() ? await hoqScApi('/me', true) : null;
+  if (!me || !me.id) return null;
+  const fol = await hoqScApi('/users/' + me.id + '/followings?limit=200', true);
+  const people = ((fol && fol.collection) || []).filter((u) => u && u.id).slice(0, 60);
+  const byId = new Map();
+  let k = 0;
+  const worker = async () => {
+    while (k < people.length) {
+      const p = await hoqScApi('/users/' + people[k++].id + '/track_likes?limit=40', true);
+      for (const it of (p && p.collection) || []) {
+        const t = it && it.track;
+        if (!t || !t.id || t.kind !== 'track' || (t.user && t.user.id === me.id) || t.policy === 'BLOCK') continue;
+        byId.set(+t.id, (byId.get(+t.id) || 0) + 1);
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  return [...byId].map(([id, n]) => ({ id, n }));
+}
+async function hoqRadioBatch(fresh) {
+  if (fresh || !_radio || Date.now() - _radio.at > 6 * 3600 * 1000) {
+    const pool = await hoqRadioPool();
+    if (!pool) return hoqSay('Couldn’t start the radio', 'SoundCloud didn’t answer. Try again in a moment.'), false;
+    if (!pool.length) return hoqSay('Nothing for the radio yet', 'Follow some people who like songs, and their likes make the mix.'), false;
+    _radio = { pool, at: Date.now(), played: new Set() };
+  }
+  // what hasn't come up yet this round; a new round once everything has
+  let left = _radio.pool.filter((x) => !_radio.played.has(x.id));
+  if (left.length < 20) { _radio.played = new Set(); left = _radio.pool; }
+  const batch = hoqWeighted(left, (x) => x.n).slice(0, 150).map((x) => x.id);
+  // a new round never opens with the song that just ended
+  const pm = hoqScPlayer();
+  let cur = 0; try { const c = pm && pm.getCurrentSound(); cur = c ? +c.id : 0; } catch (e) {}
+  if (batch.length > 1 && batch[0] === cur) batch.push(batch.shift());
+  batch.forEach((id) => _radio.played.add(id));
+  return hoqPlayOwn('radio', batch, 'Friends’ radio');
+}
+// The last song of a batch is ending: the next batch, so the radio never runs out.
+setInterval(() => {
+  if (!_radio || !_own.radio || window.top !== window || _radio.turning || !hoqOwnActive('radio')) return;
+  const pm = hoqScPlayer(), m = hoqMediaNow();
+  let cur = 0; try { const c = pm.getCurrentSound(); cur = c ? +c.id : 0; } catch (e) {}
+  const ids = _own.radio.ids;
+  if (!cur || cur !== ids[ids.length - 1] || !m || !m.playing || !(m.dur > 0) || m.pos < m.dur - 1.5) return;
+  _radio.turning = true;
+  hoqRadioBatch(false).finally(() => { if (_radio) _radio.turning = false; });
+}, 700);
+
+// For tests and DevTools: the radio's state; last: true puts on the batch's last song.
+window.__hoqRadioInfo = (last) => {
+  const L = _own.radio, pm = hoqScPlayer();
+  if (last && L && pm) { try { const sc = L.pl.soundsCollection || L.pl.getSoundsCollection(); pm.playSource(L.pl, sc.at(sc.length - 1), { restoreUrl: location.pathname, sourceInfo: { type: 'playlist' } }, {}); } catch (e) {} }
+  let cur = 0; try { const c = pm && pm.getCurrentSound(); cur = c ? +c.id : 0; } catch (e) {}
+  return L ? { batch: L.ids.length, at: L.ids.indexOf(cur), first: L.ids[0], pool: _radio ? _radio.pool.length : 0, played: _radio ? _radio.played.size : 0, active: hoqOwnActive('radio') } : null;
+};
+
+// Dead songs: liked songs that stopped playing. Go+ only now (a 30 s preview), not
+// in your country, or gone from SoundCloud (deleted or made private). The first two
+// SoundCloud says itself. Gone ones vanish from your likes without a word, so the
+// app keeps a list of your likes (hoqLikeSnap: title, artist, link, length) and
+// notices one that's missing and that SoundCloud no longer has. Those stay listed
+// (hoqLikeGone) until you take them off. Each one can play from YouTube.
+let _dead = { state: 'idle', items: [] };
+const HOQ_DEAD_WHY = { goplus: 'Go+ only now', blocked: 'Not in your country', nostream: 'Can’t be streamed', gone: 'Deleted or made private' };
+function hoqDeadRow(t, why) {
+  return { id: +t.id, title: String(t.title || ''), artist: String((t.publisher_metadata && t.publisher_metadata.artist) || (t.user && t.user.username) || ''),
+    up: String((t.user && t.user.username) || ''), url: hoqSafeUrl(t.permalink_url) || '',
+    cover: hoqSafeUrl(String(t.artwork_url || (t.user && t.user.avatar_url) || '').replace('-large.', '-t200x200.')),
+    dur: Math.round((t.full_duration || t.duration || 0) / 1000), why };
+}
+// Which of these track ids SoundCloud still has (for you): null unless every ask was answered.
+async function hoqTracksThere(ids) {
+  const have = new Set();
+  for (let i = 0; i < ids.length; i += 50) {
+    const arr = await hoqScApi('/tracks?ids=' + ids.slice(i, i + 50).join(','), true);
+    if (!arr) return null;
+    for (const t of Array.isArray(arr) ? arr : ((arr && arr.collection) || [])) if (t && t.id) have.add(+t.id);
+  }
+  return have;
+}
+const hoqJsonLs = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def; } catch (e) { return def; } };
+async function hoqDeadLoad(force) {
+  if (_dead.state === 'loading') return;
+  if (!force) {
+    const c = hoqJsonLs('hoqDeadCache', null);
+    if (c && Array.isArray(c.items) && Date.now() - c.at < 6 * 3600 * 1000) { _dead = Object.assign({ state: 'done' }, c); hoqFlRender(); return; }
+  }
+  _dead = { state: 'loading', items: [] };
+  hoqFlRender();
+  try {
+    const L = await hoqMyLikes(5000);
+    if (!L) { _dead = { state: hoqScAuth() ? 'error' : 'signin', err: 'Couldn’t read your likes just now. Try again in a minute.', items: [] }; hoqFlRender(); return; }
+    const uid = +L.me.id, items = [];
+    for (const { t } of L.likes) {
+      const why = t.policy === 'SNIP' ? 'goplus' : t.policy === 'BLOCK' ? 'blocked' : t.streamable === false ? 'nostream' : '';
+      if (why) items.push(hoqDeadRow(t, why));
+    }
+    // gone since the last look: in the list then, not in your likes now, and not on SoundCloud
+    const snap = hoqJsonLs('hoqLikeSnap', null), gone = hoqJsonLs('hoqLikeGone', {});
+    const first = !snap || snap.uid !== uid;
+    if (!first) {
+      const now = new Set(L.likes.map((x) => +x.t.id));
+      const oldest = L.likes.length ? L.likes[L.likes.length - 1].at : 0;
+      // with likes left unread, only songs liked since the oldest one read can be told apart
+      const missing = Object.keys(snap.ids || {}).map(Number).filter((id) => !now.has(id) && !gone[id] && (L.complete || (snap.ids[id][4] || 0) >= oldest)).slice(0, 300);
+      if (missing.length) {
+        const still = await hoqTracksThere(missing);
+        // SoundCloud still has it: you took the like back, nothing died. (null: it
+        // didn't answer every ask, so nothing is called gone this time.)
+        if (still) for (const id of missing) if (!still.has(id)) { const e = snap.ids[id]; gone[id] = [e[0], e[1], e[2], e[3], Date.now()]; }
+      }
+    }
+    const ids = {};
+    for (const { t, at } of L.likes.slice(0, 5000)) {
+      let path = ''; try { path = new URL(t.permalink_url).pathname; } catch (e) {}
+      ids[+t.id] = [String(t.title || '').slice(0, 200), String((t.user && t.user.username) || '').slice(0, 100), path, Math.round((t.full_duration || t.duration || 0) / 1000), at];
+    }
+    try { localStorage.setItem('hoqLikeSnap', JSON.stringify({ uid, at: Date.now(), ids })); localStorage.setItem('hoqLikeGone', JSON.stringify(gone)); } catch (e) {}
+    for (const id in gone) {
+      const g = gone[id];
+      items.push({ id: +id, title: g[0], artist: g[1], up: g[1], url: g[2] ? 'https://soundcloud.com' + g[2] : '', cover: '', dur: g[3], why: 'gone', at: g[4] });
+    }
+    _dead = { state: 'done', items, at: Date.now(), n: L.likes.length, first };
+    try { localStorage.setItem('hoqDeadCache', JSON.stringify(_dead)); } catch (e) {}
+  } catch (e) {
+    _dead = { state: 'error', err: 'Couldn’t check just now. Try again in a minute.', items: [] };
+  }
+  hoqFlRender();
+}
+// The likes list stays current without opening Dead songs: looked at once a day,
+// quietly, when you're on your Likes (a song deleted in between is caught then).
+function hoqDeadQuiet() {
+  const snap = hoqJsonLs('hoqLikeSnap', null);
+  if (snap && Date.now() - snap.at < 86400000) return;
+  if (_dead.state !== 'loading') { try { localStorage.removeItem('hoqDeadCache'); } catch (e) {} hoqDeadLoad(true); }
+}
+// A dead song from YouTube, in full (Go+ from YouTube's player, started by hand).
+function hoqDeadPlay(it) {
+  let path = ''; try { path = new URL(it.url).pathname; } catch (e) {}
+  const want = hoqGoWant({ title: it.title, publisher_metadata: { artist: it.artist }, user: { username: it.up || it.artist }, artwork_url: it.cover, duration: (it.dur || 0) * 1000 });
+  if (!hoqGoOn() || !path) { scPost('open:https://www.youtube.com/results?search_query=' + encodeURIComponent(want.q)); return; }
+  if (_yt && hoqSamePath(_yt.path, path)) { hoqYtToggle(); return; }
+  if (_yt) hoqYtStop();
+  hoqYtStart(path, want);
+  if (_yt) { _yt.manual = true; _yt.barAt = hoqGoPath(); _yt.btn = null; hoqYtPaint(); }
+}
+function hoqDeadHide(id) {
+  const gone = hoqJsonLs('hoqLikeGone', {});
+  delete gone[id];
+  try { localStorage.setItem('hoqLikeGone', JSON.stringify(gone)); } catch (e) {}
+  _dead.items = _dead.items.filter((x) => !(x.why === 'gone' && x.id === id));
+  try { localStorage.setItem('hoqDeadCache', JSON.stringify(_dead)); } catch (e) {}
+  hoqFlItems();
 }
 
 // The Discord actions belong beside the other now-playing actions, not floating
@@ -9892,7 +10217,8 @@ function hoqJamSave(s) { try { if (s) localStorage.setItem('hoqJam', JSON.string
 const hoqJamAuth = (s) => ({ code: s.code, id: s.id, key: s.key });
 function hoqJamMe() {
   const me = hoqMe();
-  return { id: myId(), name: (localStorage.getItem('hoqDiscord') || '').trim() || me.name || 'Someone', sc: hoqSafeUrl(localStorage.getItem('hoqSC') || me.url || '') };
+  // caps: this app can take the jam over (Pass the aux): older apps can't, and never get it
+  return { id: myId(), name: (localStorage.getItem('hoqDiscord') || '').trim() || me.name || 'Someone', sc: hoqSafeUrl(localStorage.getItem('hoqSC') || me.url || ''), caps: ['aux'] };
 }
 // What friends see on your row: the jam you host, unless you've closed it to the list.
 function hoqJamAdvert() { const s = hoqJamSess(); return s && s.host && localStorage.getItem('hoqJamOpen') !== '0' ? s.code : ''; }
@@ -10108,6 +10434,9 @@ async function hoqJamJoin(code, quiet) {
 function hoqJamBegin(sess, state) {
   if (window.__hoqFollow) hoqFollowStop('');   // a jam takes over from listening along
   hoqJamSave(sess);
+  const log = hoqJsonLs('hoqJamLog', null);
+  if (!log || log.code !== sess.code) { hoqJamLogDone(); try { localStorage.setItem('hoqJamLog', JSON.stringify({ code: sess.code, at: Date.now(), host: '', items: [] })); } catch (e) {} }
+  hoqJamLogNow(state);
   _jam = state || null; _jamAt = Date.now();
   _jamHost = { sent: '', sentAt: 0, adv: '', playingAt: 0, pending: null };
   _jamGuest = { applied: null, following: true, at: 0, fixAt: 0 };
@@ -10123,6 +10452,7 @@ async function hoqJamLeave() {
   await hoqJamCall(s.host ? 'end' : 'leave', hoqJamAuth(s));
 }
 function hoqJamClear(msg, toast) {
+  hoqJamLogDone();
   hoqJamSave(null);
   _jam = null;
   scPost('jam:unwatch');
@@ -10143,11 +10473,198 @@ window.__hoqJam = function (st) {
     return hoqJamClear(st.why === 'removed' ? 'You were dropped from the jam.' : s.host ? 'Your jam ended.' : 'The jam ended.', true);
   }
   if (st.code !== s.code) return;
+  // Pass the aux: the host changed, to this app or from it
+  const hostNow = st.host === s.id;
+  if (hostNow !== !!s.host) {
+    s.host = hostNow;
+    hoqJamSave(s);
+    _jamHost = { sent: '', sentAt: 0, adv: '', playingAt: Date.now(), pending: null };
+    _jamGuest = { applied: null, following: true, at: 0, fixAt: 0 };
+    _jamAuxOpen = false;
+    _lastRpc = '';   // friends see the jam on the new host's row
+    const hm = (st.members || []).find((m) => m.host);
+    hoqJamNote(hostNow ? 'You’re the host now. The jam plays what you play.' : (hm ? hm.name : 'Someone') + ' is the host now.', true);
+  }
   _jam = st; _jamAt = Date.now();
+  hoqJamLogNow(st);
   try { hoqJamReactsShow(st); } catch (e) {}
   hoqJamRender();
   hoqJamFollow(false);
 };
+
+// ---- Phone: a remote for the PC ----
+// The PC app (Settings → Phone → Phone remote) reports what it plays to the proxy;
+// here, on the phone site's Social page, that shows with play / pause, previous,
+// next, a seek bar and the volume, which go back the same way (proxy/pair-server.js,
+// /__hoq/pc). Asked only while Social is on screen.
+let _pc = { v: -1, st: null, at: 0, age: 0, loop: false, seen: false, err: 0, volAt: 0 };
+const hoqPcSees = () => {
+  const p = document.getElementById('hoq-discord'), H = document.documentElement;
+  return !!p && H.classList.contains('hoq-mobile') && H.classList.contains('hoq-tab') && p.dataset.pane === 'social' && !document.hidden && hoqOnProxy();
+};
+async function hoqPcLoop() {
+  if (_pc.loop) return;
+  _pc.loop = true;
+  const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  try {
+    while (hoqPcSees()) {
+      if (document.cookie.indexOf('oauth_token=') < 0) { _pc.err = 401; hoqPcRender(); await nap(5000); continue; }
+      let r = null;
+      try { r = await fetch('/__hoq/pc?v=' + _pc.v, { credentials: 'same-origin', signal: AbortSignal.timeout(40000) }); } catch (e) {}
+      const d = r && r.ok ? await r.json().catch(() => null) : null;
+      if (!d) { _pc.err = r ? r.status : 0; hoqPcRender(); await nap(r && r.status === 401 ? 30000 : 5000); continue; }
+      Object.assign(_pc, { v: d.v, st: d.pc, at: Date.now(), age: +d.age || 0, err: 0 });
+      if (d.pc) _pc.seen = true;
+      hoqPcRender();
+    }
+  } finally { _pc.loop = false; }
+}
+function hoqPcPos() {
+  const st = _pc.st;
+  if (!st) return 0;
+  const p = st.paused ? st.pos : st.pos + _pc.age + (Date.now() - _pc.at) / 1000;
+  return Math.max(0, st.dur > 0 ? Math.min(st.dur, p) : p);
+}
+async function hoqPcCmd(c) {
+  const st = _pc.st;
+  // shown at once; the PC's own report follows
+  if (st && (c === 'play' || c === 'pause')) { st.pos = hoqPcPos(); _pc.age = 0; _pc.at = Date.now(); st.paused = c === 'pause'; hoqPcRender(); }
+  try {
+    const r = await fetch('/__hoq/pc/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ c }), credentials: 'same-origin' });
+    const d = r.ok ? await r.json().catch(() => null) : null;
+    if (d && d.pc === false) { _pc.st = null; hoqPcRender(); }
+  } catch (e) {}
+}
+function hoqPcRender() {
+  const sec = document.querySelector('#hoq-discord .hoq-pc-sec'), box = sec && sec.querySelector('.hoq-pc');
+  if (!box) return;
+  const st = _pc.st, esc = hoqEsc;
+  sec.classList.toggle('is-off', _pc.err === 401);
+  sec.classList.toggle('is-hint', !st);
+  // the card goes first, the hint last (the phone's page is one plain column: no order)
+  const body = sec.parentElement;
+  if (body && (st ? body.firstElementChild !== sec : body.lastElementChild !== sec)) { if (st) body.prepend(sec); else body.appendChild(sec); }
+  if (!st) {
+    if (box.dataset.k !== 'hint' + _pc.seen) {
+      box.dataset.k = 'hint' + _pc.seen;
+      box.innerHTML = '<div class="hoq-pc-hint">' + hoqIc('monitor') + '<span>' + (_pc.seen ? 'Your PC isn’t playing through holdonquietly right now.'
+        : 'Control the music on your PC from here: in holdonquietly on your PC, turn on Settings → Phone → Phone remote.') + '</span></div>';
+    }
+    return;
+  }
+  if (!box.querySelector('.hoq-pc-card')) {
+    box.dataset.k = 'card';
+    box.innerHTML = '<div class="hoq-pc-card"><div class="hoq-pc-top"><img alt=""><div class="hoq-pc-txt"><b></b><span></span></div></div>' +
+      '<div class="hoq-pc-bar" role="slider" aria-label="Seek"><i></i></div><div class="hoq-pc-times"><span class="a">0:00</span><span class="b">0:00</span></div>' +
+      '<div class="hoq-pc-ctl"><button type="button" data-c="prev" aria-label="Previous">' + hoqIc('prev') + '</button>' +
+      '<button type="button" class="hoq-pc-pp" aria-label="Play"></button>' +
+      '<button type="button" data-c="next" aria-label="Next">' + hoqIc('skip') + '</button></div>' +
+      '<label class="hoq-pc-vol">' + hoqIc('headphones') + '<input type="range" min="0" max="100" step="1" aria-label="Volume on your PC"></label></div>';
+    box.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => hoqPcCmd(b.dataset.c)));
+    box.querySelector('.hoq-pc-pp').addEventListener('click', () => { const s = _pc.st; if (s) hoqPcCmd(s.paused ? 'play' : 'pause'); });
+    const bar = box.querySelector('.hoq-pc-bar');
+    bar.addEventListener('click', (e) => {
+      const s = _pc.st, r = bar.getBoundingClientRect();
+      if (!s || !(s.dur > 0) || !r.width) return;
+      const at = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * s.dur);
+      s.pos = at; _pc.age = 0; _pc.at = Date.now(); hoqPcPaint();
+      hoqPcCmd('seek:' + at);
+    });
+    const vol = box.querySelector('.hoq-pc-vol input');
+    let vt = 0;
+    vol.addEventListener('input', () => {
+      _pc.volAt = Date.now();   // while you drag, the PC's reports don't move it back
+      clearTimeout(vt);
+      vt = setTimeout(() => hoqPcCmd('vol:' + vol.value), 200);
+    });
+  }
+  box.querySelector('img').src = hoqScImg(st.cover) || HOQ_LOGO;
+  box.querySelector('.hoq-pc-txt b').textContent = st.title || 'Nothing playing';
+  box.querySelector('.hoq-pc-txt span').textContent = st.title ? st.artist || '' : 'Play something on your PC';
+  const pp = box.querySelector('.hoq-pc-pp'), want = st.paused || !st.title ? 'play' : 'pause';
+  if (pp.dataset.ic !== want) { pp.dataset.ic = want; pp.innerHTML = hoqIc(want); pp.setAttribute('aria-label', want === 'play' ? 'Play' : 'Pause'); }
+  const vol = box.querySelector('.hoq-pc-vol');
+  vol.style.display = st.vol >= 0 ? '' : 'none';   // (its display: flex would beat `hidden`)
+  if (st.vol >= 0 && Date.now() - _pc.volAt > 2500) vol.querySelector('input').value = String(st.vol);
+  hoqPcPaint();
+}
+function hoqPcPaint() {
+  const box = document.querySelector('#hoq-discord .hoq-pc-card'), st = _pc.st;
+  if (!box || !st) return;
+  const pos = hoqPcPos();
+  box.querySelector('.hoq-pc-bar i').style.width = (st.dur > 0 ? Math.min(100, pos / st.dur * 100) : 0) + '%';
+  box.querySelector('.hoq-pc-times .a').textContent = hoqClock(pos);
+  box.querySelector('.hoq-pc-times .b').textContent = st.dur > 0 ? hoqClock(st.dur) : '';
+}
+if (window.top === window) setInterval(() => { if (hoqPcSees()) { hoqPcLoop(); hoqPcPaint(); } }, 1000);
+
+// ---- What a jam played, to keep as a playlist once it's over ----
+// Every app in a jam writes down the songs it saw play (hoqJamLog). When the jam
+// ends or you leave, that list waits on the Jam card (hoqJamDone, a week) with
+// "Save as a playlist": a private SoundCloud playlist, made the way SoundCloud's own
+// "Create playlist" makes one (its playlist model's save).
+function hoqJamLogNow(st) {
+  const n = st && st.now;
+  const log = hoqJsonLs('hoqJamLog', null);
+  if (!log || !st || log.code !== st.code) return;
+  const hm = (st.members || []).find((m) => m.host);
+  if (hm && !log.host) log.host = hm.name;
+  if (n && n.url && hoqTrackPath(n.url) && !log.items.some((x) => hoqSamePath(hoqTrackPath(x.url), hoqTrackPath(n.url)))) {
+    if (log.items.length >= 300) return;
+    log.items.push({ url: n.url, title: String(n.title || ''), artist: String(n.artist || ''), cover: n.cover || '' });
+  } else if (!hm || log.host === hm.name) return;
+  try { localStorage.setItem('hoqJamLog', JSON.stringify(log)); } catch (e) {}
+}
+function hoqJamLogDone() {
+  const log = hoqJsonLs('hoqJamLog', null);
+  try { localStorage.removeItem('hoqJamLog'); } catch (e) {}
+  if (log && log.items && log.items.length >= 2) { try { localStorage.setItem('hoqJamDone', JSON.stringify(Object.assign(log, { ended: Date.now() }))); } catch (e) {} }
+}
+function hoqJamDoneNow() {
+  const d = hoqJsonLs('hoqJamDone', null);
+  return d && Array.isArray(d.items) && d.items.length && Date.now() - (d.ended || 0) < 7 * 86400000 ? d : null;
+}
+let _jamSaving = false;
+async function hoqJamSavePlaylist() {
+  const d = hoqJamDoneNow(), P = hoqScPlaylistModel();
+  if (!d || _jamSaving) return;
+  if (!hoqScAuth()) return hoqJamNote('Sign in to SoundCloud to save it.');
+  if (!P) return hoqJamNote('SoundCloud isn’t ready yet. Try again in a moment.');
+  _jamSaving = true; hoqJamRender(null, true);
+  try {
+    const tracks = [];
+    let k = 0;
+    const items = d.items.slice(0, 200);
+    const got = new Array(items.length);
+    const worker = async () => { while (k < items.length) { const i = k++; got[i] = await hoqScApi('/resolve?url=' + encodeURIComponent(items[i].url), true); } };
+    await Promise.all([worker(), worker(), worker()]);
+    for (const t of got) if (t && t.kind === 'track' && t.id && !tracks.some((x) => x.id === t.id)) tracks.push(t);
+    if (!tracks.length) throw new Error('none');
+    const day = new Date(d.at || d.ended).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    const title = ('Jam' + (d.host ? ' with ' + d.host : '') + ' · ' + day).slice(0, 100);
+    const pl = new P({ title, sharing: 'private', tracks }, { parse: true });
+    await new Promise((res, rej) => {
+      setTimeout(() => rej(new Error('slow')), 30000);   // a request that never answers
+      const x = pl.save(null, { success: res, error: () => rej(new Error('refused')) });
+      if (x && x.fail) x.fail(() => rej(new Error('refused')));
+    });
+    const url = hoqSafeUrl(pl.get('permalink_url') || '');
+    try { localStorage.setItem('hoqJamDone', JSON.stringify(Object.assign(d, { saved: url || 'yes', savedTitle: title }))); } catch (e) {}
+    hoqJamNote('Saved as “' + title + '” (private), ' + tracks.length + (tracks.length === 1 ? ' song.' : ' songs.'), true);
+  } catch (e) {
+    hoqJamNote(e.message === 'none' ? 'None of those songs are on SoundCloud any more.' : e.message === 'slow' ? 'SoundCloud didn’t answer. Check your playlists before trying again.' : 'SoundCloud didn’t take it. Try again in a moment.', true);
+  } finally { _jamSaving = false; hoqJamRender(null, true); }
+}
+
+// ---- Pass the aux: the host hands the jam to someone in it ----
+let _jamAuxOpen = false;
+async function hoqJamPass(to) {
+  const s = hoqJamSess();
+  if (!s || !s.host) return;
+  const r = await hoqJamCall('pass', Object.assign(hoqJamAuth(s), { to }));
+  if (r.status === 200 && r.body && r.body.code) { window.__hoqJam(r.body); return; }
+  hoqJamNote(r.status === 409 ? 'Their app can’t host yet. They need to update holdonquietly first.' : r.status === 404 ? 'They’ve left the jam.' : 'Couldn’t pass it. Check your connection.', true);
+}
 
 async function hoqJamAdd(info) {
   const s = hoqJamSess();
@@ -10313,6 +10830,19 @@ function hoqJamTick() {
   if (s.host) hoqJamHostTick(s); else hoqJamGuestTick();
 }
 
+// The jam you were last in, on the idle card: save what it played, or let it go.
+function hoqJamDoneHtml() {
+  const d = hoqJamDoneNow();
+  if (!d) return '';
+  const n = d.items.length, esc = hoqEsc;
+  return '<div class="hoq-jam-list hoq-jam-done"><em>Your last jam' + (d.host ? ' (' + esc(d.host) + ' hosting)' : '') + '</em>' +
+    '<div class="hoq-jam-pick"><span class="hoq-jam-done-ic">' + hoqIc('music') + '</span><span><b>' + n + ' songs</b> · ' +
+    esc(d.items.slice(0, 3).map((x) => x.title).join(', ')) + (n > 3 ? '…' : '') + '</span>' +
+    (d.saved ? '<button type="button" class="hoq-btn is-small is-done hoq-jam-saved"' + (d.saved === 'yes' ? ' disabled' : '') + '>' + hoqIc('check') + '<span>Saved</span></button>'
+      : '<button type="button" class="hoq-btn is-small is-primary hoq-jam-save"' + (_jamSaving ? ' disabled' : '') + '>' + hoqIc('listplus') + '<span>' + (_jamSaving ? 'Saving…' : 'Save as a playlist') + '</span></button>') +
+    '<button type="button" class="hoq-btn is-small is-ghost is-icon hoq-jam-forget" title="' + (d.saved ? 'Hide' : 'Don’t save it') + '">' + hoqIc('x') + '</button></div></div>';
+}
+
 // The Jam card in Social. `root`: the panel while it's still being built (not in
 // the page yet, so a page-wide lookup finds nothing).
 function hoqJamRender(root, force) {
@@ -10324,7 +10854,8 @@ function hoqJamRender(root, force) {
   if (!s) {
     // Idle: start one, or join with a code or a link; invites and friends' jams below.
     const offers = hoqJamOffers();
-    const key = 'idle|' + offers.map((o) => o.code + (o.invite ? 'i' : '')).join(',');
+    const done = hoqJamDoneNow();
+    const key = 'idle|' + offers.map((o) => o.code + (o.invite ? 'i' : '')).join(',') + '|' + (done ? done.code + (done.saved ? 's' : '') + _jamSaving : '');
     if (force || box.dataset.k !== key || !box.querySelector('.hoq-jam-idle')) {
       const old = box.querySelector('.hoq-jam-input'), typed = old ? old.value : '';
       box.dataset.k = key;
@@ -10341,6 +10872,7 @@ function hoqJamRender(root, force) {
           '<button type="button" class="hoq-btn is-small is-primary hoq-jam-pickjoin" data-code="' + esc(o.code) + '">Join</button>' +
           (o.invite ? '<button type="button" class="hoq-btn is-small is-ghost is-icon hoq-jam-dismiss" data-code="' + esc(o.code) + '" title="Dismiss the invite">' + hoqIc('x') + '</button>' : '') +
           '</div>').join('') + '</div>' : '') +
+        hoqJamDoneHtml() +
         '<div class="hoq-jam-msg"></div></div>';
       const inp = box.querySelector('.hoq-jam-input');
       inp.value = typed;
@@ -10348,6 +10880,9 @@ function hoqJamRender(root, force) {
       on('.hoq-jam-join', () => hoqJamJoin(inp.value));
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') hoqJamJoin(inp.value); });
       on('.hoq-jam-pickjoin', (e) => hoqJamJoin(e.currentTarget.dataset.code));
+      on('.hoq-jam-save', () => hoqJamSavePlaylist());
+      on('.hoq-jam-saved', () => { const d = hoqJamDoneNow(); if (d && d.saved && d.saved !== 'yes') { try { hoqSoftNav(new URL(d.saved).pathname); } catch (e) {} } });
+      on('.hoq-jam-forget', () => { try { localStorage.removeItem('hoqJamDone'); } catch (e) {} hoqJamRender(null, true); });
       on('.hoq-jam-dismiss', (e) => {
         const c = e.currentTarget.dataset.code;
         _jamInvGone.add(c);
@@ -10378,7 +10913,8 @@ function hoqJamRender(root, force) {
   const inIt = new Set(members.map((m) => m.id));
   const canInvite = (window.__hoqFriendsLast || []).filter((f) => f && f.title && f.id !== me && !inIt.has(f.id)).slice(0, 6);
   const page = pageTrackInfo(), mineNow = hoqJamNowInfo();
-  const key = [J.code, J.v, quiet, _jamGuest.following, msg, canInvite.map((f) => f.id + (_jamInvited.has(J.code + '|' + f.id) ? '+' : '')).join(','),
+  const canTake = members.filter((m) => m.id !== me && m.aux);
+  const key = [J.code, J.v, quiet, _jamGuest.following, msg, _jamAuxOpen, canTake.length, canInvite.map((f) => f.id + (_jamInvited.has(J.code + '|' + f.id) ? '+' : '')).join(','),
     page ? page.url : '', mineNow ? mineNow.url : ''].join('|');
   if (!force && box.dataset.k === key) return;
   box.dataset.k = key;
@@ -10403,7 +10939,11 @@ function hoqJamRender(root, force) {
     '<div class="hoq-jam-top"><div class="hoq-jam-title"><b>' + (s.host ? 'Your jam' : esc(hostM.name) + '’s jam') + '</b><span>' + status + '</span></div>' +
     '<button type="button" class="hoq-btn is-small is-danger hoq-jam-leave">' + hoqIc('leave') + '<span>' + (s.host ? 'End jam' : 'Leave') + '</span></button></div>' +
     '<div class="hoq-jam-people">' + members.map((m) => hoqJamAvatar(m.id === me ? 'You' : m.name, m.sc, m.host ? 'is-host' : '')).join('') +
-    '<em>' + esc(members.map((m) => (m.id === me ? 'You' : m.name) + (m.host ? ' (host)' : '')).join(', ')) + '</em></div>' +
+    '<em>' + esc(members.map((m) => (m.id === me ? 'You' : m.name) + (m.host ? ' (host)' : '')).join(', ')) + '</em>' +
+    (s.host && others ? '<button type="button" class="hoq-btn is-small is-ghost hoq-jam-aux' + (_jamAuxOpen ? ' is-done' : '') + '" title="Make someone else the host">' + hoqIc('crown') + '<span>Pass the aux</span></button>' : '') + '</div>' +
+    (s.host && _jamAuxOpen ? '<div class="hoq-jam-list hoq-jam-auxlist"><em>Who plays next? They become the host, and you listen along.</em>' +
+      members.filter((m) => m.id !== me).map((m) => '<div class="hoq-jam-pick">' + hoqJamAvatar(m.name, m.sc) + '<span><b>' + esc(m.name) + '</b>' + (m.aux ? '' : ' · needs to update the app') + '</span>' +
+        '<button type="button" class="hoq-btn is-small' + (m.aux ? ' is-primary' : '') + ' hoq-jam-passto" data-id="' + esc(m.id) + '"' + (m.aux ? '' : ' disabled') + '>' + hoqIc('crown') + '<span>Make host</span></button></div>').join('') + '</div>' : '') +
     '<div class="hoq-jam-invite"><span><small>Code</small><b class="hoq-jam-code">' + esc(J.code) + '</b></span>' +
     '<button type="button" class="hoq-btn is-small hoq-jam-copy" title="Copy a link friends click to join">' + hoqIc('link') + '<span>Copy invite link</span></button></div>' +
     (canInvite.length ? '<div class="hoq-jam-list"><em>Friends on now</em>' + canInvite.map((f) => {
@@ -10433,6 +10973,8 @@ function hoqJamRender(root, force) {
     hoqJamNote(r.status === 404 ? 'They’re not on right now.' : r.status === 429 ? 'Slow down a sec, then try again.' : 'Couldn’t send the invite.');
   });
   on('.hoq-jam-leave', () => hoqJamLeave());
+  on('.hoq-jam-aux', () => { _jamAuxOpen = !_jamAuxOpen; hoqJamRender(null, true); });
+  on('.hoq-jam-passto', (e) => { const b = e.currentTarget; b.disabled = true; hoqJamPass(b.dataset.id); });
   on('.hoq-jam-skip', () => { if (queue[0]) hoqJamPlay(queue[0]); });
   on('.hoq-jam-playq', (e) => { const q = queue.find((x) => x.qid === +e.currentTarget.dataset.qid); if (q) hoqJamPlay(q); });
   on('.hoq-jam-x', (e) => hoqJamRemove(+e.currentTarget.dataset.qid));

@@ -243,6 +243,7 @@ partial class Program
                 At = Environment.TickCount64,
             };
             if (!SongPath.IsMatch(n.Path)) n.Path = "";
+            RemoteFromMedia(PropBool(r, "remote", false), (int)Math.Round(N("vol", -1)));
             bool newSong = n.Title != now.Title || n.Artist != now.Artist;
             now = n;
             ShowInMediaControls();

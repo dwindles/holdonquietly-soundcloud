@@ -23,6 +23,7 @@ const fs = require('fs');
 const pathMod = require('path');
 
 const PORT = +process.env.PORT || 3097;   // PORT=13097 for a local test copy
+const TEST_ANY = process.env.HOQ_PAIR_TEST === '1';   // with another PORT: see whoIs
 const TTL_MS = 10 * 60 * 1000;
 const MAX_PENDING = 50;
 // Same rule the page applies: RFC 6265 cookie-octet (printable ASCII minus
@@ -167,6 +168,9 @@ function noteRefusal(token, how, status, body) {
 }
 
 async function whoIs(token) {
+  // A local test run only (never on the server: it listens on 3097): any sign-in
+  // is the same pretend account, and SoundCloud isn't asked.
+  if (TEST_ANY && PORT !== 3097) return token ? 'test' : null;
   if (!TOKEN.test(token || '')) {
     // not shaped like a sign-in: never asked of SoundCloud (logged like a refusal)
     if (token) noteRefusal(token, 'by its shape', 0, '');
@@ -343,6 +347,97 @@ async function statsCollect(req, res) {
 }
 
 // ---------------------------------------------------------------------------
+// The phone as a remote for the PC (the PC app's Settings → Desktop → Phone remote,
+// off by default). The other way round from /__hoq/np: the PC reports what it's
+// playing, the phone site shows it and sends play / pause / next / previous /
+// volume / seek, which the PC long-polls and runs. Same account on both ends (asked
+// of SoundCloud, like the relay above), so nothing is paired.
+//   POST /__hoq/pc       PC (OAuth header)  its state, on a change and every minute; {off:true} when switched off
+//   GET  /__hoq/pc?v=    phone (cookie)     the PC's state: at once if newer than v, else waits up to 25 s
+//   POST /__hoq/pc/cmd   phone (cookie)     {c}: a command
+//   GET  /__hoq/pc/cmd?n= PC (OAuth header) commands after n: at once if any, else waits up to 25 s
+// A command waits 15 s at most: a PC that turns up later doesn't play what you
+// asked for long ago. The PC counts as gone 3 min after its last report.
+const PC_CMD = /^(playpause|play|pause|next|prev|volup|voldown|vol:\d{1,3}|seek:\d{1,5})$/;
+const PC_GONE = 3 * 60 * 1000, CMD_KEEP = 15 * 1000;
+function pcOf(uid) {
+  const s = slot(uid);
+  if (!s.pcWait) Object.assign(s, { pc: null, pcAt: 0, pcV: crypto.randomInt(1e9), pcWait: new Set(), cmds: [], cmdN: crypto.randomInt(1e9), cmdWait: new Set(), cmdTimes: [] });
+  return s;
+}
+const authToken = (req) => { const a = String(req.headers.authorization || ''); return a.startsWith('OAuth ') ? a.slice(6) : ''; };
+function cleanPc(d, proxyHost) {
+  const t = cleanTrack(Object.assign({}, d, { rp: {} }), proxyHost);
+  if (!t) return null;
+  const vol = Number.isFinite(d.vol) ? Math.max(0, Math.min(100, Math.round(d.vol))) : -1;
+  return { title: t.title, artist: t.artist, url: t.url, cover: t.cover, pos: t.pos, dur: t.dur, paused: t.paused, vol };
+}
+// a long-poll: answer now when `ready()`, else on a wake or after 25 s
+function holdUntil(res, waiters, ready, reply) {
+  if (ready()) return reply();
+  const done = () => { clearTimeout(timer); waiters.delete(done); reply(); };
+  const timer = setTimeout(done, NP_WAIT_MS);
+  waiters.add(done);
+  res.on('close', () => { clearTimeout(timer); waiters.delete(done); });
+}
+function pcReport(req, res) {
+  readBody(req, async (body) => {
+    const uid = await whoIs(authToken(req));
+    if (!uid) return send(res, 401, '{"error":"not signed in"}');
+    let d;
+    try { d = JSON.parse(body); } catch (e) { return send(res, 400, '{"error":"bad json"}'); }
+    const s = pcOf(uid);
+    s.pc = d && d.off ? null : Object.assign(cleanPc(d || {}, String(req.headers['x-hoq-host'] || 'sc.holdonquietly.com')) || { title: '' }, { on: true });
+    s.pcAt = d && d.off ? 0 : Date.now();
+    s.pcV++;
+    for (const wake of [...s.pcWait]) wake();
+    send(res, 200, '{"ok":true}');
+  });
+}
+async function pcListen(req, res) {
+  const uid = await whoIs(cookieOf(req.headers.cookie, 'oauth_token'));
+  if (!uid) return send(res, 401, '{"error":"not signed in"}');
+  const s = pcOf(uid);
+  const have = Number(new URL(req.url, 'http://x').searchParams.get('v'));
+  holdUntil(res, s.pcWait, () => have !== s.pcV, () => {
+    if (res.writableEnded) return;
+    const age = s.pcAt ? Date.now() - s.pcAt : -1;
+    send(res, 200, JSON.stringify({ v: s.pcV, age: age < 0 ? -1 : Math.round(age / 1000), pc: s.pc && age >= 0 && age < PC_GONE ? s.pc : null }));
+  });
+}
+function cmdSend(req, res) {
+  readBody(req, async (body) => {
+    const uid = await whoIs(cookieOf(req.headers.cookie, 'oauth_token'));
+    if (!uid) return send(res, 401, '{"error":"not signed in"}');
+    let d;
+    try { d = JSON.parse(body); } catch (e) { return send(res, 400, '{"error":"bad json"}'); }
+    const c = d && typeof d.c === 'string' ? d.c : '';
+    if (!PC_CMD.test(c)) return send(res, 400, '{"error":"not a command"}');
+    const s = pcOf(uid), now = Date.now();
+    s.cmdTimes = s.cmdTimes.filter((t) => now - t < 5000);
+    if (s.cmdTimes.length >= 15) return send(res, 429, '{"error":"slow down"}');
+    s.cmdTimes.push(now);
+    s.cmds = s.cmds.filter((x) => now - x.at < CMD_KEEP).slice(-19);
+    s.cmds.push({ n: ++s.cmdN, c, at: now });
+    for (const wake of [...s.cmdWait]) wake();
+    send(res, 200, JSON.stringify({ ok: true, pc: !!(s.pc && now - s.pcAt < PC_GONE) }));
+  });
+}
+async function cmdListen(req, res) {
+  const uid = await whoIs(authToken(req));
+  if (!uid) return send(res, 401, '{"error":"not signed in"}');
+  const s = pcOf(uid);
+  const have = Number(new URL(req.url, 'http://x').searchParams.get('n'));
+  // a PC that's just started (or a server that has) gets nothing old, only the count
+  const fresh = !Number.isFinite(have) || have < 0 || have > s.cmdN;
+  const due = () => s.cmds.filter((x) => x.n > have && Date.now() - x.at < CMD_KEEP);
+  holdUntil(res, s.cmdWait, () => fresh || due().length > 0, () => {
+    if (res.writableEnded) return;
+    send(res, 200, JSON.stringify({ n: s.cmdN, cmds: fresh ? [] : due().map((x) => x.c) }));
+  });
+}
+
+// ---------------------------------------------------------------------------
 // The phone's sign-in, as cookies this server sets. Safari caps a cookie a page
 // writes from script (document.cookie) at 7 days, Home Screen web apps included,
 // so a phone signed in by the page itself was signed out a week later. A cookie
@@ -508,6 +603,15 @@ http.createServer((req, res) => {
   if (path === '/__hoq/stats') {
     if (req.method === 'POST') return statsReport(req, res);
     if (req.method === 'GET') return void statsCollect(req, res).catch(() => send(res, 500, '{"error":"failed"}'));
+  }
+
+  if (path === '/__hoq/pc') {
+    if (req.method === 'POST') return pcReport(req, res);
+    if (req.method === 'GET') return void pcListen(req, res).catch(() => send(res, 500, '{"error":"failed"}'));
+  }
+  if (path === '/__hoq/pc/cmd') {
+    if (req.method === 'POST') return cmdSend(req, res);
+    if (req.method === 'GET') return void cmdListen(req, res).catch(() => send(res, 500, '{"error":"failed"}'));
   }
 
   if (path === '/__hoq/np') {

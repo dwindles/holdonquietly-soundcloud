@@ -163,6 +163,34 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   Friends' view and player (`_flKind`, `hoqFlList`, `hoqFlRender`, `hoqFlItems`, `hoqFlClick`).
   **Friends** ("Friends' likes" until v1.6.52) and Fresh are drawn after SoundCloud's own Likes
   page, measured off it: covers five across, its heading, view switch (`hoqFlView`) and Filter.
+- **Likes' own buttons** (PC only, `hoqLikesTools`): Play all, Shuffle, and two more.
+  Both read all your likes (`hoqMyLikes`, 200 a page).
+  - **Forgotten** (`hoqForgotPlay`): all your likes shuffled, the ones this app
+    hasn't played in months up front (`hoqPlayedAgo`, from the stats' per-day counts
+    by title: 70 days kept). Weights: not played in 70 days or never 1, 45–70 days
+    0.7, 21–45 0.35, 7–21 0.12, this week 0.03. A weighted shuffle (`hoqWeighted`),
+    the first 300, played as a list of our own (`hoqPlayOwn`, like Friends' player).
+  - **Dead songs** (`_flKind = 'dead'`, `hoqDeadLoad`): liked songs that stopped
+    playing, in Friends' view with no tab of its own (Likes takes you back). Go+
+    only (`policy: 'SNIP'`), not in your country (`BLOCK`), can't be streamed
+    (`streamable: false`), and **deleted or made private**: those vanish from your
+    likes without a word, so the app keeps a list of your likes (`hoqLikeSnap`:
+    title, uploader, path, length, when liked) and calls one gone when it's missing
+    from your likes *and* `/tracks?ids=` doesn't have it any more (you took the like
+    back: SoundCloud still has it). A failed ask calls nothing gone. Gone ones stay
+    listed (`hoqLikeGone`) until × takes them off. Play plays it from YouTube
+    (`hoqDeadPlay`: the Go+ player started by hand, `hoqGoWant` built from what was
+    kept; with Full Go+ songs off it opens a YouTube search). The list is refreshed
+    quietly once a day from the Likes page (`hoqDeadQuiet`), so a song deleted in
+    between is caught. The first check can't know what died before it, and says so.
+- **Friends' radio** (Friends tab, Radio): an endless mix from what the people you
+  follow like, the songs you've liked too (`hoqRadioPool`: the first 60 people you
+  follow, their latest 40 likes each). Songs more of them liked come up sooner
+  (weighted by how many). 150 at a time as a list of our own; when the last one has
+  1.5 s left (`setInterval`, 0.7 s) the next 150 start, never opening with the song
+  that just ended. A new round once fewer than 20 are left unplayed. The pool is
+  asked for again after 6 h. `window.__hoqRadioInfo(last)` for tests (`last`: put on
+  the batch's last song).
 - **Notifications / messages / "…" menu:** same card style as the other menus.
   The "…" menu scrolls instead of running off small windows.
 
@@ -199,6 +227,25 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
     (`hoqJamHostTick`). Votes clear when the song changes. `on` means the host's app
     can do this: apps from 1.6.50 send `caps: ['skip','react']` with every `now`,
     and guests of an older host get no button.
+  - **Pass the aux:** the host hands the jam to someone in it (the crown button by
+    the people, then Make host). POST `/jam/pass {to}`, host only; the server makes
+    `to` the host and clears the skip votes and `caps` (the new host's app sends its
+    own with its first `now`). Each app sees the change in the state (`host`) and
+    switches role in `__hoqJam`: the new host starts reporting and playing the
+    queue, the old one follows like any guest. Apps say they can host when they
+    start or join (`caps: ['aux']` in `hoqJamMe`; `aux` on each member in the
+    state): an older app can't, so it gets no Make host button and the server
+    refuses it (409). The host's Discord row and Join button follow (`_lastRpc`).
+  - **Save as a playlist:** every app in a jam writes down the songs it saw play
+    (`hoqJamLog`: link, title, artist, cover; 300 at most, each once). When the jam
+    ends or you leave, a list of 2 or more waits on the Jam card a week
+    (`hoqJamDone`) with **Save as a playlist**: a private SoundCloud playlist named
+    "Jam with <host> · <date>", made by SoundCloud's own playlist model (its
+    `save()`: POST `api-v2/playlists` with `{playlist: {title, sharing: 'private',
+    tracks: [ids]}}`, exactly what its "Create playlist" sends). The songs are found
+    again by link (`/resolve`, 200 at most). 30 s without an answer gives up and
+    says to check your playlists first. Tested by catching that request in the page
+    (never sent): `scratchpad` `save-test.js` / `save-ok.js` (a stand-in `save`).
 - **Discord Rich Presence:** what you're playing, progress and cover on your
   Discord profile. The status line can show the artist, the song, or
   "holdonquietlySC". Optional buttons, and it hides after 5 min paused.
@@ -382,6 +429,17 @@ Three ways to get the theme on a phone, all built from the same `preload.js` by
     search filters are a row of chips, and artist pages, the classic track page and
     signed-in pages from SoundCloud's newer app (Home modules, track pages) are
     reflowed for the width. Mouse-only settings are hidden.
+  - **Your PC** (Social, phone site only): a remote for the PC app. With the PC's
+    Settings → Phone → **Phone remote** on (`hoqRemote`, off by default) the card
+    shows what the PC plays (cover, title, a seek bar you tap, the time) with
+    previous, play/pause, next and the PC's volume. Without it, one line at the end
+    of Social says how to turn it on (signed out: nothing). It asks only while
+    Social is on screen (`hoqPcSees`, `hoqPcLoop`). Server side under §5 (Phone
+    (proxy), `/__hoq/pc`); the PC side is `PhoneRemote.cs`: the page's media
+    message carries `remote` and `vol`, the host reports on a change (another song,
+    play/pause, the volume, a seek of 3 s+) and every minute, and long-polls the
+    commands, run like the tray's (`__hoqCmd`; `play` and `pause` say which, so two
+    taps can't cancel out). Like isn't one of them, on purpose.
 - **Userscript** (iPhone *Userscripts* app / Tampermonkey), **Shortcuts** action,
   and a **bookmarklet**.
 
@@ -641,6 +699,15 @@ The rest of the phone side on the server:
   a renewal key reaches no account its phone wasn't signed into. Phones signed in
   before Dec 5 need one more scan. Test: `scratchpad/release/renew-test.js`
   (server), `scratchpad/design/renew-page-test.js` (the phone block).
+  **The phone remote** (same service): `POST /__hoq/pc` (PC, OAuth header: its
+  state, `{off: true}` when switched off), `GET /__hoq/pc?v=` (phone, cookie: the
+  PC's state, long-poll 25 s; `pc: null` 3 min after the PC's last report),
+  `POST /__hoq/pc/cmd {c}` (phone: `playpause|play|pause|next|prev|volup|voldown|
+  vol:N|seek:N`, 15 per 5 s), `GET /__hoq/pc/cmd?n=` (PC: commands after n, long-poll;
+  a command waits 15 s at most, and a PC that's just started gets none of the old
+  ones). nginx needs its `location ^~ /__hoq/pc` block. `HOQ_PAIR_TEST=1` with
+  another `PORT` makes any sign-in one pretend account without asking SoundCloud
+  (local tests only).
 - `proxy/hoq-proxy.conf` → nginx (`nginx -t` before `systemctl reload nginx`, and keep
   the old file). Diff it against the live one first: the server's copy is the truth.
   It includes `/etc/nginx/snippets/hoq-beta.conf`, which exists on the server only
@@ -740,6 +807,12 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   (the guest has to be "playing" for its presence, and its invite key, to post).
   A jam link to a running copy: start the same exe again with its `HOQ_DATADIR` and
   `holdonquietly://jam/<CODE>` as the argument; it hands the link over and quits.
+- **The phone relay and remote on a test copy:** `PORT=13097 HOQ_PAIR_TEST=1 node
+  proxy/pair-server.js`, and `HOQ_PROXY=http://127.0.0.1:13097` for the copy (only a
+  127.0.0.1 address is taken). Act as the phone with curl and any
+  `Cookie: oauth_token=x`. `HOQ_BACKEND` / `HOQ_PROXY` go in the copy's
+  `testcopy.env` *after* `test-copy.js build` (the build writes that file afresh, and
+  `start` doesn't pass your shell's variables on).
 - **Friends' likes signed out:** `localStorage.hoqFlAs = "https://soundcloud.com/<someone>"`
   shows that profile's follows' likes instead of yours (SoundCloud's API answers
   those without a sign-in). The Library tab itself needs a signed-in copy, or a
