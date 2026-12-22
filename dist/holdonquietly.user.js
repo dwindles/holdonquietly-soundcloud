@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         holdonquietly for SoundCloud
 // @namespace    https://github.com/dwindles/holdonquietly-soundcloud
-// @version      2026.12.18
+// @version      2026.12.22
 // @description  The holdonquietly theme for SoundCloud, on mobile.
 // @author       dwindles
 // @match        https://soundcloud.com/*
@@ -6443,7 +6443,7 @@ function ensureDiscordPanel() {
         <button class="hoq-subtab hoq-chg-tab" data-pane="changes">Changes<i class="hoq-chg-dot" hidden></i></button>
       </div>
       <div class="hoq-dc-body">
-      <div class="hoq-dc-sec hoq-wide hoq-pc-sec">
+      <div class="hoq-dc-sec hoq-wide hoq-pc-sec is-off">
         <div class="hoq-dc-label">Your PC</div>
         <div class="hoq-pc"></div>
       </div>
@@ -6647,7 +6647,7 @@ function ensureDiscordPanel() {
           </div>
           <label class="hoq-rp-row">
             <span><b>Phone remote</b><em>Play, pause, skip and change the volume here from holdonquietly on your phone (Social → Your PC), signed in to the same SoundCloud account. What's playing here goes through holdonquietly's server to get there.</em></span>
-            <input type="checkbox" class="hoq-rp-sw" data-k="hoqRemote">
+            <input type="checkbox" class="hoq-rp-sw hoq-remote-sw" data-k="hoqRemote">
           </label>
         </div>
       </div>
@@ -6762,6 +6762,12 @@ function ensureDiscordPanel() {
   }
   const winSec = p.querySelector('.hoq-win-sec');
   if (winSec) { if (hoqHasHost()) setupWinSettings(winSec); else winSec.remove(); }
+  // Phone remote (off): the host starts or stops it with the next media message, sent now
+  const remSw = p.querySelector('.hoq-remote-sw');
+  if (remSw) {
+    remSw.checked = hoqOn('hoqRemote');
+    remSw.addEventListener('change', () => { try { localStorage.setItem('hoqRemote', remSw.checked ? '1' : '0'); } catch (e) {} try { hoqWinTick(); } catch (e) {} });
+  }
   const hookSec = p.querySelector('.hoq-hook-sec');
   if (hookSec) { if (hoqHasHost()) setupHookSettings(hookSec); else hookSec.remove(); }
   const hoqSec = p.querySelector('.hoq-hoq-sec');
@@ -8480,6 +8486,10 @@ window.__hoqCmd = function (c) {
     else if (c === 'like' || c === 'like:say') {
       const b = hoqBarLike();
       if (!b) return;
+      // one like at a time: presses close together (a shortcut, an Alt code) flipped it
+      // on and off faster than SoundCloud takes it, and every take-back failed
+      if (Date.now() - (window.__hoqLikeAt || 0) < 1500) return;
+      window.__hoqLikeAt = Date.now();
       const was = hoqBarLiked(b);
       b.click();
       if (c === 'like:say') setTimeout(() => { const now = hoqBarLiked(hoqBarLike()); if (now !== was) scPost('like:said:' + (now ? '1' : '0')); }, 450);
@@ -9761,7 +9771,8 @@ async function hoqForgotPlay() {
 // Friends' radio: an endless mix from what the people you follow like. The pool is
 // their latest 40 likes each (60 people at most), shuffled so songs more of them
 // liked come up sooner; 150 at a time, and the next 150 as the last one ends.
-let _radio = null;   // { pool: [{ id, n }], at, next }
+let _radio = null;   // { pool: [{ id, n }], at, played }
+let _radioTurning = false, _radioAsked = 0;
 async function hoqRadioPool() {
   const me = hoqScAuth() ? await hoqScApi('/me', true) : null;
   if (!me || !me.id) return null;
@@ -9783,7 +9794,7 @@ async function hoqRadioPool() {
   return [...byId].map(([id, n]) => ({ id, n }));
 }
 async function hoqRadioBatch(fresh) {
-  if (fresh || !_radio || Date.now() - _radio.at > 6 * 3600 * 1000) {
+  if (fresh || !_radio) {
     const pool = await hoqRadioPool();
     if (!pool) return hoqSay('Couldn’t start the radio', 'SoundCloud didn’t answer. Try again in a moment.'), false;
     if (!pool.length) return hoqSay('Nothing for the radio yet', 'Follow some people who like songs, and their likes make the mix.'), false;
@@ -9802,13 +9813,19 @@ async function hoqRadioBatch(fresh) {
 }
 // The last song of a batch is ending: the next batch, so the radio never runs out.
 setInterval(() => {
-  if (!_radio || !_own.radio || window.top !== window || _radio.turning || !hoqOwnActive('radio')) return;
+  if (!_radio || !_own.radio || window.top !== window || _radioTurning || !hoqOwnActive('radio')) return;
+  // the pool is asked for again after 6 h, while a song plays (no gap), and the old
+  // one stays when SoundCloud doesn't answer (tried again in 10 min)
+  if (Date.now() - _radio.at > 6 * 3600 * 1000 && Date.now() - _radioAsked > 600000) {
+    _radioAsked = Date.now();
+    hoqRadioPool().then((pool) => { if (pool && pool.length && _radio) { _radio.pool = pool; _radio.at = Date.now(); } }).catch(() => {});
+  }
   const pm = hoqScPlayer(), m = hoqMediaNow();
   let cur = 0; try { const c = pm.getCurrentSound(); cur = c ? +c.id : 0; } catch (e) {}
   const ids = _own.radio.ids;
   if (!cur || cur !== ids[ids.length - 1] || !m || !m.playing || !(m.dur > 0) || m.pos < m.dur - 1.5) return;
-  _radio.turning = true;
-  hoqRadioBatch(false).finally(() => { if (_radio) _radio.turning = false; });
+  _radioTurning = true;
+  hoqRadioBatch(false).catch(() => {}).finally(() => { _radioTurning = false; });
 }, 700);
 
 // For tests and DevTools: the radio's state; last: true puts on the batch's last song.
@@ -9861,10 +9878,14 @@ async function hoqDeadLoad(force) {
       if (why) items.push(hoqDeadRow(t, why));
     }
     // gone since the last look: in the list then, not in your likes now, and not on SoundCloud
-    const snap = hoqJsonLs('hoqLikeSnap', null), gone = hoqJsonLs('hoqLikeGone', {});
+    const snap = hoqJsonLs('hoqLikeSnap', null);
     const first = !snap || snap.uid !== uid;
+    const gone = snap && snap.uid !== uid ? {} : hoqJsonLs('hoqLikeGone', {});   // another account's aren't yours
+    const keep = {};   // on the old list, not in your likes, and not settled yet: stays on the list
     if (!first) {
       const now = new Set(L.likes.map((x) => +x.t.id));
+      for (const id in gone) if (now.has(+id)) delete gone[id];   // it came back
+      for (const id in snap.ids || {}) if (!now.has(+id) && !gone[id]) keep[id] = snap.ids[id];
       const oldest = L.likes.length ? L.likes[L.likes.length - 1].at : 0;
       // with likes left unread, only songs liked since the oldest one read can be told apart
       const missing = Object.keys(snap.ids || {}).map(Number).filter((id) => !now.has(id) && !gone[id] && (L.complete || (snap.ids[id][4] || 0) >= oldest)).slice(0, 300);
@@ -9872,10 +9893,13 @@ async function hoqDeadLoad(force) {
         const still = await hoqTracksThere(missing);
         // SoundCloud still has it: you took the like back, nothing died. (null: it
         // didn't answer every ask, so nothing is called gone this time.)
-        if (still) for (const id of missing) if (!still.has(id)) { const e = snap.ids[id]; gone[id] = [e[0], e[1], e[2], e[3], Date.now()]; }
+        if (still) for (const id of missing) {
+          delete keep[id];
+          if (!still.has(id)) { const e = snap.ids[id]; gone[id] = [e[0], e[1], e[2], e[3], Date.now()]; }
+        }
       }
     }
-    const ids = {};
+    const ids = keep;
     for (const { t, at } of L.likes.slice(0, 5000)) {
       let path = ''; try { path = new URL(t.permalink_url).pathname; } catch (e) {}
       ids[+t.id] = [String(t.title || '').slice(0, 200), String((t.user && t.user.username) || '').slice(0, 100), path, Math.round((t.full_duration || t.duration || 0) / 1000), at];
@@ -10473,6 +10497,8 @@ window.__hoqJam = function (st) {
     return hoqJamClear(st.why === 'removed' ? 'You were dropped from the jam.' : s.host ? 'Your jam ended.' : 'The jam ended.', true);
   }
   if (st.code !== s.code) return;
+  // an answer that was overtaken on the way (it could flip the host back)
+  if (_jam && _jam.code === st.code && st.v < _jam.v) return;
   // Pass the aux: the host changed, to this app or from it
   const hostNow = st.host === s.id;
   if (hostNow !== !!s.host) {

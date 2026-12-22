@@ -177,8 +177,10 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
     likes without a word, so the app keeps a list of your likes (`hoqLikeSnap`:
     title, uploader, path, length, when liked) and calls one gone when it's missing
     from your likes *and* `/tracks?ids=` doesn't have it any more (you took the like
-    back: SoundCloud still has it). A failed ask calls nothing gone. Gone ones stay
-    listed (`hoqLikeGone`) until × takes them off. Play plays it from YouTube
+    back: SoundCloud still has it). A failed ask calls nothing gone and keeps
+    the unsettled songs on the list for next time. Gone ones stay listed
+    (`hoqLikeGone`) until × takes them off, or they're back in your likes. Another
+    account starts a list of its own. Play plays it from YouTube
     (`hoqDeadPlay`: the Go+ player started by hand, `hoqGoWant` built from what was
     kept; with Full Go+ songs off it opens a YouTube search). The list is refreshed
     quietly once a day from the Likes page (`hoqDeadQuiet`), so a song deleted in
@@ -189,7 +191,8 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   (weighted by how many). 150 at a time as a list of our own; when the last one has
   1.5 s left (`setInterval`, 0.7 s) the next 150 start, never opening with the song
   that just ended. A new round once fewer than 20 are left unplayed. The pool is
-  asked for again after 6 h. `window.__hoqRadioInfo(last)` for tests (`last`: put on
+  asked for again after 6 h, while a song plays; the old one stays when SoundCloud
+  doesn't answer. `window.__hoqRadioInfo(last)` for tests (`last`: put on
   the batch's last song).
 - **Notifications / messages / "…" menu:** same card style as the other menus.
   The "…" menu scrolls instead of running off small windows.
@@ -227,6 +230,8 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
     (`hoqJamHostTick`). Votes clear when the song changes. `on` means the host's app
     can do this: apps from 1.6.50 send `caps: ['skip','react']` with every `now`,
     and guests of an older host get no button.
+  - **Overtaken answers:** a state with a lower `v` than the one shown is dropped
+    (`__hoqJam`), so a late reply can't flip the host back.
   - **Pass the aux:** the host hands the jam to someone in it (the crown button by
     the people, then Make host). POST `/jam/pass {to}`, host only; the server makes
     `to` the host and clears the skip votes and `caps` (the new host's app sends its
@@ -807,6 +812,9 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   (the guest has to be "playing" for its presence, and its invite key, to post).
   A jam link to a running copy: start the same exe again with its `HOQ_DATADIR` and
   `holdonquietly://jam/<CODE>` as the argument; it hands the link over and quits.
+- **Move a test copy off-screen the moment it opens** (`rect.ps1` in a loop until it
+  finds the window), not after a fixed wait: it opens on the desktop, signed in, and
+  a click meant for something else lands on it.
 - **The phone relay and remote on a test copy:** `PORT=13097 HOQ_PAIR_TEST=1 node
   proxy/pair-server.js`, and `HOQ_PROXY=http://127.0.0.1:13097` for the copy (only a
   127.0.0.1 address is taken). Act as the phone with curl and any

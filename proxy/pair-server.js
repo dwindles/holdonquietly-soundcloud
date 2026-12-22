@@ -347,7 +347,7 @@ async function statsCollect(req, res) {
 }
 
 // ---------------------------------------------------------------------------
-// The phone as a remote for the PC (the PC app's Settings → Desktop → Phone remote,
+// The phone as a remote for the PC (the PC app's Settings → Phone → Phone remote,
 // off by default). The other way round from /__hoq/np: the PC reports what it's
 // playing, the phone site shows it and sends play / pause / next / previous /
 // volume / seek, which the PC long-polls and runs. Same account on both ends (asked

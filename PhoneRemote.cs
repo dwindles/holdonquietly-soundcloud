@@ -74,7 +74,7 @@ partial class Program
     static async Task RemoteReportLoop(CancellationToken ct)
     {
         string sentKey = "";
-        double sentAnchor = 0;
+        double sentAnchor = 0, sentPos = 0;
         DateTime sentAt = default;
         while (!ct.IsCancellationRequested)
         {
@@ -82,7 +82,7 @@ partial class Program
             var n = now;
             double pos = n.PosNow, anchor = Environment.TickCount64 / 1000.0 - pos / Math.Max(0.25, n.Rate);
             string key = n.Title + "\n" + n.Artist + "\n" + n.Path + "\n" + n.Paused + "\n" + remoteVol;
-            bool moved = !n.Paused && Math.Abs(anchor - sentAnchor) > 3;
+            bool moved = n.Paused ? Math.Abs(pos - sentPos) > 1.5 : Math.Abs(anchor - sentAnchor) > 3;
             if (key == sentKey && !moved && DateTime.UtcNow - sentAt < TimeSpan.FromSeconds(55)) continue;
             string json = JsonSerializer.Serialize(new
             {
@@ -90,7 +90,7 @@ partial class Program
                 url = n.Path.Length > 0 ? "https://soundcloud.com" + n.Path : "",
                 pos = Math.Round(pos), dur = Math.Round(n.Dur), paused = n.Paused, vol = remoteVol,
             });
-            if (await RemotePost(json)) { sentKey = key; sentAnchor = anchor; sentAt = DateTime.UtcNow; }
+            if (await RemotePost(json)) { sentKey = key; sentAnchor = anchor; sentPos = pos; sentAt = DateTime.UtcNow; }
             else try { await Task.Delay(10000, ct); } catch { return; }
         }
     }
