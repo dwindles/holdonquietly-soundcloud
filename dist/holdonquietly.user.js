@@ -5602,6 +5602,15 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'v1.6.54', title: 'v1.6.54: your phone as a remote, and more from your likes', when: 'Dec 21, 2026', items: [
+    ['new', '', 'Phone remote: play, pause, skip, seek and set the volume on your PC from the phone site (Social → Your PC). Switch it on in the PC app under Settings → Phone. Both need the same SoundCloud account.'],
+    ['new', 'pc', 'Forgotten, on your Likes page: shuffles your likes with the songs you haven’t played in months first.'],
+    ['new', 'pc', 'Dead songs, on your Likes page: likes that went Go+ only, aren’t in your country, or were deleted. Each one can play from YouTube. Deleted songs are noticed from now on.'],
+    ['new', 'pc', 'Radio, on the Friends tab: an endless mix from what the people you follow like.'],
+    ['new', 'pc', 'Pass the aux: the host of a jam can make someone else the host. They need this version too.'],
+    ['new', 'pc', 'When a jam ends, you can save what it played as a private SoundCloud playlist.'],
+    ['fix', 'pc', 'Pressing your Like shortcut a few times quickly no longer stacks up “saved” and “something went wrong” messages.'],
+  ] },
   { id: 'v1.6.53', title: 'v1.6.53: a better right-click menu, and themed pop-ups', when: 'Dec 15, 2026', items: [
     ['new', 'pc', 'The right-click menu has a new look: the song that’s on with its cover, play, next and like in one row, then whatever you right-clicked.'],
     ['fix', 'pc', 'The right-click menu closes when you click anywhere else. On song pages it used to stay open.'],
