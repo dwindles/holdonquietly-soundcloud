@@ -812,8 +812,8 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   (the guest has to be "playing" for its presence, and its invite key, to post).
   A jam link to a running copy: start the same exe again with its `HOQ_DATADIR` and
   `holdonquietly://jam/<CODE>` as the argument; it hands the link over and quits.
-- **Move a test copy off-screen the moment it opens** (`rect.ps1` in a loop until it
-  finds the window), not after a fixed wait: it opens on the desktop, signed in, and
+- **Move a test copy off-screen the moment it opens** (`offscreen.ps1` in
+  hoq-soundcloud-checks, started before the copy), not after a fixed wait: it opens on the desktop, signed in, and
   a click meant for something else lands on it.
 - **The phone relay and remote on a test copy:** `PORT=13097 HOQ_PAIR_TEST=1 node
   proxy/pair-server.js`, and `HOQ_PROXY=http://127.0.0.1:13097` for the copy (only a
