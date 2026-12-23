@@ -143,9 +143,11 @@ sealed class PlayQueue
 
     public void Clear() { lock (gate) { plays.Clear(); SaveLocked(); } }
 
-    // Services ignore plays older than about two weeks.
+    // Last.fm ignores plays older than two weeks. ListenBrainz takes them from any day
+    // (0 days: kept until they go), so nothing of its is thrown away for being old.
     void DropOldLocked()
     {
+        if (maxAgeSec <= 0) return;
         long cut = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - maxAgeSec;
         if (plays.RemoveAll(p => p.Ts < cut) > 0) SaveLocked();
     }

@@ -225,7 +225,21 @@ partial class Program
         }
         WatchWindows();
         BuildJumpList();
+        HoldNativeFiles();
         app.Run();
+    }
+
+    // The single exe unpacks its native files into %TEMP%\.net, and two of them are only
+    // opened late: the C++ runtime as the app closes, the pen library on the first touch.
+    // Until then nothing holds them, so Windows' own temp clean-up (Storage Sense) deleted
+    // them under a copy that had been open for days, and closing it crashed
+    // (DllNotFoundException in __std_type_info_destroy_list, Dec 16 and 22). Opened here,
+    // they stay locked while the app runs.
+    static void HoldNativeFiles()
+    {
+        foreach (string dll in new[] { "vcruntime140_cor3.dll", "PenImc_cor3.dll" })
+            try { if (!System.Runtime.InteropServices.NativeLibrary.TryLoad(dll, typeof(Program).Assembly, null, out _)) Log("couldn't open " + dll); }
+            catch (Exception ex) { Log("couldn't open " + dll + ": " + ex.GetType().Name); }
     }
 
     static void SetupTray()
@@ -2242,6 +2256,7 @@ partial class Program
         if (m != null && m.StartsWith("lb:connect:")) { _ = ListenBrainz.Connect(m.Substring(11)); return; }
         if (m == "lb:disconnect") { ListenBrainz.Disconnect(); return; }
         if (m == "lb:status") { ListenBrainz.Status(); return; }
+        if (m == "lb:retry") { _ = ListenBrainz.Recheck(true); return; }
         if (m != null && m.StartsWith("love:"))
         {
             // a like on SoundCloud (the page saw it in your likes): love it where you scrobble
@@ -2914,7 +2929,9 @@ static class DiscordRpc
             if (char.IsHighSurrogate(s[cut - 1])) cut--;   // never split an emoji
             s = s.Substring(0, cut).TrimEnd() + "…";
         }
-        while (s.Length < 2) s += "⠀";   // blank Braille cell: invisible, but not whitespace Discord would trim
+        // counted as Discord counts them: "👀" is one character to it and two to C#, so a
+        // song called that was refused and showed nothing
+        for (int n = 0; n < 2 && System.Linq.Enumerable.Count(s.EnumerateRunes()) < 2; n++) s += "⠀";   // blank Braille cell: invisible, but not whitespace Discord would trim
         return s;
     }
 

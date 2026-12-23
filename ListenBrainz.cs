@@ -22,9 +22,16 @@ static class ListenBrainz
     static readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
 
     static string token = "", user = "", path = "", note = "";
+    // dead: the token itself is refused. held: the token is fine but the account can't take
+    // plays ("email": no verified email, "paused"). ListenBrainz answers 401 to both, and
+    // only submitting plays shows the second: validate-token says yes, then the first song
+    // is refused. Taken for a dead token, that "disconnected" people one song in, for good.
     static volatile bool dead, busy;
+    static volatile string held = "";
+    static long lastCheck;                    // TickCount64 of the last look at a refused account
+    static ScrobblePlay lastNow; static long lastNowAt;   // the song that came on last, to ask with when no play is waiting
     static readonly PlayWatch watch = new PlayWatch(300);   // "playing now" once a song (it lasts the song's length there)
-    static readonly PlayQueue queue = new PlayQueue(5000, 14);
+    static readonly PlayQueue queue = new PlayQueue(20000, 0);
     static int flushing;
     static Timer retry;
     static readonly string AppVersion = AppVer();
@@ -49,7 +56,7 @@ static class ListenBrainz
         }
         catch (Exception ex) { Program.Log("listenbrainz: saved token unreadable (" + ex.GetType().Name + ")"); token = user = ""; }
         queue.Load(Path.Combine(userData, "listenbrainz-queue.json"));
-        retry = new Timer(_ => { if (queue.Count > 0) _ = Flush(); }, null, TimeSpan.FromSeconds(25), TimeSpan.FromMinutes(5));
+        retry = new Timer(_ => { if (dead || held.Length > 0) _ = Recheck(false); else if (queue.Count > 0) _ = Flush(); }, null, TimeSpan.FromSeconds(25), TimeSpan.FromMinutes(5));
     }
 
     static void Save()
@@ -69,7 +76,7 @@ static class ListenBrainz
         var s = new Dictionary<string, object>
         {
             ["connected"] = Connected, ["user"] = user, ["queued"] = queue.Count,
-            ["dead"] = dead, ["busy"] = busy, ["note"] = note,
+            ["dead"] = dead, ["held"] = held, ["busy"] = busy, ["note"] = note,
         };
         RunJs?.Invoke("window.__hoqLb && window.__hoqLb(" + JsonSerializer.Serialize(s) + ")");
     }
@@ -110,7 +117,7 @@ static class ListenBrainz
             catch { }
             if (valid)
             {
-                token = t; user = name; dead = false; note = "";
+                token = t; user = name; dead = false; held = ""; note = "";
                 Save();
                 Program.Log("listenbrainz: connected");
                 _ = Flush();
@@ -123,7 +130,7 @@ static class ListenBrainz
 
     public static void Disconnect()
     {
-        token = ""; user = ""; dead = false; note = "";
+        token = ""; user = ""; dead = false; held = ""; note = "";
         Save();
         queue.Clear();
         watch.Reset();
@@ -134,7 +141,11 @@ static class ListenBrainz
     {
         if (!Connected) return;
         var (np, play) = watch.Feed(track, artist, pos, dur, paused, url, rate);
-        if (np && !dead) _ = PlayingNow(artist, track, dur, url);
+        if (np)
+        {
+            lastNow = new ScrobblePlay { Artist = artist, Track = track, Dur = dur, Url = url ?? "" }; lastNowAt = Environment.TickCount64;
+            if (!dead && held.Length == 0) _ = PlayingNow(lastNow);
+        }
         if (play != null)
         {
             queue.Add(play);
@@ -161,13 +172,83 @@ static class ListenBrainz
         return l;
     }
 
-    // HTTP status of one submit-listens call (0: no answer).
+    // HTTP status of one submit-listens call (0: no answer). A 401 is sorted out here
+    // (Refused): the token, or the account behind it.
     static async Task<int> Submit(string type, List<Dictionary<string, object>> payload)
     {
         using var req = Request(HttpMethod.Post, "/1/submit-listens", token);
         req.Content = new StringContent(JsonSerializer.Serialize(new Dictionary<string, object> { ["listen_type"] = type, ["payload"] = payload }), Encoding.UTF8, "application/json");
         using var resp = await http.SendAsync(req);
+        if ((int)resp.StatusCode == 401) Refused(await resp.Content.ReadAsStringAsync());
         return (int)resp.StatusCode;
+    }
+
+    // Why it said 401, from its own words ("...does not have a verified email address",
+    // "User account is paused..."); anything else is the token.
+    internal static string WhyRefused(string body)
+    {
+        string e = body ?? "";
+        try { using var d = JsonDocument.Parse(e); e = Str(d.RootElement, "error"); } catch { }
+        if (e.Contains("email", StringComparison.OrdinalIgnoreCase)) return "email";
+        if (e.Contains("paused", StringComparison.OrdinalIgnoreCase)) return "paused";
+        return "";
+    }
+    static void Refused(string body)
+    {
+        lastCheck = Environment.TickCount64;
+        string why = WhyRefused(body);
+        if (why.Length == 0) { held = ""; MarkDead(); return; }
+        bool news = held != why || dead;
+        held = why;
+        if (dead) { dead = false; Save(); }
+        if (!news) return;
+        Program.Log("listenbrainz: the account can't take plays yet (" + why + "), " + queue.Count + " kept");
+        Status();
+    }
+
+    // A refused account is looked at again every half hour, on every start and from the
+    // Settings button: a verified email or an unpaused account sends everything kept,
+    // with nothing to reconnect. (A token marked dead by an older version of the app gets
+    // the same second look.)
+    public static async Task Recheck(bool now)
+    {
+        if (!Connected || busy || (!dead && held.Length == 0)) return;
+        if (!now && lastCheck != 0 && Environment.TickCount64 - lastCheck < 30 * 60 * 1000) return;
+        lastCheck = Environment.TickCount64;
+        if (now) { busy = true; Status(); }
+        try
+        {
+            if (dead)
+            {
+                using var req = Request(HttpMethod.Get, "/1/validate-token", token);
+                using var resp = await http.SendAsync(req);
+                using var d = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+                if (!(d.RootElement.TryGetProperty("valid", out var v) && v.ValueKind == JsonValueKind.True)) return;
+            }
+            if (queue.Count == 0)
+            {
+                // no play waiting to ask with: ask with the song that's on
+                var on = lastNow;
+                if (on != null && Environment.TickCount64 - lastNowAt < Math.Max(on.Dur, 300) * 1000L) { await PlayingNow(on); return; }
+                // nor a song: the next one finds out. Looking on its own it leaves a held
+                // account as it was, or the same warning would pop up again each time.
+                if (!dead && !now) return;
+                bool was = dead; dead = false; held = "";
+                if (was) Save();
+                return;
+            }
+            await Flush(true);
+        }
+        catch (Exception ex) { Program.Log("listenbrainz: second look failed (" + ex.GetType().Name + ")"); }
+        finally { if (now) busy = false; Status(); }
+    }
+    // It took something: whatever was wrong is over.
+    static void Accepted()
+    {
+        if (!dead && held.Length == 0) return;
+        bool was = dead; dead = false; held = "";
+        if (was) Save();
+        Program.Log("listenbrainz: the account takes plays again");
     }
 
     static void MarkDead()
@@ -180,21 +261,20 @@ static class ListenBrainz
         Status();
     }
 
-    static async Task PlayingNow(string artist, string track, int dur, string url)
+    static async Task PlayingNow(ScrobblePlay song)
     {
         try
         {
-            int st = await Submit("playing_now", new List<Dictionary<string, object>> { Listen(new ScrobblePlay { Artist = artist, Track = track, Dur = dur, Url = url ?? "" }, false) });
-            if (st == 401) MarkDead();
-            else if (st == 200 && queue.Count > 0) _ = Flush();
+            int st = await Submit("playing_now", new List<Dictionary<string, object>> { Listen(song, false) });
+            if (st == 200) { Accepted(); if (queue.Count > 0) _ = Flush(); }
         }
         catch { }
     }
 
     // Queued plays, oldest first, 100 a call; stops at the first failure.
-    public static async Task Flush()
+    public static async Task Flush(bool again = false)
     {
-        if (!Connected || dead || queue.Count == 0) return;
+        if (!Connected || queue.Count == 0 || (!again && (dead || held.Length > 0))) return;
         if (Interlocked.Exchange(ref flushing, 1) == 1) return;
         int sent = 0;
         try
@@ -204,16 +284,17 @@ static class ListenBrainz
                 var batch = queue.Peek(100);
                 if (batch.Count == 0) break;
                 int st = await Submit(batch.Count == 1 ? "single" : "import", batch.Select(p => Listen(p, true)).ToList());
-                if (st == 200) { queue.Remove(batch); sent += batch.Count; continue; }
-                if (st == 401) { MarkDead(); break; }
+                if (st == 200) { Accepted(); queue.Remove(batch); sent += batch.Count; continue; }
+                if (st == 401) break;
                 if (st == 400)
                 {
                     // something in it ListenBrainz won't take: one at a time, dropping only that
                     foreach (var one in batch)
                     {
                         int s1 = await Submit("single", new List<Dictionary<string, object>> { Listen(one, true) });
+                        if (s1 == 200) Accepted();
                         if (s1 == 200 || s1 == 400) { queue.Remove(new[] { one }); if (s1 == 200) sent++; else Program.Log("listenbrainz: dropped a play it refuses"); }
-                        else { if (s1 == 401) MarkDead(); return; }
+                        else return;
                     }
                     continue;
                 }
@@ -237,11 +318,11 @@ static class ListenBrainz
     // looked for once more 10 minutes later.
     public static async Task Love(string artist, string track, bool on)
     {
-        if (!Connected || dead || string.IsNullOrWhiteSpace(artist) || string.IsNullOrWhiteSpace(track)) return;
+        if (!Connected || dead || held.Length > 0 || string.IsNullOrWhiteSpace(artist) || string.IsNullOrWhiteSpace(track)) return;
         for (int i = 0; i < 2; i++)
         {
             if (i > 0) await Task.Delay(TimeSpan.FromMinutes(10));
-            if (!Connected || dead) return;
+            if (!Connected || dead || held.Length > 0) return;
             try
             {
                 var (kind, id) = await FindRecording(artist, track);

@@ -303,13 +303,20 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
     position alone, and scrobbled those at once). The timestamp is when it started,
     or when it was first seen if that was more than 15 s in.
   - Every counted play goes into a queue on disk first (`lastfm-queue.json`,
-    `listenbrainz-queue.json`, oldest first, plays older than 14 days dropped). It
-    leaves only when the service took it, in batches (Last.fm 50, ListenBrainz 100).
+    `listenbrainz-queue.json`, oldest first). Last.fm's drops plays older than 14 days
+    (it refuses them); ListenBrainz takes any age, so its own are kept. A play leaves only when the service took it, in batches (Last.fm 50, ListenBrainz 100).
     Sending is tried again after a "now playing" that worked, on each new play, and
     every 5 minutes. A batch the service calls invalid is retried one play at a
     time, so only the bad play is dropped.
   - A sign-in the service refuses (Last.fm error 9/4, ListenBrainz 401) shows as
-    "reconnect" / "needs a new token" in Settings and keeps the queue until then.
+    "reconnect" / "needs a new token" in Settings and keeps the queue until then. One
+    pop-up says so too (`hoqScrobTell`, again after 3 days).
+  - ListenBrainz also answers 401 when the **token is fine but the account can't take
+    plays**: no verified email, or paused. `/1/validate-token` still says valid, so it
+    looks like it "disconnects after one song". The 401's `error` text tells them apart
+    (`WhyRefused`): that state is `held`, not `dead`. The host asks again every half
+    hour, on start and from Check again (`Recheck`), then sends everything kept.
+    Test against a stand-in with `HOQ_LB_ROOT`.
   - ListenBrainz: the person pastes their user token. The host checks it
     (`/1/validate-token`), keeps it DPAPI-sealed in `listenbrainz.dat` and never
     sends it back to the page.
@@ -862,6 +869,18 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   now and then. It now draws a few times a second while paused and settled, and
   looks its elements up every couple of seconds. Profile idle pages over CDP
   (`Profiler.start`, self time per function) before adding another loop.
+- **A CSS animation costs CPU even when nobody can see it.** The ambient glow layers
+  (switched off, but only see-through) and a volume glow that an `!important` filter
+  overrode kept the whole page restyling at the monitor's full rate. Pause or hide what's
+  switched off, and check `document.getAnimations()` on an idle page: it should be empty.
+- **SoundCloud never frees a played song's player** while the song is in the queue: its
+  audio (up to 100 MB) and a once-a-second timer stay until a restart. After a night the
+  page was at 2 GB and ran out of memory. `hoqFreeOldSongs` calls SoundCloud's own
+  `disposePlayer()` on songs that are over (the last two, songs coming up, and the 8
+  newest left part-way are kept).
+- **A single-file exe loads some of its own files late.** They're unpacked in the temp
+  folder; if Windows cleans that up while the app runs, closing it crashes
+  (`vcruntime140_cor3.dll`). `HoldNativeFiles` loads them at the start, which locks them.
 - **Data from a poll can arrive before the view exists.** `__hoqFriends` keeps the
   last list (and when it came) even with no Social tab yet, and the tab draws it
   when it's built; the phone polls once a minute, so it used to stay empty.

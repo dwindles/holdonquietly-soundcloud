@@ -1561,6 +1561,10 @@ const BASE_CSS = `
     filter: blur(60px); animation: hoqAmb2 21s ease-in-out infinite alternate;
   }
   html.hoq-no-anim #hoq-ambient::before, html.hoq-no-anim #hoq-ambient::after { animation: none !important; }
+  /* switched off it's only see-through: without this its two big blurred layers went on
+     moving, unseen, on every frame */
+  html:not(.hoq-ambient) #hoq-ambient::before, html:not(.hoq-ambient) #hoq-ambient::after { animation-play-state: paused; }
+  html:not(.hoq-ambient) #hoq-ambient { visibility: hidden; transition: opacity .6s ease, visibility 0s .6s; }
   @keyframes hoqAmb  { from { transform: translateY(0) scale(1); } to { transform: translateY(-3%) scale(1.06); } }
   @keyframes hoqAmb2 { from { transform: translate(0,0); }        to { transform: translate(3%,2%); } }
 
@@ -2041,17 +2045,11 @@ const BASE_CSS = `
   }
   .volume__button, .volume > button, .volume .sc-ico-volume, .volume .volumeIcon {
     filter: drop-shadow(0 0 5px color-mix(in srgb, var(--sc-accent, #ff5500) 60%, transparent)) !important;
-    animation: hoqVolGlow 5.5s ease-in-out infinite !important;
     transition: filter .2s ease !important;
   }
   .volume:hover .volume__button, .volume:hover > button,
   .volume:hover .sc-ico-volume, .volume:hover .volumeIcon {
     filter: drop-shadow(0 0 10px var(--sc-accent, #ff5500)) !important;
-    animation: none !important;
-  }
-  @keyframes hoqVolGlow {
-    0%, 100% { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--sc-accent, #ff5500) 45%, transparent)); }
-    50%      { filter: drop-shadow(0 0 9px color-mix(in srgb, var(--sc-accent, #ff5500) 95%, transparent)); }
   }
   /* Slider + % sit inline in the player bar, ALWAYS visible (no popup to fight). */
   .hoq-vol-pop {
@@ -4464,22 +4462,45 @@ function startPlayerViz() {
     return true;
   }
 
+  // Measuring the bar makes the browser work out the whole page's styles again, and it
+  // was measured twice a frame, at the monitor's full rate: the biggest part of the CPU
+  // the app used while playing. Its width now comes from a ResizeObserver, and the
+  // played part is read 10 times a second (it moves less than a pixel between), or every
+  // frame while the bar is being dragged.
+  let barW = 0, ro = null, roEl = null, frac = 0, fracAt = -1e9, held = false;
+  const watchWidth = () => {
+    if (roEl === wrap) return;
+    roEl = wrap; barW = wrap.getBoundingClientRect().width;
+    if (ro) ro.disconnect();
+    ro = new ResizeObserver((es) => { const b = es[es.length - 1].borderBoxSize; barW = b && b[0] ? b[0].inlineSize : wrap.getBoundingClientRect().width; fracAt = -1e9; });
+    ro.observe(wrap);
+  };
+  window.addEventListener('pointerdown', (e) => { if (wrap && e.target && e.target.nodeType && wrap.contains(e.target)) held = true; }, true);
+  ['pointerup', 'pointercancel', 'blur'].forEach((ev) => window.addEventListener(ev, () => { if (held) { held = false; fracAt = -1e9; } }, true));
+
   let lastDraw = 0, prAt = -1e9, prNow = { pos: 0, dur: 0, paused: true };
+  // Asking for every frame of a 100 or 144 Hz screen made the browser redo its frame work
+  // that often, drawn or not. The wait before asking gives 50 to 72 a second there (60 on
+  // a 60 Hz screen), and next to nothing while paused or switched off.
+  const again = (ms) => setTimeout(() => requestAnimationFrame(frame), ms);
   function frame(t) {
-    requestAnimationFrame(frame);
+    let wait = 12;
     try {
-      if (window.__hoqVizOn === false) return; // disabled via palette → SC's plain bar shows
+      if (window.__hoqVizOn === false) { wait = 500; return; } // disabled via palette → SC's plain bar shows
       // Paused, the line has settled almost flat: a few frames a second look the
       // same and spare the page 60 layouts a second (this loop was most of the
       // app's idle CPU). The play state is read 5 times a second, not every frame.
       if (t - prAt > 200) { prNow = playerProgress(); prAt = t; }
-      if (prNow.paused && amp < 0.06 && t - lastDraw < 250) return;
+      if (prNow.paused && amp < 0.06) {
+        if (!held) wait = 100;
+        if (t - lastDraw < 250) return;
+      }
       lastDraw = t;
       if (!ensure()) return;
-      const r = wrap.getBoundingClientRect();
-      if (r.width < 24) return;
+      watchWidth();
+      if (barW < 24) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const W = Math.round(r.width), H = 34;
+      const W = Math.round(barW), H = 34;
       if (canvas.width !== W * dpr || canvas.height !== H * dpr) {
         canvas.width = W * dpr; canvas.height = H * dpr;
       }
@@ -4492,10 +4513,13 @@ function startPlayerViz() {
         if (c) accent = c;
       }
       // played fraction straight from SC's own progress (follows the track exactly)
-      const bar = document.querySelector('.playbackTimeline__progressBar');
-      let frac = bar ? bar.getBoundingClientRect().width / r.width : 0;
-      if (!isFinite(frac)) frac = 0;
-      frac = Math.min(1, Math.max(0, frac));
+      if (held || t - fracAt > 100) {
+        fracAt = t;
+        const bar = document.querySelector('.playbackTimeline__progressBar');
+        frac = bar ? bar.getBoundingClientRect().width / barW : 0;
+        if (!isFinite(frac)) frac = 0;
+        frac = Math.min(1, Math.max(0, frac));
+      }
 
       const pr = prNow;
       const an = ensureAnalyser();
@@ -4542,7 +4566,7 @@ function startPlayerViz() {
       const py = yAt(pplayed);
       ctx.beginPath(); ctx.arc(pplayed, py, 3.4, 0, 6.2832);
       ctx.fillStyle = '#fff'; ctx.shadowColor = accent; ctx.shadowBlur = 11; ctx.fill();
-    } catch (e) { /* keep the loop alive */ }
+    } catch (e) { /* keep the loop alive */ } finally { again(wait); }
   }
   requestAnimationFrame(frame);
 }
@@ -5984,12 +6008,17 @@ function ensureDiscordPanel() {
         color: #fff; font: 800 15px/1 Inter,-apple-system,"Segoe UI",Arial,sans-serif; letter-spacing: -.5px; }
       #hoq-discord .hoq-lb-btn { background: #353070; }
       #hoq-discord .hoq-lb-form { display: flex; align-items: center; gap: 10px; margin-top: 9px; flex-wrap: wrap; }
-      #hoq-discord .hoq-lb-form[hidden] { display: none; }
+      #hoq-discord .hoq-lb-form[hidden], #hoq-discord .hoq-lb-fix[hidden] { display: none; }
+      #hoq-discord .hoq-lb-fix { display: flex; align-items: center; gap: 12px; margin-top: 9px; flex-wrap: wrap; }
+      #hoq-discord .hoq-lb-again { border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 6px 12px; cursor: pointer;
+        background: rgba(255,255,255,0.07); color: #fff; font: 600 12.5px Inter,-apple-system,"Segoe UI",Arial,sans-serif; }
+      #hoq-discord .hoq-lb-again:hover { background: rgba(255,255,255,0.13); }
+      #hoq-discord .hoq-lb-again:disabled { opacity: .6; cursor: default; }
       #hoq-discord .hoq-lb-token { flex: 1 1 200px; min-width: 0; background: rgba(255,255,255,0.06); color: #fff;
         border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 7px 10px; font: 12.5px ui-monospace,Consolas,monospace; outline: none; }
       #hoq-discord .hoq-lb-token:focus { border-color: color-mix(in srgb, var(--sc-accent,#ff5500) 70%, transparent); }
-      #hoq-discord .hoq-lb-link { color: #a9a9b2; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
-      #hoq-discord .hoq-lb-link:hover { color: #fff; }
+      #hoq-discord .hoq-lb-link, #hoq-discord .hoq-lb-prof { color: #c9c9d2 !important; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+      #hoq-discord .hoq-lb-link:hover, #hoq-discord .hoq-lb-prof:hover { color: #fff !important; }
       #hoq-discord .hoq-love-box { margin-top: 10px; }
       #hoq-discord .hoq-lf-btn.is-off { background: rgba(255,255,255,0.08); color: #d8d8db;
         border: 1px solid rgba(255,255,255,0.12); }
@@ -6343,6 +6372,10 @@ function ensureDiscordPanel() {
             <div class="hoq-lb-form">
               <input type="password" class="hoq-lb-token" placeholder="Paste your user token" autocomplete="off" spellcheck="false" aria-label="ListenBrainz user token">
               <a href="#" class="hoq-lb-link">Where's my token?</a>
+            </div>
+            <div class="hoq-lb-fix" hidden>
+              <button type="button" class="hoq-lb-again">Check again</button>
+              <a href="#" class="hoq-lb-prof">Open my MetaBrainz profile</a>
             </div>
           </div>
           <button class="hoq-lf-btn hoq-lb-btn">Connect</button>
@@ -6716,6 +6749,8 @@ function ensureDiscordPanel() {
     lbBtn.addEventListener('click', lbGo);
     lbTok.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lbGo(); } });
     p.querySelector('.hoq-lb-link').addEventListener('click', (e) => { e.preventDefault(); scPost('open:https://listenbrainz.org/settings/'); });
+    p.querySelector('.hoq-lb-again').addEventListener('click', (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = 'Checking…'; scPost('lb:retry'); });
+    p.querySelector('.hoq-lb-prof').addEventListener('click', (e) => { e.preventDefault(); scPost('open:https://metabrainz.org/profile'); });
     scPost('lb:status');
   }
 
@@ -6824,6 +6859,7 @@ const hoqWaiting = (n) => (n === 1 ? '1 play' : n + ' plays');
 // Last.fm refused the saved sign-in (access removed): the plays wait for a reconnect.
 window.__hoqLastfm = function (connected, user, info) {
   _love.lf = !!connected && !(info && info.dead);   // for Love what you like (Settings may never open)
+  if (connected) hoqScrobTell('lf', info && info.dead ? 'dead' : '', 'Last.fm needs you to reconnect', 'It stopped taking your plays. Reconnect in Social → Settings → Scrobbling.');
   const card = document.querySelector('#hoq-discord .hoq-lf:not(.hoq-lb)');
   if (!card) return;
   const btn = card.querySelector('.hoq-lf-btn');
@@ -6854,24 +6890,51 @@ window.__hoqLastfm = function (connected, user, info) {
   }
 };
 
-// ListenBrainz state from the host: { connected, user, queued, dead, busy, note }.
+// A scrobbling account that stopped taking plays says so once (and again after 3 days),
+// not only in Settings: one sat refused for 10 days with 859 plays waiting, unseen.
+// Forgotten as soon as it works again.
+function hoqScrobTell(who, why, title, text) {
+  try {
+    const all = hoqJsonLs('hoqScrobTold', {}), t = all[who];
+    if (!why) { if (t) { delete all[who]; localStorage.setItem('hoqScrobTold', JSON.stringify(all)); } return; }
+    if (t && t.why === why && Date.now() - t.at < 3 * 86400000) return;
+    all[who] = { why, at: Date.now() };
+    localStorage.setItem('hoqScrobTold', JSON.stringify(all));
+    hoqSay(title, text);
+  } catch (e) {}
+}
+
+// ListenBrainz state from the host: { connected, user, queued, dead, held, busy, note }.
+// held: the token is fine, but the account can't take plays ('email': no verified
+// email, 'paused'). The host keeps looking, and sends everything once it can.
 window.__hoqLb = function (s) {
-  _love.lb = !!(s && s.connected && !s.dead);
+  _love.lb = !!(s && s.connected && !s.dead && !s.held);
+  if (s && s.connected && !s.busy) {
+    const n = +s.queued > 0 ? hoqWaiting(+s.queued) + (+s.queued === 1 ? ' is' : ' are') + ' kept here. ' : '';
+    hoqScrobTell('lb', s.held || (s.dead ? 'token' : ''), 'ListenBrainz isn’t taking your plays',
+      n + (s.held === 'email' ? 'Verify your email at metabrainz.org/profile and they’ll be sent.' : s.held === 'paused' ? 'It says your account is paused.' : 'It needs a new token: Social → Settings → Scrobbling.'));
+  }
   const card = document.querySelector('#hoq-discord .hoq-lb');
   if (!card || !s || typeof s !== 'object') return;
   const btn = card.querySelector('.hoq-lb-btn'), state = card.querySelector('.hoq-lb-state');
   const sub = card.querySelector('.hoq-lb-sub'), form = card.querySelector('.hoq-lb-form');
   const q = +s.queued > 0 ? +s.queued : 0, user = String(s.user || '');
-  const on = !!s.connected && !s.dead;
+  const on = !!s.connected && !s.dead, held = on ? String(s.held || '') : '';
+  const fix = card.querySelector('.hoq-lb-fix'), again = card.querySelector('.hoq-lb-again');
+  if (fix) { fix.hidden = !held; again.disabled = !!s.busy; again.textContent = s.busy ? 'Checking…' : 'Check again'; card.querySelector('.hoq-lb-prof').hidden = held !== 'email'; }
   btn.disabled = !!s.busy;
   btn.dataset.connected = on ? '1' : '0';
-  btn.textContent = s.busy ? 'Checking…' : on ? 'Disconnect' : 'Connect';
+  btn.textContent = on ? 'Disconnect' : s.busy ? 'Checking…' : 'Connect';
   btn.classList.toggle('is-off', on);
   form.hidden = on;
-  state.classList.toggle('is-warn', !!(s.connected && s.dead));
+  state.classList.toggle('is-warn', !!(s.connected && s.dead) || !!held);
   if (s.connected && s.dead) {
     state.textContent = 'ListenBrainz needs a new token';
     sub.textContent = 'It stopped taking your token' + (user ? ' for ' + user : '') + '. Paste a fresh one. ' + (q ? hoqWaiting(q) + ' will go once it works.' : '');
+  } else if (held) {
+    state.textContent = held === 'email' ? 'ListenBrainz: verify your email' : 'ListenBrainz: your account is paused';
+    sub.textContent = (held === 'email' ? 'You’re connected' + (user ? ' as ' + user : '') + ', but ListenBrainz won’t take plays until the account has a verified email. ' : 'ListenBrainz says the account' + (user ? ' ' + user : '') + ' is paused and isn’t taking plays. ') +
+      (q ? hoqWaiting(q) + (q === 1 ? ' is' : ' are') + ' kept here and will be sent once it does.' : 'New plays are kept here until it does.');
   } else if (on) {
     state.textContent = 'ListenBrainz: connected' + (user ? ' as ' + user : '');
     sub.textContent = q ? hoqWaiting(q) + ' waiting to send. They go as soon as ListenBrainz answers.' : 'Everything you play is sent to ListenBrainz.';
@@ -9433,6 +9496,37 @@ const hoqScPlaylistModel = () => hoqScFind('playlist', (ex) => {
   for (let p = ex.prototype, i = 0; p && i < 6; p = Object.getPrototypeOf(p), i++) for (const k in has) if (Object.prototype.hasOwnProperty.call(p, k)) has[k] = 1;
   return has.prepareSounds && has.saveFormat && has.getQueueMetadataAt && !has.isStation;
 });
+
+// ---- Old songs' audio, let go (desktop) ----
+// SoundCloud frees a song's player only once nothing points at the song any more, and
+// everything in the queue is pointed at. So each song played kept its audio (up to
+// 100 MB of it) and a timer going every second until a restart: after a night of
+// playing the page was at 2 GB and most of a CPU core, and it ran out of memory (Dec
+// 23). disposePlayer is SoundCloud's own clean-up; the song gets a new player if it's
+// played again. The last two songs stay ready. A song left part-way keeps its player,
+// and so its place, for the 8 newest of those.
+const _oldSongs = [];   // songs that were on, oldest first
+function hoqFreeOldSongs() {
+  const pm = hoqScPlayer(), cur = pm && pm.getCurrentSound();
+  if (!cur) return;
+  if (_oldSongs[_oldSongs.length - 1] !== cur) {
+    const i = _oldSongs.indexOf(cur);
+    if (i >= 0) _oldSongs.splice(i, 1);
+    _oldSongs.push(cur);
+  }
+  let partway = 0;
+  for (let i = _oldSongs.length - 3; i >= 0; i--) {
+    const s = _oldSongs[i], pl = s.player;
+    try {
+      if (pl && typeof s.disposePlayer === 'function') {
+        if (s._preloadingCounter > 0 || pl.isPlaying()) continue;   // coming up next, or fading out
+        if (pl.getPosition() > 0 && ++partway <= 8) continue;
+        s.disposePlayer();
+      }
+    } catch (e) {}
+    _oldSongs.splice(i, 1);
+  }
+}
 
 // Friends' likes plays like Likes: the song you press plays right here, and the
 // rest of the list follows. The list is handed to SoundCloud's player as a playlist
@@ -13301,7 +13395,9 @@ function setupProfileExtras() {
     const old = document.getElementById('hoq-pf-res'); if (old) old.remove();   // one per toolbar (fresh handlers)
     const res = document.createElement('div'); res.id = 'hoq-pf-res'; res.className = 'hoq-pf-res'; document.body.appendChild(res);
     const place = () => { const r = inp.closest('.hoq-pf-find').getBoundingClientRect(); res.style.top = (r.bottom + 8) + 'px'; res.style.left = Math.max(8, Math.min(r.right - 380, window.innerWidth - 388)) + 'px'; };
-    window.addEventListener('scroll', () => { if (res.isConnected && res.classList.contains('show')) place(); }, { passive: true });
+    // gone with its toolbar: left on, each one kept a whole profile header in memory
+    const onScroll = () => { if (!res.isConnected || !inp.isConnected) return window.removeEventListener('scroll', onScroll); if (res.classList.contains('show')) place(); };
+    window.addEventListener('scroll', onScroll, { passive: true });
     let sel = 0, hits = [];
     const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const mark = (t, q) => { const i = t.toLowerCase().indexOf(q); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length)); };
@@ -14484,6 +14580,7 @@ function hoqExtrasStart() {
   document.addEventListener('click', (e) => {
     if (e.target && e.target.closest && e.target.closest('.sc-button-like')) { setTimeout(hoqLoveCheck, 3000); setTimeout(hoqLoveCheck, 12000); }
   }, true);
+  setInterval(() => { try { hoqFreeOldSongs(); } catch (e) {} }, 5000);
   setInterval(() => { try { hoqCommentsTick(); } catch (e) {} }, 500);
   setInterval(() => { try { hoqMixTick(); } catch (e) {} }, 1000);
   setInterval(() => { try { hoqLyricsTick(); } catch (e) {} }, 250);
