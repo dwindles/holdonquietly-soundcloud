@@ -878,6 +878,20 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   page was at 2 GB and ran out of memory. `hoqFreeOldSongs` calls SoundCloud's own
   `disposePlayer()` on songs that are over (the last two, songs coming up, and the 8
   newest left part-way are kept).
+- **A copy-protected song (most label music) needs a key, and SoundCloud waits for it
+  for ever.** Its player retries a failed licence request but sets no time limit, so one
+  that hangs leaves the song at 0:00 "playing", and every protected song after it (the
+  audio element stays locked until that request ends). `preload.js` caps requests to
+  `license.media-streaming.*` at 10 s, and the player's own retry does the rest.
+  `hoqStuckTick` is the net under it: 20 s with nothing moving or arriving = a new
+  player, 20 s more = the next song, 3 skips in a row = stay and try once a minute.
+  The app's log says `playback: stuck song, …`. To test, hold those requests over CDP
+  (`Fetch.enable`).
+- **A song page can show its old button first.** SoundCloud's newer song page comes back
+  with "Pause" from the last time it played. `hoqPfAutoPlay` only believes it when that
+  song is the one in the bar.
+- **SoundCloud's 5-second wait:** after Play on a song page, the next song page often opens
+  only after 5 s. It does that without our script too.
 - **A single-file exe loads some of its own files late.** They're unpacked in the temp
   folder; if Windows cleans that up while the app runs, closing it crashes
   (`vcruntime140_cor3.dll`). `HoldNativeFiles` loads them at the start, which locks them.

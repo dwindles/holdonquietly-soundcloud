@@ -2250,6 +2250,7 @@ partial class Program
         if (m == "rpcclear") { DiscordRpc.Clear(); return; }
         // tests only (a test copy never connects to Discord): a frame as if Discord sent it
         if (IsTestCopy && m != null && m.StartsWith("rpctest:frame:")) { DiscordRpc.TestFrame(m.Substring(14)); return; }
+        if (m != null && m.StartsWith("stuck:")) { Log("playback: stuck song, " + (m.Length > 60 ? m.Substring(6, 54) : m.Substring(6))); return; }
         if (m == "lastfm:connect") { _ = LastFm.Connect(); return; }
         if (m == "lastfm:disconnect") { LastFm.Disconnect(); return; }
         if (m == "lastfm:status") { LastFm.Status(); return; }

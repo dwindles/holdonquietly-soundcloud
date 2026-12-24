@@ -506,6 +506,23 @@ function scPost(cmd) {
   } catch (e) {}
 })();
 
+// --- Copy-protected songs: a time limit on asking for their key ---------------
+// SoundCloud's player asks again when its licence server fails, but sets no time limit:
+// one answer that never came left the song at 0:00 "playing" for ever, and every protected
+// song after it too (the audio element stays locked until that request ends).
+(() => {
+  try {
+    const X = XMLHttpRequest.prototype, open = X.open;
+    if (X.__hoqLic) return;
+    X.__hoqLic = true;
+    X.open = function (method, url) {
+      const r = open.apply(this, arguments);
+      try { if (/^https:\/\/license\.media-streaming\./.test(String(url)) && !this.timeout) this.timeout = 10000; } catch (e) {}
+      return r;
+    };
+  } catch (e) {}
+})();
+
 // --- Audio tap for the visualizer / ambient nebula ---------------------------
 // SoundCloud plays through Web Audio and makes exactly ONE MediaElementSource on
 // its audio element (a same-origin blob: with crossOrigin=anonymous, so it is
@@ -9717,6 +9734,42 @@ function hoqFreeOldSongs() {
   }
 }
 
+// ---- A song that never starts, or stops arriving (desktop) ----
+// SoundCloud waits for ever on a song that doesn't come: the bar said "playing" at 0:00
+// and the music was over (Dec 23: for three hours, on a copy-protected song; its key has
+// a time limit now, near the top). For whatever else hangs: after 20 s with nothing moving
+// and nothing arriving, the song gets a new player, which asks again; 20 s more and the
+// next song plays. After 3 skips in a row it's SoundCloud or the connection, not the songs: it
+// stays on that one and tries once a minute. In someone else's jam it never skips.
+let _stuck = { s: null, skips: 0 };
+function hoqStuckTick() {
+  const pm = hoqScPlayer(), s = pm && pm.getCurrentSound(), pl = s && s.player;
+  if (_stuck.s !== s) _stuck = { s, n: 0, pos: -1, high: 0, bar: -1, got: -1, clock: -1, tries: 0, skips: _stuck.skips };
+  const k = _stuck, bar = hoqScProgress(), el = window.__hoqMediaEl, ac = window.__hoqSCAC;
+  if (!pl || _yt || bar.paused || navigator.onLine === false) { k.n = 0; return; }
+  const pos = pl.getPosition(), got = el && el.buffered.length ? el.buffered.end(el.buffered.length - 1) : 0, clock = ac ? ac.currentTime : 0;
+  // (a clock that stands still is the output device: the watchdog up top has that one)
+  const same = pos === k.pos && bar.pos === k.bar && got === k.got && !(ac && clock === k.clock);
+  if (pos > k.high + 500 && k.pos >= 0) { k.high = pos; k.tries = k.skips = 0; }
+  k.pos = pos; k.bar = bar.pos; k.got = got; k.clock = clock;
+  k.n = same ? k.n + 1 : 0;
+  if (k.n < (k.skips < 3 ? 4 : 12)) return;
+  k.n = 0;
+  const jam = hoqJamSess(), title = cleanNP(s.get('title') || '');
+  if (k.tries && k.skips < 3 && !(jam && !jam.host) && pm.hasNextSound()) {
+    k.skips++;
+    scPost('stuck:skipped');
+    hoqSay('Skipped a song', (title || 'It') + ' wouldn’t load from SoundCloud.');
+    pm.playNext();
+    return;
+  }
+  k.tries++; k.high = Math.max(k.high, pos);
+  scPost('stuck:trying again at ' + Math.round(pos / 1000) + ' s');
+  s.disposePlayer();
+  pm.playCurrent();
+  if (pos > 1500) s.seek(pos);
+}
+
 // Friends' likes plays like Likes: the song you press plays right here, and the
 // rest of the list follows. The list is handed to SoundCloud's player as a playlist
 // that exists only in this page (never saved to the account), with fresh track
@@ -12352,6 +12405,10 @@ function hoqPfAutoPlay() {
   const w = hero ? null : hoqWebiHeroPlay(job.path);
   const b = hero || (w && w.el);
   if (!b) return;
+  // A song page you've been on before comes back with its old button for a second: "Pause",
+  // from when it was playing. Taken as already playing, the song never started.
+  const on = b.classList.contains('sc-button-pause') || /^pause/i.test(b.getAttribute('aria-label') || '');
+  if (on && !hoqSamePath(hoqGoPath(), job.path)) return;
   sessionStorage.removeItem('hoqPfAuto');
   // A Go+ song SoundCloud won't play here: from YouTube, as a press on it would
   // (it starts at __hoqWantPos, so listen along and jams land in the right place).
@@ -12363,7 +12420,7 @@ function hoqPfAutoPlay() {
     }
     return;
   }
-  if (!b.classList.contains('sc-button-pause') && !/^pause/i.test(b.getAttribute('aria-label') || '')) b.click();
+  if (!on) b.click();
   if (job.seek > 0) {
     // once this track is actually playing, jump to the position (listen along)
     const want = job.seek + 1, t0 = Date.now();
@@ -14770,6 +14827,7 @@ function hoqExtrasStart() {
     if (e.target && e.target.closest && e.target.closest('.sc-button-like')) { setTimeout(hoqLoveCheck, 3000); setTimeout(hoqLoveCheck, 12000); }
   }, true);
   setInterval(() => { try { hoqFreeOldSongs(); } catch (e) {} }, 5000);
+  setInterval(() => { try { hoqStuckTick(); } catch (e) {} }, 5000);
   setInterval(() => { try { hoqCommentsTick(); } catch (e) {} }, 500);
   setInterval(() => { try { hoqMixTick(); } catch (e) {} }, 1000);
   setInterval(() => { try { hoqLyricsTick(); } catch (e) {} }, 250);
