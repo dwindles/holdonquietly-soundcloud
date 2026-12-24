@@ -5458,6 +5458,13 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'v1.6.55', title: 'v1.6.55: ListenBrainz fixed, and a lighter app', when: 'Dec 23, 2026', items: [
+    ['fix', 'pc', 'ListenBrainz no longer stops after one song. If your account there can’t take plays yet (its email isn’t verified, or it’s paused), the app says so, keeps your plays, and sends them all once it can.'],
+    ['fix', 'pc', 'Memory no longer grows with every song you play. After a long night it could reach 2 GB and reload the page.'],
+    ['fix', '', 'Less work for your computer or phone: effects that are switched off no longer keep running unseen. On our test PC, playing a song takes about 40% less CPU.'],
+    ['fix', 'pc', 'Closing the app for an update could crash it. It closes cleanly now.'],
+    ['fix', 'pc', 'Songs named with a single emoji show on Discord.'],
+  ] },
   { id: 'v1.6.54', title: 'v1.6.54: your phone as a remote, and more from your likes', when: 'Dec 21, 2026', items: [
     ['new', '', 'Phone remote: play, pause, skip, seek and set the volume on your PC from the phone site (Social → Your PC). Switch it on in the PC app under Settings → Phone. Both need the same SoundCloud account.'],
     ['new', 'pc', 'Forgotten, on your Likes page: shuffles your likes with the songs you haven’t played in months first.'],
