@@ -139,6 +139,7 @@ partial class Program
             try { ShortcutHelper.EnsureShortcut("holdonquietly.desktop.app", "holdonquietly SoundCloud", System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName); } catch { }
 
         var app = new Application();
+        CatchErrors(app);
         win = new Window
         {
             Title = AppTitle,
@@ -194,7 +195,11 @@ partial class Program
 
         wv = new WebView2();
         win.Content = wv;
-        win.Loaded += async (s, e) => await Init();
+        win.Loaded += async (s, e) =>
+        {
+            try { await Init(); started = true; }
+            catch (Exception ex) { StartFailed(ex); }
+        };
         win.SizeChanged += (s, e) => FitZoom();
         ThumbBar.Init(win);   // previous / play / next on the taskbar thumbnail
 
@@ -467,7 +472,7 @@ partial class Program
         // hover). We deliberately DON'T enable the Win overlay scrollbar here — its
         // msOverlayScrollbarWinStyle drew the ugly up/down arrow buttons.
         env = await CoreWebView2Environment.CreateAsync(null, userData, opts);
-        await wv.EnsureCoreWebView2Async(env);
+        await StartBrowser();
         FitZoom();
         var core = wv.CoreWebView2;
         WatchBrowser(core);
@@ -2249,6 +2254,7 @@ partial class Program
         if (m == "feed:get") { _ = PushFeed(); return; }
         if (m == "rpcclear") { DiscordRpc.Clear(); return; }
         // tests only (a test copy never connects to Discord): a frame as if Discord sent it
+        if (IsTestCopy && m == "errtest") throw new InvalidOperationException("errtest");   // CatchErrors, WinShell.cs
         if (IsTestCopy && m != null && m.StartsWith("rpctest:frame:")) { DiscordRpc.TestFrame(m.Substring(14)); return; }
         if (m != null && m.StartsWith("stuck:")) { Log("playback: stuck song, " + (m.Length > 60 ? m.Substring(6, 54) : m.Substring(6))); return; }
         if (m == "lastfm:connect") { _ = LastFm.Connect(); return; }

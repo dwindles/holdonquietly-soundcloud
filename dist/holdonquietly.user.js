@@ -12412,6 +12412,38 @@ function hoqWebiHeroPlay(path) {
   }
   return null;
 }
+// SoundCloud's newer song page brings a page you've been on before back the way you left it.
+// One that was playing then still says "Pause", and pressing that does nothing; or it takes
+// its own song for the one that's on, and Play resumes the other song instead. The page around
+// it knows better, so it's told again whenever a song page comes up, in the same two messages
+// SoundCloud sends. A song SoundCloud told it about is repeated as it was (`source` says
+// which playlist it's from).
+const _frameTold = new WeakMap();   // frame's window -> the last track SoundCloud told it about
+function hoqFrameTell(win) {
+  let path = '';
+  try { path = win.location.pathname; } catch (e) { return; }
+  const pm = hoqScPlayer(), c = pm && pm.getCurrentSound();
+  if (!c || !c.id || _yt || !/^\/n\/[^/]+\/[^/]+\/?$/.test(path)) return;
+  const urn = 'soundcloud:tracks:' + c.id, was = _frameTold.get(win), u = c.get('user') || {}, on = !!document.querySelector('.playControls__play.playing');
+  win.postMessage(was && was.track.urn === urn ? was : { kind: 'set-current-track', source: null, track: {
+    urn, fullDuration: c.get('full_duration') || c.get('duration'), permalinkUrl: c.get('permalink_url'), title: c.get('title'),
+    artworkUrl: c.get('artwork_url') || null, user: { username: u.username, permalinkUrl: u.permalink_url } } }, location.origin);
+  win.postMessage({ kind: 'sync-playback-state', playbackState: { isPlayable: true, isLoading: false, isPlaying: on, isActuallyPlaying: on,
+    playbackPosition: c.player ? c.player.getPosition() : 0, isMuted: false, volume: 1, lastUpdate: Date.now() } }, location.origin);
+}
+function hoqFrameWatch() {
+  window.addEventListener('message', (e) => {
+    const d = e.data, w = e.source;
+    if (!d || d.kind !== 'route-change' || e.origin !== location.origin || !w || w === window) return;
+    try {
+      if (!w.__hoqTold) {
+        w.__hoqTold = true;
+        w.addEventListener('message', (m) => { const t = m.data; if (t && t.kind === 'set-current-track' && t.track && t.track.urn) _frameTold.set(w, t); });
+      }
+    } catch (x) { return; }
+    for (const ms of [0, 300, 1000]) setTimeout(() => { try { hoqFrameTell(w); } catch (x) {} }, ms);
+  });
+}
 function hoqPfAutoPlay() {
   let job = null; try { job = JSON.parse(sessionStorage.getItem('hoqPfAuto')); } catch (e) {}
   if (!job) return;
@@ -12421,10 +12453,21 @@ function hoqPfAutoPlay() {
   const w = hero ? null : hoqWebiHeroPlay(job.path);
   const b = hero || (w && w.el);
   if (!b) return;
-  // A song page you've been on before comes back with its old button for a second: "Pause",
-  // from when it was playing. Taken as already playing, the song never started.
   const on = b.classList.contains('sc-button-pause') || /^pause/i.test(b.getAttribute('aria-label') || '');
-  if (on && !hoqSamePath(hoqGoPath(), job.path)) return;
+  const itsOn = hoqSamePath(hoqGoPath(), job.path) && !!document.querySelector('.playControls__play.playing');
+  if (!(w && w.kind === 'go')) {
+    if (!itsOn) {
+      if (Date.now() - (job.pressed || 0) < 1500) return;   // give it a moment
+      // the page's button can be wrong (hoqFrameTell): put it right, then press
+      if (on && w) { hoqFrameTell(w.el.ownerDocument.defaultView); return; }
+      if ((job.tries || 0) >= 3) { sessionStorage.removeItem('hoqPfAuto'); return; }
+      if (job.tries && w) hoqFrameTell(w.el.ownerDocument.defaultView);
+      job.tries = (job.tries || 0) + 1; job.pressed = Date.now();
+      try { sessionStorage.setItem('hoqPfAuto', JSON.stringify(job)); } catch (e) {}
+      if (!on) b.click();
+      return;
+    }
+  }
   sessionStorage.removeItem('hoqPfAuto');
   // A Go+ song SoundCloud won't play here: from YouTube, as a press on it would
   // (it starts at __hoqWantPos, so listen along and jams land in the right place).
@@ -12436,15 +12479,16 @@ function hoqPfAutoPlay() {
     }
     return;
   }
-  if (!on) b.click();
   if (job.seek > 0) {
     // once this track is actually playing, jump to the position (listen along)
-    const want = job.seek + 1, t0 = Date.now();
+    // (counted from when it was asked for: the page can take 5 s to open, and that
+    // was how far behind the host a jam guest started)
+    const t0 = Date.now(), want = () => job.seek + (Date.now() - job.t) / 1000 + 0.3;
     const iv = setInterval(() => {
       const el = window.__hoqMediaEl;
       if (Date.now() - t0 > 20000) { clearInterval(iv); return; }
-      if (el && !el.paused && el.currentTime > 4 && el.readyState >= 3 && isFinite(el.duration) && want < el.duration - 3) {
-        clearInterval(iv); hoqSeek(want + (Date.now() - t0) / 1000);
+      if (el && !el.paused && el.currentTime > 4 && el.readyState >= 3 && isFinite(el.duration) && want() < el.duration - 3) {
+        clearInterval(iv); hoqSeek(want());
       }
     }, 250);
   }
@@ -14946,6 +14990,7 @@ function boot() {
   if (hoqHasHost()) setTimeout(() => { const s = hoqJamSess(); if (s) scPost('jam:watch:' + JSON.stringify(hoqJamAuth(s))); }, 1400);
   setInterval(() => { try { hoqJamTick(); } catch (e) {} }, 1000);
   // a song that was being opened when the page reloaded: keep pressing for it
+  hoqFrameWatch();
   try { if (sessionStorage.getItem('hoqPfAuto')) hoqPfAutoWatch(); } catch (e) {}
   setInterval(() => { try { hoqSearchTick(); } catch (e) {} }, 700);   // Best match / Lyrics in search
   setInterval(() => { try { hoqGoTick(); } catch (e) {} }, 500);       // Go+ songs from YouTube

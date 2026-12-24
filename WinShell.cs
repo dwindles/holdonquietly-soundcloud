@@ -605,6 +605,63 @@ partial class Program
         Recover("no answer after sleep");
     }
 
+    // ---- nothing closes the app without a word ----
+    static bool started;   // Init got through
+    static int errCount;
+    static long errSince;
+    // An error nobody caught (a message from the page, a timer) closed the whole app, and the
+    // log didn't say why. Now it's logged and the app stays, unless they keep coming.
+    static void CatchErrors(Application app)
+    {
+        app.DispatcherUnhandledException += (s, e) =>
+        {
+            Log("error, not caught: " + e.Exception);
+            if (!started) return;
+            long t = Environment.TickCount64;
+            if (t - errSince > 60000) { errSince = t; errCount = 0; }
+            if (++errCount <= 5) e.Handled = true;
+        };
+        AppDomain.CurrentDomain.UnhandledException += (s, e) => Log("closing on an error: " + e.ExceptionObject);
+    }
+    // The browser of the copy before this one can take a moment to go. While it's there and was
+    // started with other arguments (an update can change them), a new one is refused
+    // (0x8007139F), and the app closed at once without a word (Dec 6). So: wait for it.
+    static async Task StartBrowser()
+    {
+        long t0 = Environment.TickCount64;
+        for (int n = 1; ; n++)
+        {
+            try
+            {
+                await wv.EnsureCoreWebView2Async(env);
+                if (n > 1) Log("browser: started after " + (Environment.TickCount64 - t0) + " ms, try " + n);
+                return;
+            }
+            catch (Exception ex) when (ex is not WebView2RuntimeNotFoundException && Environment.TickCount64 - t0 < 20000)
+            {
+                if (n == 1) Log("browser: can't start yet (0x" + ex.HResult.ToString("X8") + "), trying again");
+                await Task.Delay(500);
+            }
+        }
+    }
+    static void StartFailed(Exception ex)
+    {
+        Log("start failed: " + ex);
+        bool missing = ex is WebView2RuntimeNotFoundException;
+        string say = missing
+            ? "holdonquietly needs Microsoft Edge WebView2, and this PC doesn't have it. Press OK to open Microsoft's download page, install the Evergreen version, then open holdonquietly again."
+            : "holdonquietly couldn't start its browser. Restart your PC and open it again.\n\n(" + ex.GetType().Name + " 0x" + ex.HResult.ToString("X8") + ")";
+        if (IsTestCopy) Log("would say: " + say);
+        else
+        {
+            MessageBox.Show(say, AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (missing) OpenInBrowser("https://developer.microsoft.com/microsoft-edge/webview2/");
+        }
+        realQuit = true;
+        try { tray.Visible = false; tray.Dispose(); } catch { }
+        Environment.Exit(1);
+    }
+
     // ---- the browser inside crashed ----
     static bool closing;             // tools/test-copy.js is closing this test copy's browser
     static WinSong recover;          // the song to carry on with once the page is up again

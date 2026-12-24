@@ -887,6 +887,15 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   player, 20 s more = the next song, 3 skips in a row = stay and try once a minute.
   The app's log says `playback: stuck song, …`. To test, hold those requests over CDP
   (`Fetch.enable`).
+- **The app used to vanish at startup, with nothing in its log** when the last run's
+  browser was still there and had been started with other arguments (0x8007139F; an update
+  that changes `MediaArgs` does that). `StartBrowser` tries for 20 s, then `StartFailed`
+  says why. To test: a second copy on the same `HOQ_DATADIR` with other
+  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` and `--restarted=1999999996`.
+- **An error nobody catches closes a WPF app.** `CatchErrors` logs it and carries on, five
+  a minute at most. Look for `error, not caught` in the log (a test copy: send `errtest`).
+- **SoundCloud asks signed-out visitors to sign in before a song plays** (Dec 23), so a
+  signed-out headless browser can check pages and layout, not playback.
 - **Reading pixels back from a canvas waits for the graphics card.** The cover's colours
   froze the page 0.3 s at every new song, 2 s at worst. A canvas that's read needs
   `getContext('2d', { willReadFrequently: true })`.
@@ -897,9 +906,11 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   `{"toString":1,"valueOf":1}`, and `null` is valid JSON. An error nobody catches in a
   request ends the whole server, with the jams and sign-ins it holds in memory. Both
   servers catch it around every message body; keep new routes inside `readBody`.
-- **A song page can show its old button first.** SoundCloud's newer song page comes back
-  with "Pause" from the last time it played. `hoqPfAutoPlay` only believes it when that
-  song is the one in the bar.
+- **A song page you've been on before can be wrong about what's playing** (SoundCloud's
+  bug, with or without us). It comes back as you left it: "Pause" that does nothing, or Play that
+  resumes the other song. `hoqFrameTell` repeats SoundCloud's own two messages to it
+  (`set-current-track`, `sync-playback-state`) whenever a song page comes up, and
+  `hoqPfAutoPlay` checks that the song came on and presses again if not, 3 times at most.
 - **SoundCloud's 5-second wait:** after Play on a song page, the next song page often opens
   only after 5 s. It does that without our script too.
 - **A single-file exe loads some of its own files late.** They're unpacked in the temp
