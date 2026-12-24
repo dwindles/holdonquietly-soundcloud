@@ -887,6 +887,16 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   player, 20 s more = the next song, 3 skips in a row = stay and try once a minute.
   The app's log says `playback: stuck song, …`. To test, hold those requests over CDP
   (`Fetch.enable`).
+- **Reading pixels back from a canvas waits for the graphics card.** The cover's colours
+  froze the page 0.3 s at every new song, 2 s at worst. A canvas that's read needs
+  `getContext('2d', { willReadFrequently: true })`.
+- **Skipping fast leaves songs behind.** `hoqFreeOldSongs` runs every 5 s, so it has to be
+  told of each song by the player's `change:currentSound`; by looking alone it missed
+  every song skipped in between, and their audio stayed (48 of 50).
+- **The servers get messages from anyone.** `String(v)` and `+v` throw on
+  `{"toString":1,"valueOf":1}`, and `null` is valid JSON. An error nobody catches in a
+  request ends the whole server, with the jams and sign-ins it holds in memory. Both
+  servers catch it around every message body; keep new routes inside `readBody`.
 - **A song page can show its old button first.** SoundCloud's newer song page comes back
   with "Pause" from the last time it played. `hoqPfAutoPlay` only believes it when that
   song is the one in the bar.

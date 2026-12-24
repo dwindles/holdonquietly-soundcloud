@@ -19,7 +19,7 @@ const scProfile = (v, n) => { const t = url(v, n || 300); return /^https:\/\/(ww
 // Cover art shown to everyone: SoundCloud's image servers only. Any https image let
 // whoever posted it learn the address of everyone whose app (or invite page) showed it.
 const scImg = (v) => { const t = url(v, 400); return /^https:\/\/[a-z0-9-]+\.sndcdn\.com\//i.test(t) ? t : ''; };
-const num = (v, lo, hi, d) => { const n = +v; return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+const num = (v, lo, hi, d) => { const n = typeof v === 'object' ? NaN : +v; return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
 const FEED_FILE = path.join(__dirname, 'feed.json');
 const FEED_MAX = 100;
@@ -39,7 +39,9 @@ function cors(res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 }
-const s = (v, n) => String(v == null ? '' : v).slice(0, n);
+// Text from a stranger's message. Never an object: one that can't be turned into text
+// ({"toString":1}) throws, and that took the whole server down, with every jam on it.
+const s = (v, n) => (v == null || typeof v === 'object' ? '' : String(v)).slice(0, n);
 // Links and images in the feed come from strangers: only plain https URLs get
 // through (a javascript: or data: URL would run or hide things in every reader).
 const url = (v, n) => { const t = s(v, n).trim(); return /^https:\/\/[^\s"'<>\\]+$/i.test(t) ? t : ''; };
@@ -81,7 +83,14 @@ setInterval(sweepPresences, 60 * 1000).unref();
 function readBody(req, max, cb) {
   let body = '', dead = false;
   req.on('data', (c) => { body += c; if (body.length > max && !dead) { dead = true; req.destroy(); } });
-  req.on('end', () => { if (!dead) cb(body); });
+  // whatever a message sets off, only that request fails, never the server
+  req.on('end', () => {
+    if (dead) return;
+    try { cb(body); } catch (e) {
+      console.error('bad message on ' + String(req.url).split('?')[0].slice(0, 40) + ': ' + (e && e.message));
+      try { if (!req.answer.headersSent) req.answer.writeHead(400); req.answer.end(); } catch (x) {}
+    }
+  });
 }
 
 function send(res, code, obj) {
@@ -293,7 +302,7 @@ function jamRoute(req, res, ip) {
       return send(res, 200, jamView(j));
     }
     if (op === 'remove') {
-      const i = j.queue.findIndex((q) => q.qid === +d.qid);
+      const i = j.queue.findIndex((q) => q.qid === num(d.qid, 0, 1e9, -1));
       if (i >= 0) {
         if (!isHost && j.queue[i].byId !== c.id) return send(res, 403, { error: 'not yours' });
         j.queue.splice(i, 1);
@@ -307,7 +316,7 @@ function jamRoute(req, res, ip) {
       if (!isHost) return send(res, 403, { error: 'host only' });
       let moved = false;
       if (d.qid != null) {
-        const i = j.queue.findIndex((q) => q.qid === +d.qid);
+        const i = j.queue.findIndex((q) => q.qid === num(d.qid, 0, 1e9, -1));
         if (i >= 0) { j.queue.splice(i, 1); moved = true; }   // the host started this queued song
       }
       const t = jamTrack(d.now), at = Date.now();
@@ -384,6 +393,7 @@ function jamRoute(req, res, ip) {
 
 const server = http.createServer((req, res) => {
   cors(res);
+  req.answer = res;   // for readBody
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   if (req.url.startsWith('/jam/')) return jamRoute(req, res, clientIp(req));
 

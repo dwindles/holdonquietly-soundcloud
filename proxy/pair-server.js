@@ -29,6 +29,7 @@ const MAX_PENDING = 50;
 // Same rule the page applies: RFC 6265 cookie-octet (printable ASCII minus
 // space, " , ; and \). sc_session is URL-encoded JSON, so it has { } % :.
 const SAFE = /^[!#-+\--:<-\[\]-~]{8,1024}$/;
+const safeText = (v) => typeof v === 'string' && SAFE.test(v);
 const ID = /^\/__hoq\/pair\/([A-Za-z0-9_-]{16,64})$/;
 
 const pending = new Map();   // id -> { o, s, exp }
@@ -68,7 +69,16 @@ fetch(location.pathname, { method: 'POST' })
 function readBody(req, cb) {
   let body = '';
   req.on('data', (c) => { body += c; if (body.length > 4096) req.destroy(); });
-  req.on('end', () => cb(body));
+  req.on('end', () => guard(req.answer, () => cb(body)));
+}
+// Whatever a message sets off, only that request fails. An error nobody caught took the
+// whole server down (a body of just "null" did it), and with it the links waiting to be
+// opened and every sign-in kept for phones to renew from.
+async function guard(res, work) {
+  try { await work(); } catch (e) {
+    console.error('bad message: ' + (e && e.message));
+    try { if (!res.headersSent) send(res, 400, '{"error":"bad message"}'); else res.end(); } catch (x) {}
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -247,6 +257,7 @@ function slot(uid) {
 // The phone sees everything through the proxy's hostnames. Discord needs the
 // real ones: soundcloud.com links, and artwork from SoundCloud's CDN.
 function cleanTrack(d, proxyHost) {
+  if (!d || typeof d !== 'object') d = {};
   const str = (v, n) => (typeof v === 'string' ? v : '').trim().slice(0, n);
   const num = (v) => (Number.isFinite(v) && v >= 0 && v < 86400 ? Math.round(v) : 0);
   const title = str(d.title, 200);
@@ -323,8 +334,7 @@ const STATS_MAX = 300 * 1024;
 function statsReport(req, res) {
   let body = '', dead = false;
   req.on('data', (c) => { body += c; if (body.length > STATS_MAX && !dead) { dead = true; req.destroy(); } });
-  req.on('end', async () => {
-    if (dead) return;
+  req.on('end', () => dead || guard(res, async () => {
     const uid = await whoIs(cookieOf(req.headers.cookie, 'oauth_token'));
     if (!uid) return send(res, 401, '{"error":"not signed in"}');
     let d;
@@ -334,7 +344,7 @@ function statsReport(req, res) {
     s.stats = JSON.stringify(d);
     s.statsAt = Date.now();
     send(res, 200, '{"ok":true}');
-  });
+  }));
 }
 async function statsCollect(req, res) {
   const auth = String(req.headers.authorization || '');
@@ -572,8 +582,8 @@ function loginCookies(req, res) {
   readBody(req, (body) => {
     let d;
     try { d = JSON.parse(body); } catch (e) { return send(res, 400, '{"error":"bad json"}'); }
-    if (!d || typeof d !== 'object' || !SAFE.test(d.o || '') || (d.s && !SAFE.test(d.s))) return send(res, 400, '{"error":"bad payload"}');
-    const host = String(d.h || '');
+    if (!d || typeof d !== 'object' || !safeText(d.o) || (d.s && !safeText(d.s))) return send(res, 400, '{"error":"bad payload"}');
+    const host = typeof d.h === 'string' ? d.h : '';
     if (!HOST_OK.test(host)) return send(res, 400, '{"error":"bad host"}');
     const tail = '; Path=/; Max-Age=' + YEAR + '; Secure; SameSite=Lax';
     const dom = '; Domain=.' + host;
@@ -588,7 +598,9 @@ function loginCookies(req, res) {
 }
 
 http.createServer((req, res) => {
-  const path = new URL(req.url, 'http://x').pathname;
+  req.answer = res;   // for readBody
+  let path;
+  try { path = new URL(req.url, 'http://x').pathname; } catch (e) { return send(res, 400, '{"error":"bad address"}'); }
 
   if (path === '/__hoq/pair/login') {
     if (req.method === 'POST') return loginCookies(req, res);
@@ -624,7 +636,7 @@ http.createServer((req, res) => {
     return readBody(req, (body) => {
       let d;
       try { d = JSON.parse(body); } catch (e) { return send(res, 400, '{"error":"bad json"}'); }
-      if (!SAFE.test(d.o || '') || (d.s && !SAFE.test(d.s))) return send(res, 400, '{"error":"bad payload"}');
+      if (!d || !safeText(d.o) || (d.s && !safeText(d.s))) return send(res, 400, '{"error":"bad payload"}');
       sweep();
       if (pending.size >= MAX_PENDING) return send(res, 429, '{"error":"too many pending links"}');
       const id = crypto.randomBytes(18).toString('base64url');   // 144 random bits

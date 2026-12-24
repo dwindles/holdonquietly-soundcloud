@@ -4718,7 +4718,10 @@ function coverColors(url, cb) {
       const S = 28;
       const cv = document.createElement('canvas');
       cv.width = S; cv.height = S;
-      const ctx = cv.getContext('2d');
+      // willReadFrequently keeps this one off the graphics card. Reading it back from there
+      // waits for everything the card still has to draw: 0.3 s of a frozen page at every new
+      // song, 2 s at worst.
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(img, 0, 0, S, S);
       const d = ctx.getImageData(0, 0, S, S).data; // throws if CORS-tainted
       const buckets = {};
@@ -4794,6 +4797,10 @@ function pageCoverUrl() {
 function currentCoverUrl(raw) {
   const scope = document.querySelector('.playbackSoundBadge, .playControls');
   if (!scope) return null;
+  // the cover says its address itself; asking every element in the bar for its style is slow
+  const art = scope.querySelector('.playbackSoundBadge .sc-artwork[style*="url("]');
+  const own = art && (art.style.backgroundImage || '').match(/url\(["']?(https?:[^"')]+)["']?\)/);
+  if (own) return raw ? own[1] : own[1].replace(/-t\d+x\d+\./, '-t200x200.').replace(/-large\./, '-t200x200.');
   const els = scope.querySelectorAll('span, div, a, .sc-artwork, .image');
   for (const el of els) {
     const bg = getComputedStyle(el).backgroundImage || '';
@@ -9544,14 +9551,23 @@ const hoqScPlaylistModel = () => hoqScFind('playlist', (ex) => {
 // played again. The last two songs stay ready. A song left part-way keeps its player,
 // and so its place, for the 8 newest of those.
 const _oldSongs = [];   // songs that were on, oldest first
+let _oldPm = null;
+function hoqNoteSong() {
+  const cur = _oldPm && _oldPm.getCurrentSound();
+  if (!cur || _oldSongs[_oldSongs.length - 1] === cur) return;
+  const i = _oldSongs.indexOf(cur);
+  if (i >= 0) _oldSongs.splice(i, 1);
+  _oldSongs.push(cur);
+}
 function hoqFreeOldSongs() {
-  const pm = hoqScPlayer(), cur = pm && pm.getCurrentSound();
-  if (!cur) return;
-  if (_oldSongs[_oldSongs.length - 1] !== cur) {
-    const i = _oldSongs.indexOf(cur);
-    if (i >= 0) _oldSongs.splice(i, 1);
-    _oldSongs.push(cur);
+  const pm = hoqScPlayer();
+  if (pm && pm !== _oldPm) {
+    _oldPm = pm;
+    // every song, as it comes on: looking every 5 s missed the ones skipped in between
+    if (typeof pm.on === 'function') pm.on('change:currentSound', () => { try { hoqNoteSong(); } catch (e) {} });
   }
+  if (!pm || !pm.getCurrentSound()) return;
+  hoqNoteSong();
   let partway = 0;
   for (let i = _oldSongs.length - 3; i >= 0; i--) {
     const s = _oldSongs[i], pl = s.player;
@@ -14815,23 +14831,22 @@ function startOverlayScrollbar() {
     const th = Math.max(30, trackH * vh / sh), maxTop = Math.max(0, trackH - th);
     return { s, vh, sh, trackH, th, maxTop, scrollable: sh > vh + 4 };
   };
+  let scrollable = false;
   function layout() {
     if (!bar.isConnected) host().appendChild(bar);
     const g = geom();
+    scrollable = g.scrollable;
     if (!g.scrollable) { bar.classList.remove('show'); thumb.style.height = '0'; return; }
     thumb.style.height = g.th + 'px';
     thumb.style.transform = 'translateY(' + (g.maxTop * (g.s.scrollTop / (g.sh - g.vh))) + 'px)';
   }
   const hide = () => { if (!dragging && !bar.matches(':hover')) bar.classList.remove('show'); };
-  function reveal() { if (!geom().scrollable) return; bar.classList.add('show'); clearTimeout(hideTO); hideTO = setTimeout(hide, 1200); }
+  function reveal() { layout(); if (!scrollable) return; bar.classList.add('show'); clearTimeout(hideTO); hideTO = setTimeout(hide, 1200); }
 
-  window.addEventListener('scroll', () => { layout(); reveal(); }, { passive: true, capture: true });
-  window.addEventListener('resize', layout);
-  // At most once a frame, as part of it: called straight from the observer, every
-  // DOM change forced a synchronous layout just to read scrollHeight.
-  let layoutRaf = 0;
-  new MutationObserver(() => { if (!layoutRaf) layoutRaf = requestAnimationFrame(() => { layoutRaf = 0; layout(); }); })
-    .observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('scroll', reveal, { passive: true, capture: true });
+  // Reading the page's height makes the browser lay the whole page out there and then, so
+  // it's measured when the bar comes up and while it shows, not at every change to the page.
+  window.addEventListener('resize', () => { if (bar.classList.contains('show')) layout(); });
   thumb.addEventListener('mousedown', (e) => { dragging = true; startY = e.clientY; startScroll = se().scrollTop; document.body.style.userSelect = 'none'; bar.classList.add('show'); e.preventDefault(); });
   window.addEventListener('mousemove', (e) => {
     if (dragging) {
@@ -14844,7 +14859,7 @@ function startOverlayScrollbar() {
   window.addEventListener('mouseup', () => { if (dragging) { dragging = false; document.body.style.userSelect = ''; clearTimeout(hideTO); hideTO = setTimeout(hide, 1200); } });
 
   layout();
-  setInterval(layout, 500); // cheap catch for content-height / route changes
+  setInterval(() => { if (bar.classList.contains('show')) layout(); }, 500); // the page got longer, or changed
 }
 
 if (document.readyState === 'loading') {
