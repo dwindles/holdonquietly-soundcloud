@@ -94,7 +94,20 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   - **EQ:** 6 bands plus presets (Bass, Warm, Vocal, Treble, Punch, Old PC, Night…).
   - **Volume:** boost up to +12 dB (with a limiter so it doesn't crackle),
     "Even out volume" (auto level), and **Crossfade** (1–8 s; the song fades out
-    into the next. SoundCloud plays one track at a time, so two can't overlap).
+    into the next, one at a time).
+  - **DJ mixing** (Volume tab, desktop, off by default): the next song plays in
+    *over* this one. Speeds matched when they're within 6% (half and double time
+    count), beats and bars lined up, and the bass changes over in the middle, so
+    only one song has it at a time. Then the new song eases back to its own speed
+    over 16 s. Short / Medium / Long is 8 / 16 / 32 beats; past 16 only where one of
+    the two is quiet. Songs with no steady beat, or too far apart in speed, are
+    blended instead (5–12 s). It takes over from Crossfade while it's on.
+    - **Pick what fits** (on with it): of the next 8 songs, the one closest in
+      speed, key and loudness goes first. Songs you queued yourself and the
+      last song in the queue stay where they are.
+    - The line under it says what's coming ("Next: …, on the beat (118 → 120 BPM)").
+    - No mix for: repeat-one, a jam, Go+ previews and YouTube songs, or with nothing
+      up next. Skipping, pausing or seeking in the middle of a mix ends it at once.
   - **Space:** 14 rooms (Bathroom, Shower, Concert hall, Church, Cave, Car outside,
     Underwater, Old radio, Phone speaker, Tunnel, 8D…) with an amount slider.
   - **Speed:** Normal / Slowed / Slowed + reverb / Daycore / Sped up / Nightcore, or
@@ -522,6 +535,30 @@ EQ bands → pre ─┬→ dry ────────────────�
 
 Rooms are synthesized impulse responses (no downloaded files). A 100 ms ticker
 handles speed (`playbackRate` with `preservesPitch` off) and the crossfade envelope.
+
+**DJ mixing** (`hoqDj*` in `preload.js`, state in `window.__hoqDj.state`):
+
+- **Listening ahead** (`hoqDjStudy`, once per song): the waveform JSON says where the
+  song really starts and stops (its heights go by decibels). The first 42 s and last
+  45 s of its plain HLS stream are decoded to 11 kHz mono: hits per 1/100 s
+  (`hoqDjEnv`), tempo and beat (`hoqDjGrid`), one beat fitted through both ends
+  (`hoqDjWhole`, which also picks the 1 of the bar), key (`hoqDjKey`). About 1 s of
+  downloading and 0.4 s of work, in slices of 6 ms. Copy-protected songs can't be
+  decoded: they're blended.
+- **Two songs at once:** SoundCloud has one `<audio>` and hands it from song to song.
+  5.5 s before a mix its `_mediaElementManager` is given a second one, and the next
+  song starts in that, unheard. When the mix starts, `playNext` runs with the old
+  song's `pause` and `seek` switched off, so it plays on underneath and is disposed at
+  the end. Its element is the spare for the next mix. The bar, history, Discord and
+  scrobbles move on at the start of the mix.
+- **Lining up:** the next song waits at its spot at speed 0 and is let go on time, then
+  held there by nudging its speed (4% while unheard, 0.4% after). Measured on what was
+  heard: 0–3 ms apart, with the PC at 100% CPU.
+- **Per song:** a bass shelf and a gain (`__hoqDeck`) between SoundCloud's last gain and
+  our EQ. The `connect`/`disconnect` hooks know about them. Fades are scheduled on the
+  audio clock, and so is the tick during a mix: timers slow to once a second in the tray.
+- If anything isn't where it's expected, there's no mix and the next song starts as usual.
+  `state.why` says why the last one ended or was called off.
 
 ### Stats
 

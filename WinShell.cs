@@ -654,7 +654,7 @@ partial class Program
         if (IsTestCopy) Log("would say: " + say);
         else
         {
-            MessageBox.Show(say, AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+            Dark.Say(AppTitle + " can’t start", say);
             if (missing) OpenInBrowser("https://developer.microsoft.com/microsoft-edge/webview2/");
         }
         realQuit = true;
@@ -705,7 +705,7 @@ partial class Program
     {
         if (told) return;
         told = true;
-        MessageBox.Show("SoundCloud keeps crashing inside holdonquietly. Quit it from the tray icon, restart your PC, and open it again.", AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+        Dark.Say("SoundCloud keeps crashing", "Quit holdonquietly from the tray icon, restart your PC, and open it again.");
     }
     static void RestartSelf()
     {

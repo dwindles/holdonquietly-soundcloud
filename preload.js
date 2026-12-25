@@ -345,7 +345,8 @@ function scPost(cmd) {
         const an = this.createAnalyser();
         an.fftSize = 512; an.smoothingTimeConstant = 0.82;
         node.connect(an);
-        window.__hoqAudioAnalyser = an;
+        el.__hoqAn = an;
+        if (!window.__hoqDjPre) window.__hoqAudioAnalyser = an;
       } catch (e) {}
       try {
         // THIS context is the one SoundCloud actually plays through, so it is the
@@ -354,7 +355,9 @@ function scPost(cmd) {
         // works. Capturing it here — the moment SC wires up its source — is why
         // this patch has to run before SC's code (it does; injected at doc-start).
         window.__hoqSCAC = this;
-        window.__hoqMediaEl = el;   // the <audio> element — used for seek/volume/time in the mini player
+        // the <audio> element — used for seek/volume/time in the mini player (not the one DJ
+        // mixing is getting ready while another song is still on)
+        if (!window.__hoqDjPre) window.__hoqMediaEl = el;
         if (typeof window.__hoqApplySink === 'function') window.__hoqApplySink();
       } catch (e) {}
       return node;
@@ -583,7 +586,7 @@ function hoqApplyFx(ac) {
   if (!(s && s.pan)) set(n.pan.pan, 0, 0.2);
   // Soft clipper catches the few peaks the compressor's attack lets through.
   // Identity below 0.8, smooth knee to 1.0 above. No curve at rest = bit-exact pass.
-  const needClip = st.boost > 0 || st.level || !!s;
+  const needClip = st.boost > 0 || st.level || !!s || !!window.__hoqDjMix;   // two songs at once peak higher
   if (needClip && !n.clipCurve) {
     const N = 4097, c = new Float32Array(N);
     for (let i = 0; i < N; i++) { const x = (i / (N - 1)) * 4 - 2, ax = Math.abs(x); c[i] = ax <= 0.8 ? x : Math.sign(x) * (0.8 + 0.2 * Math.tanh((ax - 0.8) / 0.2)); }
@@ -641,7 +644,7 @@ window.__hoqFX = {
     });
     (window.__hoqFxCtxs || []).forEach((ac) => { try { hoqApplyFx(ac); } catch (e) {} });
   },
-  active() { const s = hoqFxState(); return s.boost > 0 || s.level || !!s.space || s.speed !== 1 || s.xfade > 0; },
+  active() { const s = hoqFxState(); return s.boost > 0 || s.level || !!s.space || s.speed !== 1 || s.xfade > 0 || hoqDjOn(); },
 };
 // Seek the way a person does: press on SoundCloud's own progress bar at the spot.
 // Setting the audio element's currentTime directly bypasses SoundCloud's HLS
@@ -670,8 +673,8 @@ window.__hoqSeek = hoqSeek;
 // --- Playback ticker: speed/pitch, crossfade, resume --------------------------
 // Speed: playbackRate with preservesPitch OFF, so speed and pitch move together
 // like a record (slowed / nightcore) — a straight resample, no time-stretch warble.
-// Crossfade: SoundCloud only ever plays one track at a time, so two songs can't
-// overlap; instead the last N seconds fade out and the next song fades in over
+// Crossfade: SoundCloud only ever plays one track at a time (DJ mixing gets around that);
+// here the last N seconds fade out and the next song fades in over
 // N/2 (a gain stage after the leveller). Resume: the last track + position are
 // saved every few seconds; SoundCloud restores the track itself on launch (at
 // 0:00), so the first time it plays this session we jump back to where you were.
@@ -686,8 +689,9 @@ window.__hoqSeek = hoqSeek;
     const st = hoqFxState();
     // ads are muted / fast-forwarded by the ad skipper: leave their rate alone
     if (!el.muted) {
-      if (el.preservesPitch !== (st.speed === 1)) { try { el.preservesPitch = st.speed === 1; } catch (e) {} }
-      if (Math.abs(el.playbackRate - st.speed) > 0.001) { try { el.playbackRate = st.speed; } catch (e) {} }
+      const keep = st.speed === 1 && !hoqDjTouched(el), v = st.speed * hoqDjRate(el);
+      if (el.preservesPitch !== keep) { try { el.preservesPitch = keep; } catch (e) {} }
+      if (Math.abs(el.playbackRate - v) > 0.001) { try { el.playbackRate = v; } catch (e) {} }
     }
     const title = curTitle(), pos = el.currentTime || 0, dur = el.duration;
     const rate = el.playbackRate || 1;
@@ -718,7 +722,7 @@ window.__hoqSeek = hoqSeek;
     // crossfade envelope
     const n = window.__hoqSCAC && window.__hoqSCAC.__hoqFx;
     if (!n) return;
-    const X = st.xfade;
+    const X = hoqDjOn() ? 0 : st.xfade;   // DJ mixing does it instead
     if (title !== lastTitle) { if (xfOut && X) fadeIn = true; xfOut = false; lastTitle = title; }
     else if (xfOut && pos < lastPos - 5) { fadeIn = !!X; xfOut = false; }   // repeat-one looped back
     lastPos = pos;
@@ -755,7 +759,8 @@ function hoqApplyEqGains(ac) {
     P.connect = function (dest) {
       try {
         if (dest instanceof Dest) {
-          const eqIn = hoqEnsureEqChain(dest.context);
+          const eqIn = hoqEnsureEqChain(dest.context), dk = this.__hoqDeck;
+          if (dk) { realConnect.call(dk.gain, eqIn); return realConnect.call(this, dk.low); }   // a song with its own volume (DJ mixing)
           if (eqIn && eqIn !== this) return realConnect.call(this, eqIn);
         }
       } catch (e) {}
@@ -765,9 +770,11 @@ function hoqApplyEqGains(ac) {
     // it was never plugged in there, so that threw, and SoundCloud took it for a broken player:
     // an error report for every song, with up to 5 MB of its log in it, kept in memory.
     const realDisconnect = P.disconnect;
+    P.__hoqRealDisconnect = realDisconnect;
     P.disconnect = function (dest) {
       if (dest instanceof Dest) {
-        const eqIn = dest.context.__hoqEqIn;
+        const eqIn = dest.context.__hoqEqIn, dk = this.__hoqDeck;
+        if (dk) { try { realDisconnect.call(dk.gain); } catch (e) {} try { return realDisconnect.call(this, dk.low); } catch (e) {} }
         if (eqIn && eqIn !== this) { try { return realDisconnect.call(this, eqIn); } catch (e) {} }
       }
       return realDisconnect.apply(this, arguments);
@@ -7251,7 +7258,7 @@ setInterval(() => { try { hoqCloudPush(false); } catch (e) {} }, 120000);
 // local: volume, the output device, and custom background pictures over 150 KB.
 const HOQ_SYNC_KEYS = ['scAccent', 'scMatchCover', 'scCoverBg', 'scCustomBg', 'scZoom', 'hoqEQ', 'hoqEQOn',
   'hoqStatsRange', 'hoqStatsPublic', 'hoqNowPublic', 'hoqBoost', 'hoqLevel', 'hoqSpace', 'hoqSpaceAmt',
-  'hoqMiniLayout', 'hoqMiniPin', 'hoqMiniFade', 'hoqSpeed', 'hoqXfade', 'hoqToast', 'hoqGoYT',
+  'hoqMiniLayout', 'hoqMiniPin', 'hoqMiniFade', 'hoqSpeed', 'hoqXfade', 'hoqDj', 'hoqDjLen', 'hoqDjPick', 'hoqToast', 'hoqGoYT',
   'hoqLove', 'hoqComments', 'hoqMixList', 'hoqMixScrobble', 'hoqLyrics', 'hoqUploads', 'hoqRpJoinNative'];
 function hoqSettingsSnap() {
   const o = {};
@@ -9609,6 +9616,505 @@ function hoqStuckTick() {
   if (pos > 1500) s.seek(pos);
 }
 
+// ---- DJ mixing: hearing the beat ----
+// All of it on 11 kHz mono pieces of a song (hoqDjFetch). hoqDjEnv: how much new sound
+// starts in each 1/100 s, bass and everything apart. hoqDjGrid: the tempo and where its
+// beats fall. hoqDjKey: the key. They give way to the page every few ms.
+const HOQ_DJ_SR = 11025, HOQ_DJ_HOP = 110.25;
+const hoqDjBreath = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+function hoqDjFft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b;
+    if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a), h = len >> 1;
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < h; k++) {
+        const p = i + k, q = p + h, xr = re[q] * cr - im[q] * ci, xi = re[q] * ci + im[q] * cr;
+        re[q] = re[p] - xr; im[q] = im[p] - xi; re[p] += xr; im[p] += xi;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+}
+async function hoqDjEnv(x) {
+  const N = 512, H = HOQ_DJ_HOP, n = Math.max(0, Math.floor((x.length - N) / H)), win = new Float32Array(N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+  const edges = [1, 4, 8, 14, 24, 40, 70, 120, 200, 256], B = edges.length - 1;   // bins of 21.5 Hz: the first is the kick (21-86 Hz)
+  const low = new Float32Array(n), all = new Float32Array(n), re = new Float32Array(N), im = new Float32Array(N);
+  let prev = new Float32Array(B), t = performance.now();
+  for (let f = 0; f < n; f++) {
+    const o = Math.round(f * H);
+    for (let i = 0; i < N; i++) { re[i] = x[o + i] * win[i]; im[i] = 0; }
+    hoqDjFft(re, im);
+    const cur = new Float32Array(B); let s = 0;
+    for (let b = 0; b < B; b++) {
+      let e = 0; for (let k = edges[b]; k < edges[b + 1]; k++) e += re[k] * re[k] + im[k] * im[k];
+      cur[b] = Math.log(1 + 30 * Math.sqrt(e / (edges[b + 1] - edges[b])));
+      const d = f ? Math.max(0, cur[b] - prev[b]) : 0;
+      if (b === 0) low[f] = d;
+      s += d;
+    }
+    all[f] = s; prev = cur;
+    if ((f & 31) === 31 && performance.now() - t > 6) { await hoqDjBreath(); t = performance.now(); }
+  }
+  // against what's around it, so a loud part doesn't outvote the rest
+  const norm = (v) => {
+    const W = 80, out = new Float32Array(n); let sum = 0, q = [];
+    for (let i = 0; i < n + W; i++) { if (i < n) { sum += v[i]; } if (i >= 2 * W + 1) sum -= v[i - 2 * W - 1]; const c = i - W; if (c >= 0 && c < n) out[c] = Math.max(0, v[c] - sum / (Math.min(n - 1, c + W) - Math.max(0, c - W) + 1)); }
+    let e = 0; for (let i = 0; i < n; i++) e += out[i] * out[i]; e = Math.sqrt(e / (n || 1)) || 1;
+    for (let i = 0; i < n; i++) out[i] = Math.min(4, out[i] / e);
+    return out;
+  };
+  const L = norm(low), A = norm(all), mix = new Float32Array(n); for (let i = 0; i < n; i++) mix[i] = A[i] + 0.7 * L[i];
+  return { mix, low: L, fps: HOQ_DJ_SR / H };
+}
+// How well beats every `per` frames starting at `ph` land on starts of sound.
+function hoqDjFit(v, per, ph) {
+  let s = 0, c = 0;
+  for (let p = ph; p < v.length - 1; p += per) { const i = p | 0, f = p - i; s += v[i] * (1 - f) + v[i + 1] * f; c++; }
+  return c ? s / c : 0;
+}
+async function hoqDjGrid(env, hint) {
+  const v = env.mix, fps = env.fps, n = v.length; if (n < fps * 12) return null;
+  // blurred a little: a drummer's few ms shouldn't cost the match
+  const w = new Float32Array(n); for (let i = 1; i < n - 1; i++) w[i] = 0.25 * v[i - 1] + 0.5 * v[i] + 0.25 * v[i + 1];
+  let mean = 0; for (let i = 0; i < n; i++) mean += w[i]; mean /= n;
+  const lo = Math.floor(fps * 60 / 200), hi = Math.ceil(fps * 60 / 60), ac = new Float32Array(hi * 4 + 2); let t = performance.now();
+  for (let L = lo; L < ac.length && L < n - 10; L++) { let s = 0; for (let i = L; i < n; i++) s += (w[i] - mean) * (w[i - L] - mean); ac[L] = s / (n - L); if (performance.now() - t > 6) { await hoqDjBreath(); t = performance.now(); } }
+  const at = (L) => { const i = L | 0, f = L - i; return i + 1 < ac.length ? ac[i] * (1 - f) + ac[i + 1] * f : 0; };
+  const cand = [];
+  for (let bpm = 68; bpm < 180; bpm += 0.25) {
+    if (hint && Math.abs(bpm / hint - 1) > 0.02) continue;
+    const L = fps * 60 / bpm; const s = at(L) + 0.6 * at(2 * L) + 0.25 * at(3 * L) + 0.5 * at(4 * L);
+    cand.push([s * Math.exp(-0.5 * Math.pow(Math.log2(bpm / 118) / 0.75, 2)), bpm]);
+  }
+  cand.sort((a, b) => b[0] - a[0]);
+  const tops = []; for (const c of cand) { if (tops.every((t) => Math.abs(t / c[1] - 1) > 0.025)) tops.push(c[1]); if (tops.length === 4) break; }
+  let best = null;
+  for (const b0 of tops) {
+    let loc = { s: -1 };
+    const scan = async (from, to, step, phs) => {
+      for (let bpm = from; bpm <= to; bpm += step) {
+        const per = fps * 60 / bpm; const P = phs ? phs(per) : null, a = P ? P[0] : 0, z = P ? P[1] : per;
+        for (let ph = a; ph < z; ph += P ? P[2] : 1) { const q = ph < 0 ? ph + per : ph; const s = hoqDjFit(w, per, q); if (s > loc.s) loc = { s, bpm, ph: q }; }
+        if (performance.now() - t > 6) { await hoqDjBreath(); t = performance.now(); }
+      }
+    };
+    await scan(b0 * 0.985, b0 * 1.015, 0.05);
+    const l1 = loc; await scan(l1.bpm - 0.06, l1.bpm + 0.06, 0.01, () => [l1.ph - 2.5, l1.ph + 2.5, 0.25]);
+    const per = fps * 60 / loc.bpm; const off = hoqDjFit(w, per, (loc.ph + per / 2) % per); let md = 0; for (let k = 0; k < 16; k++) md += hoqDjFit(w, per, (loc.ph + per * k / 16) % per); md /= 16;
+    loc.sure = md > 0 ? loc.s / md : 0; loc.off = off;
+    loc.rank = loc.s * Math.exp(-0.5 * Math.pow(Math.log2(loc.bpm / 118) / 0.9, 2)) * (hint ? 1 : Math.pow(Math.max(0.01, at(per) + at(2 * per)), 0.25));
+    if (!best || loc.rank > best.rank) best = loc;
+  }
+  if (!best) return null;
+  // which beat is the 1: where the bass and the changes sit
+  const per = fps * 60 / best.bpm, acc = [0, 0, 0, 0]; let k = 0;
+  for (let p = best.ph; p < n - 1; p += per, k++) { const i = Math.round(p); let m = 0; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++) m = Math.max(m, env.low[j] * 1.2 + v[j] * 0.5); acc[k & 3] += m; }
+  let one = 0; for (let i = 1; i < 4; i++) if (acc[i] > acc[one]) one = i;
+  return { bpm: best.bpm, beat: best.ph / fps, bar: (best.ph + one * per) / fps, sure: best.sure };
+}
+// One steady beat through the whole song, from its first and last pieces together: that settles
+// what one of them alone leaves open. at: where a piece starts in the song. v: the waveform.
+// null: they don't fit one beat (a song that changes tempo).
+function hoqDjWhole(eh, ah, a, et, at, b, v, dur) {
+  const fps = eh.fps, blur = (x) => { const w = new Float32Array(x.length); for (let i = 1; i < x.length - 1; i++) w[i] = 0.25 * x[i - 1] + 0.5 * x[i] + 0.25 * x[i + 1]; return w; };
+  const h = blur(eh.mix), t = blur(et.mix);
+  const fit = (w, from, per, ph) => { let p = (ph - from) % per; if (p < 0) p += per; return hoqDjFit(w, per * fps, p * fps); };
+  let j = { s: -1 };
+  for (let bpm = Math.min(a.bpm, b.bpm) - 0.03; bpm <= Math.max(a.bpm, b.bpm) + 0.03; bpm += 0.004) {
+    const per = 60 / bpm;
+    for (let ph = 0; ph < per; ph += 0.01) { const s = fit(h, ah, per, ph) + fit(t, at, per, ph); if (s > j.s) j = { s, bpm, ph }; }
+  }
+  if (j.s < 0.9 * (hoqDjFit(h, 60 / a.bpm * fps, a.beat * fps) + hoqDjFit(t, 60 / b.bpm * fps, b.beat * fps))) return null;
+  // Which beat is the 1? Where the bass hits, where the song changes (drops, new parts), and
+  // most files start on one.
+  const per = 60 / j.bpm, one = [0, 0, 0, 0], add = (x, by) => { const s = x.reduce((p, q) => p + q, 0); if (s > 0) x.forEach((q, i) => { one[i] += q / s * by; }); };
+  for (const [e, from] of [[eh, ah], [et, at]]) {
+    const x = [0, 0, 0, 0];
+    for (let k = Math.ceil((from - j.ph) / per); ; k++) { const i = Math.round((j.ph + k * per - from) * fps); if (i >= e.low.length - 4) break; let m = 0; for (let q = Math.max(0, i - 3); q <= i + 3; q++) m = Math.max(m, e.low[q]); x[k & 3] += m; }
+    add(x, 0.5);
+  }
+  const dt = dur / v.length, sum = [0]; for (const q of v) sum.push(sum[sum.length - 1] + q);
+  const mean = (x, y) => { x = Math.max(0, x / dt); y = Math.min(v.length - 0.01, y / dt); const g = (q) => sum[q | 0] + (q - (q | 0)) * v[q | 0]; return y - x > 0.5 ? (g(y) - g(x)) / (y - x) : 0; };
+  const x = [0, 0, 0, 0];
+  for (let k = 2; j.ph + (k + 3) * per < dur; k++) { const c = j.ph + k * per; x[k & 3] += Math.abs(mean(c, c + per) - mean(c - per, c)) * Math.abs(mean(c, c + 4 * per) - mean(c - 4 * per, c)); }
+  add(x, 0.3);
+  one[Math.round(-j.ph / per) & 3] += 0.08;
+  return { bpm: j.bpm, bar: j.ph + one.indexOf(Math.max(...one)) * per, sure: 9 };
+}
+const HOQ_DJ_MAJ = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], HOQ_DJ_MIN = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+async function hoqDjKey(x) {
+  const N = 4096, H = 2048, ch = new Float64Array(12), re = new Float32Array(N), im = new Float32Array(N); let t = performance.now();
+  for (let o = 0; o + N <= x.length; o += H) {
+    for (let i = 0; i < N; i++) { re[i] = x[o + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)); im[i] = 0; }
+    hoqDjFft(re, im); const c = new Float64Array(12); let tot = 0;
+    for (let k = 41; k < 560; k++) { const m = Math.hypot(re[k], im[k]); if (m < Math.hypot(re[k - 1], im[k - 1]) || m < Math.hypot(re[k + 1], im[k + 1])) continue; const p = Math.round(12 * Math.log2(k * HOQ_DJ_SR / N / 440) + 69); c[((p % 12) + 12) % 12] += m; tot += m; }
+    if (tot > 0) for (let i = 0; i < 12; i++) ch[i] += c[i] / tot;
+    if (performance.now() - t > 6) { await hoqDjBreath(); t = performance.now(); }
+  }
+  const cor = (a, b, r) => { let ma = 0, mb = 0; for (let i = 0; i < 12; i++) { ma += a[i]; mb += b[i]; } ma /= 12; mb /= 12; let s = 0, sa = 0, sb = 0; for (let i = 0; i < 12; i++) { const p = a[(i + r) % 12] - ma, q = b[i] - mb; s += p * q; sa += p * p; sb += q * q; } return s / (Math.sqrt(sa * sb) || 1); };
+  let best = { s: -2 }; for (let r = 0; r < 12; r++) for (const min of [0, 1]) { const s = cor(ch, min ? HOQ_DJ_MIN : HOQ_DJ_MAJ, r); if (s > best.s) best = { s, r, min }; }
+  // as DJs write it: neighbours on the wheel (8A, 9A, 7A, 8B) go together
+  return { wheel: ((best.min ? best.r + 3 : best.r) * 7 + 7) % 12 + 1, min: best.min, sure: best.s };
+}
+
+// ---- DJ mixing: planning a mix ----
+// What a song's own waveform says: where it really starts and stops, and how long it takes
+// to get going and to wind down. (Its heights go by decibels: of a top of 130, 80 is some
+// 18 dB down and 45 can hardly be heard.)
+function hoqDjShape(v, dur) {
+  const n = v.length, dt = dur / n, s = Array.from(v).sort((a, b) => a - b), med = s[n >> 1] || 1, top = s[Math.floor(n * 0.9)] || 1;
+  let a = 0, z = n - 1;
+  while (a < n - 3 && !(v[a] > top * 0.35 && v[a + 1] > top * 0.35)) a++;
+  while (z > a + 3 && !(v[z] > top * 0.62 && v[z - 1] > top * 0.62)) z--;
+  const W = Math.max(1, Math.round(2 / dt)), mean = (i) => { let t = 0, c = 0; for (let k = Math.max(0, i); k < Math.min(n, i + W); k++) { t += v[k]; c++; } return c ? t / c : 0; };
+  let i = a; while (i < z && mean(i) < med * 0.85) i++;
+  let o = z; while (o > a && mean(o - W) < med * 0.85) o--;
+  return { cueIn: a * dt, cueOut: Math.min(dur, (z + 1) * dt), intro: (i - a) * dt, outro: (z - o) * dt, loud: med };
+}
+// Pieces of a song's own stream, the kind SoundCloud's player asks for, as 11 kHz mono.
+// Copy-protected songs have no such stream: null, and they're mixed without their beat.
+async function hoqDjFetch(s) {
+  const tc = ((s.get('media') || {}).transcodings || []).filter((t) => t && !t.snipped && t.format && t.format.protocol === 'hls');
+  const t = tc.find((x) => x.preset === 'aac_96k') || tc.find((x) => /aac|mp3/.test(x.preset)), cid = hoqPfClientId();
+  if (!t || !cid) return null;
+  const tok = hoqScAuth(), get = (u, o) => fetch(u, Object.assign({ signal: AbortSignal.timeout(20000) }, o)).then((r) => { if (!r.ok) throw new Error('stream answered ' + r.status); return r; });
+  const url = (await (await get(t.url + '?client_id=' + cid + '&track_authorization=' + encodeURIComponent(s.get('track_authorization') || ''), tok ? { headers: { Authorization: 'OAuth ' + tok } } : {})).json()).url;
+  const pl = await (await get(url)).text(), abs = (x) => new URL(x, url).href;
+  if (/#EXT-X-KEY/.test(pl)) return null;
+  const map = (pl.match(/#EXT-X-MAP:URI="([^"]+)"/) || [])[1], seg = [];
+  let d = 0, p = 0;
+  for (const l of pl.split(/\r?\n/)) { if (l.startsWith('#EXTINF:')) d = parseFloat(l.slice(8)) || 0; else if (l && l[0] !== '#') { seg.push({ at: p, d, u: abs(l) }); p += d; } }
+  const init = map ? await (await get(abs(map))).arrayBuffer() : null;
+  return async (from, to) => {
+    const g = seg.filter((x) => x.at + x.d > from && x.at < to);
+    const parts = await Promise.all(g.map(async (x) => (await get(x.u)).arrayBuffer()));
+    const a = await new OfflineAudioContext(1, 1, HOQ_DJ_SR).decodeAudioData(await new Blob(init ? [init, ...parts] : parts).arrayBuffer());
+    const x = new Float32Array(a.length);
+    for (let c = 0; c < a.numberOfChannels; c++) { const q = a.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] += q[i] / a.numberOfChannels; }
+    return { at: g[0].at, x };
+  };
+}
+// Everything a mix needs to know about a song, worked out once: { cueIn, cueOut, …, head, tail, key }.
+// head / tail: the beat in its first and last 45 s, in song time (null: no steady beat).
+async function hoqDjStudy(s) {
+  const dur = (s.get('full_duration') || s.get('duration') || 0) / 1000;
+  if (!(dur > 45)) return null;
+  const w = String(s.get('waveform_url') || '').replace(/\.png(\?.*)?$/, '.json');
+  const v = (await (await fetch(w, { signal: AbortSignal.timeout(15000) })).json()).samples;
+  if (!Array.isArray(v) || v.length < 200) return null;
+  const o = Object.assign({ dur, head: null, tail: null, key: null }, hoqDjShape(v, dur));
+  let piece = null; try { piece = await hoqDjFetch(s); } catch (e) { o.miss = true; }
+  if (!piece) return o;
+  const h = await piece(0, 42), t = await piece(Math.max(0, o.cueOut - 44), o.cueOut + 1);
+  const eh = await hoqDjEnv(h.x), et = await hoqDjEnv(t.x);
+  let a = await hoqDjGrid(eh), b = await hoqDjGrid(et);
+  const same = (x, y) => !!x && !!y && Math.abs(x.bpm / y.bpm - 1) < 0.004;
+  if (a && b && !same(a, b)) {
+    // the ends disagree, often by 3:2: which of the two fits both?
+    const b2 = await hoqDjGrid(et, a.bpm), a2 = await hoqDjGrid(eh, b.bpm);
+    const w1 = same(a, b2) ? a.sure + b2.sure : 0, w2 = same(a2, b) ? a2.sure + b.sure : 0;
+    if (Math.max(w1, w2) >= 4) { if (w1 >= w2) b = b2; else a = a2; } else { if (a.sure < 4) a = null; if (b.sure < 4) b = null; }
+  }
+  // (a frame's sound is found 30 ms before it starts: half the window)
+  const all = same(a, b) && hoqDjWhole(eh, h.at, a, et, t.at, b, v, dur);
+  const g = (x, at) => x && x.sure >= 1.9 ? { bpm: x.bpm, bar: at + x.bar + 0.03, sure: x.sure } : null;
+  o.head = g(all || a, all ? 0 : h.at); o.tail = g(all || b, all ? 0 : t.at);
+  o.key = await hoqDjKey(t.x.length > h.x.length ? h.x : t.x);
+  return o;
+}
+// Where song b comes in under song a, and for how long. len: beats wanted. from: not before this
+// spot in a. null: no room.
+function hoqDjPlan(a, b, len, from) {
+  if (!a || !b) return null;
+  const out = a.cueOut;
+  if (a.tail && b.head) {
+    let r = 0; for (const f of [1, 2, 0.5]) { const q = a.tail.bpm * f / b.head.bpm; if (Math.abs(q - 1) <= 0.06) { r = q; break; } }
+    if (r) {
+      const pa = 60 / a.tail.bpm, pb = 60 / b.head.bpm, bar = 4 * pa;
+      // longer than 4 bars only where one of them is quiet: two full songs on top of each other is a mess
+      const room = Math.max(16, Math.floor(Math.max(b.intro / r, a.outro) / bar) * 4 + 4);
+      let n = Math.min(len, room); while (n > 8 && n * pa > Math.min(40, a.dur * 0.2, b.dur * 0.2)) n -= 4;
+      for (; n >= 4; n -= 4) {
+        const ts = a.tail.bar + Math.floor((out + 0.5 * pa - n * pa - a.tail.bar) / bar) * bar;
+        if (ts < from) continue;
+        const k = Math.ceil((b.cueIn - 0.15 - b.head.bar) / (4 * pb));
+        return { beat: true, ts, tb: Math.max(0, b.head.bar + k * 4 * pb), len: n * pa, per: pa, r, bpmA: a.tail.bpm, bpmB: b.head.bpm };
+      }
+    }
+  }
+  const L = Math.min(len >= 32 ? 12 : len >= 16 ? 8 : 5, a.dur * 0.1, b.dur * 0.1);
+  for (const l of [L, L * 0.6]) { const ts = out - l; if (ts >= from) return { beat: false, ts, tb: b.cueIn > 0.3 ? b.cueIn - 0.1 : 0, len: l, per: 0.6, r: 1 }; }
+  return null;
+}
+// How well b would follow a (lower is better): tempo, then key, then loudness.
+function hoqDjFits(a, b) {
+  let c = 2.4;
+  const ta = a.tail || a.head, tb = b.head || b.tail;
+  if (ta && tb) { let m = 9; for (const f of [1, 2, 0.5]) m = Math.min(m, Math.abs(ta.bpm * f / tb.bpm - 1)); c = m <= 0.06 ? m / 0.06 : 2.4 + Math.min(1, m); }
+  if (a.key && b.key) { const d = Math.abs(a.key.wheel - b.key.wheel), w = Math.min(d, 12 - d) + (a.key.min !== b.key.min ? 1 : 0); c += w <= 1 ? 0.15 * w : Math.min(1.5, 0.45 * w); } else c += 0.8;
+  return c + Math.min(1, Math.abs(a.loud - b.loud) / 45);
+}
+
+// ---- DJ mixing: two songs at once (desktop, Audio → Volume, off) ----
+// SoundCloud has one <audio> and takes it from the old song to give it to the new one. Before
+// the next song starts, its manager is handed a second one, so the old song keeps its own
+// (SoundCloud does the same itself on some browsers). Then the next song is lined up unheard,
+// and when the mix starts SoundCloud moves on as always, except that its "pause the old song"
+// does nothing: it plays on underneath and is put away when the mix is over.
+// Whatever isn't as expected: no mix, and the next song starts the ordinary way.
+const HOQ_DJ_LEAD = 5.5;
+const _dj = { st: '', info: new Map(), spare: null, rates: new WeakMap(), rA: 1, rB: 1, rel: 0.02, plan: null, key: '', glide: null, last: '' };
+const hoqDjOn = () => { try { return localStorage.getItem('hoqDj') === '1' && hoqHasHost() && !window.__hoqNativeHls; } catch (e) { return false; } };
+const hoqDjLen = () => { const n = +localStorage.getItem('hoqDjLen'); return n === 8 || n === 32 ? n : 16; };
+const hoqDjPicks = () => localStorage.getItem('hoqDjPick') !== '0';
+// what a song's element should run at, on top of the speed you set
+const hoqDjRate = (el) => (el && _dj.rates.get(el)) || 1;
+const hoqDjTouched = (el) => _dj.rates.has(el);
+function hoqDjInner(s) {
+  let p = s && s.player && s.player.player;
+  for (let i = 0; i < 6 && p; i++) { if (typeof p.provideMediaElement === 'function' && '_webAudioOrchestration' in p) return p; p = p._player; }
+  return null;
+}
+function hoqDjMgr(s) {
+  try {
+    const c = s.player.player._player._controllers, m = c[0]._mediaElementManager;
+    return c.every((x) => x._mediaElementManager === m) && '_playerWithElement' in m && m._element instanceof HTMLAudioElement ? m : null;
+  } catch (e) { return null; }
+}
+const hoqDjEl = (p) => (p && p._mediaElementAndState && p._mediaElementAndState.element) || null;
+// One song's own volume and bass, between SoundCloud's last gain and our EQ.
+function hoqDjDeck(p, vol) {
+  const g = p && p._webAudioOrchestration && p._webAudioOrchestration.gainNodes && p._webAudioOrchestration.gainNodes.glitchCoverup;
+  const P = AudioNode.prototype; if (!g || !P.__hoqRealDisconnect) return null;
+  if (!g.__hoqDeck) {
+    const ac = g.context, eqIn = hoqEnsureEqChain(ac), low = ac.createBiquadFilter(), gain = ac.createGain();
+    low.type = 'lowshelf'; low.frequency.value = 180; gain.gain.value = vol;
+    P.__hoqRealConnect.call(low, gain); P.__hoqRealConnect.call(gain, eqIn);
+    let was = false; try { P.__hoqRealDisconnect.call(g, eqIn); was = true; } catch (e) {}
+    g.__hoqDeck = { low, gain, ac };
+    if (was) P.__hoqRealConnect.call(g, low);
+  }
+  hoqDjSet(g.__hoqDeck.gain.gain, vol, 0); hoqDjSet(g.__hoqDeck.low.gain, 0, 0);
+  return g.__hoqDeck;
+}
+function hoqDjSet(param, v, secs) {
+  const ac = window.__hoqSCAC, t = ac.currentTime;
+  try {
+    const now = param.value; param.cancelScheduledValues(0); param.setValueAtTime(secs ? now : v, t);
+    if (secs) param.linearRampToValueAtTime(v, t + secs);
+  } catch (e) { param.value = v; }
+}
+// In and out are each other's mirror. On the beat both are up (at 0.8) in the middle, where
+// the bass changes over; without the beat they just cross, equally loud all the way.
+function hoqDjCurve(param, up, beat, t, secs) {
+  const n = 129, c = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = up ? i / (n - 1) : 1 - i / (n - 1); c[i] = !beat ? Math.sin(x * Math.PI / 2) : x < 0.5 ? 0.8 * Math.sin(x * Math.PI) : 1 - 0.2 * Math.cos((x - 0.5) * Math.PI); }
+  c[up ? 0 : n - 1] = 0;
+  param.cancelScheduledValues(0); param.setValueAtTime(up ? 0 : 1, 0); param.setValueCurveAtTime(c, t, secs);
+}
+// A tick from the audio clock: a page in the tray only gets a timer once a second.
+function hoqDjPulse() {
+  const ac = window.__hoqSCAC; if (!ac || _dj.pulse) return;
+  const c = ac.createConstantSource(), z = ac.createGain(); z.gain.value = 0;
+  const P = AudioNode.prototype; P.__hoqRealConnect.call(c, z); P.__hoqRealConnect.call(z, ac.destination);
+  _dj.pulse = c;
+  c.onended = () => { try { P.__hoqRealDisconnect.call(z); } catch (e) {} _dj.pulse = null; if (_dj.st) { hoqDjSafe(); if (_dj.st) hoqDjPulse(); } };
+  c.start(); c.stop(ac.currentTime + (_dj.wait > 0 ? Math.min(0.05, _dj.wait) : 0.05));
+}
+const hoqDjQueue = (pm) => { const q = pm.getQueue(), it = pm.getCurrentQueueItem(), i = q && it ? q.indexOf(it) : -1; return i < 0 ? null : { q, i, next: q.at(i + 1) }; };
+const hoqDjPlayable = (s) => !!s && s.isPlayable() && s.get('policy') !== 'SNIP' && s.get('policy') !== 'BLOCK' && !((s.get('media') || {}).transcodings || []).some((t) => t && t.snipped);
+// why there's no mix right now ('' : there can be one)
+function hoqDjNot(pm, cur, nx) {
+  if (_yt || !hoqDjPlayable(cur)) return 'This one plays by itself';
+  if (hoqJamSess()) return 'Not while you’re in a jam';
+  const rp = document.querySelector('.playControls .repeatControl'); if (rp && rp.classList.contains('m-one')) return 'Not while a song repeats';
+  if (!nx) return 'Nothing up next yet';
+  if (!hoqDjPlayable(nx.sound)) return 'The next song plays by itself';
+  return '';
+}
+function hoqDjInfo(s) { const x = _dj.info.get(s.id); return x && x.v; }
+// Studies the song that's on, the next one, and (to pick from) a few after it: one at a time.
+async function hoqDjAhead(list) {
+  if (_dj.busy) return;
+  const s = list.find((x) => { const i = _dj.info.get(x.id); return !i || (i.again && Date.now() > i.again); }); if (!s) return;
+  _dj.busy = true;
+  try { const v = await hoqDjStudy(s); _dj.info.set(s.id, { v, again: v && v.miss ? Date.now() + 60000 : 0 }); }
+  catch (e) { const n = ((_dj.info.get(s.id) || {}).n || 0) + 1; _dj.info.set(s.id, { v: null, n, again: n < 3 ? Date.now() + 30000 * n : 0 }); }
+  finally { _dj.busy = false; }
+  if (_dj.info.size > 400) _dj.info.delete(_dj.info.keys().next().value);
+}
+// The song that fits best of the next few goes first. What you queued yourself stays put, and
+// so does the last song (Radio starts its next round there).
+function hoqDjChoose(k, a) {
+  if (k.next.get && k.next.get('explicit') || k.next.explicit) return;
+  let best = null;
+  for (let j = 1; j <= 8; j++) {
+    const it = k.q.at(k.i + j); if (!it || (j > 1 && k.i + j >= k.q.length - 1)) break;
+    if (it.explicit || (it.get && it.get('explicit')) || !hoqDjPlayable(it.sound)) continue;
+    const b = hoqDjInfo(it.sound); if (!b) continue;
+    const c = hoqDjFits(a, b) + j * 0.06; if (!best || c < best.c) best = { c, it, j };
+  }
+  if (!best || best.j === 1) return;
+  k.q.remove(best.it); k.q.add(best.it, { at: k.i + 1 });
+}
+function hoqDjTick() {
+  const pm = hoqScPlayer(), cur = pm && pm.getCurrentSound();
+  if (_dj.st === 'pre') return hoqDjPre(pm, cur);
+  if (_dj.st === 'mix') return hoqDjMixing(pm, cur);
+  hoqDjGlide();
+  if (!cur || !hoqDjOn()) { _dj.last = ''; return; }
+  const bar = document.querySelector('.playControls__play'); if (!bar || !bar.classList.contains('playing')) return;
+  let k = hoqDjQueue(pm); const why = hoqDjNot(pm, cur, k && k.next);
+  if (why) { _dj.last = why; _dj.key = ''; return; }
+  const p = hoqDjInner(cur), el = hoqDjEl(p); if (!el || el.paused) return;
+  const pos = el.currentTime, speed = el.playbackRate || 1, a = hoqDjInfo(cur);
+  const list = [cur, k.next.sound];
+  if (hoqDjPicks()) for (let j = 2; j <= 8; j++) { const it = k.q.at(k.i + j); if (it && k.i + j < k.q.length - 1 && hoqDjPlayable(it.sound)) list.push(it.sound); }
+  if (pos > 4) hoqDjAhead(list);
+  if (!a) { _dj.last = _dj.info.has(cur.id) && !_dj.busy ? 'Couldn’t listen ahead' : 'Listening ahead…'; return; }
+  // pick once: when all of them are known, or when it's nearly time
+  const left = (a.cueOut - pos) / speed;
+  if (hoqDjPicks() && _dj.picked !== cur.id && left < 90 && left > 12 && (list.every((s) => _dj.info.has(s.id)) || left < 50)) { _dj.picked = cur.id; hoqDjChoose(k, a); k = hoqDjQueue(pm); }
+  const nx = k.next.sound, b = hoqDjInfo(nx);
+  if (!b) { _dj.last = 'Listening ahead…'; return; }
+  const key = cur.id + '>' + nx.id + ':' + hoqDjLen();
+  if (_dj.key !== key || !_dj.plan || pos > _dj.plan.ts - (HOQ_DJ_LEAD - 1.5) * speed) { _dj.key = key; _dj.plan = hoqDjPlan(a, b, hoqDjLen(), pos + HOQ_DJ_LEAD * speed); }
+  const pl = _dj.plan; if (!pl) { _dj.last = 'No room for a mix here'; return; }
+  _dj.last = 'Next: ' + nx.get('title').slice(0, 40) + (pl.beat ? ', on the beat (' + Math.round(pl.bpmA) + (Math.round(pl.bpmA) !== Math.round(pl.bpmB) ? ' → ' + Math.round(pl.bpmB) : '') + ' BPM)' : ', blended');
+  // loaded in good time: SoundCloud does this itself, but only in the last seconds
+  if ((pl.ts - pos) / speed < 30 && !hoqDjInner(nx)) { k.next.enablePreloading(); if (!hoqDjInner(nx) && nx.createPlayer()) nx.player.enablePreloading(); }
+  if ((pl.ts - pos) / speed <= HOQ_DJ_LEAD) hoqDjBegin(pm, cur, nx, pl);
+}
+// The next song starts, unheard, in an element of its own.
+function hoqDjBegin(pm, A, B, plan) {
+  const a = hoqDjInner(A), M = hoqDjMgr(A); if (!a || !M || M._playerWithElement !== a || M._element !== hoqDjEl(a)) { _dj.why = 'player ' + [!!a, !!M, !!M && M._playerWithElement === a]; return; }
+  if (B.player && B.player.isPlaying()) B.player.pause();   // left over from last time
+  if (!B.createPlayer()) { _dj.why = 'no player'; return; }
+  const b = hoqDjInner(B); if (!b || !b._webAudioOrchestration) { _dj.why = 'not loaded'; return; }   // the next tick looks again
+  const da = hoqDjDeck(a, 1), db = hoqDjDeck(b, 0); if (!da || !db) return;
+  const elA = M._element;
+  window.__hoqDjPre = true;   // the player and the visualizer stay with the song you hear
+  M._playerWithElement = null;
+  M._element = _dj.spare && _dj.spare !== elA && _dj.spare.paused ? _dj.spare : document.createElement('audio');
+  Object.assign(_dj, { st: 'pre', A, B, a, b, M, da, db, elA, elB: M._element, p: plan, hold: -1, held: false, holds: 0, asked: false, wait: 0, at: 0, fine: false, glide: null });
+  _dj.rA = hoqDjRate(elA); _dj.rB = plan.r * _dj.rA; _dj.rates.set(elA, _dj.rA); _dj.rates.set(_dj.elB, _dj.rB);
+  hoqDjSet(db.low.gain, -26, 0);
+  try { B.player.play(); } catch (e) { hoqDjAbort(pm, 'play: ' + e.message); return; }
+  hoqDjPulse();
+}
+// Where the next song should be right now, going by the one you hear.
+const hoqDjWant = () => _dj.p.tb + (_dj.elA.currentTime - _dj.p.ts) * _dj.p.r;
+function hoqDjRun(el, r) { _dj.rates.set(el, r); const v = hoqFxState().speed * r; try { if (el.preservesPitch) el.preservesPitch = false; if (Math.abs(el.playbackRate - v) > 1e-5) el.playbackRate = v; } catch (e) {} }
+// It waits at a spot a little further on, standing still (speed 0), and is let go when the
+// song you hear gets there. What's off after that is made up by running a touch faster or slower.
+function hoqDjLineUp(most) {
+  const d = _dj, el = d.elB, now = performance.now(), want = hoqDjWant(), v = hoqFxState().speed * d.rB;
+  d.wait = 0;
+  if (el.paused || el.readyState < 3 || el.seeking) return;
+  if (d.hold < 0) {
+    const h = Math.max(0, want + 1.2 * v); let has = false;
+    for (let i = 0; i < el.buffered.length; i++) if (h >= el.buffered.start(i) - 0.05 && h < el.buffered.end(i) - 2) has = true;
+    if (!has) { if (!d.asked) { d.asked = true; d.B.player.seek(h * 1000 + 1500); } return; }   // not here yet: SoundCloud fetches it
+    d.hold = h; d.held = true; d.holds++; hoqDjRun(el, 0);
+    if (Math.abs(el.currentTime - h) > 0.005) el.currentTime = h;
+    return;
+  }
+  if (d.held) {
+    const w = (d.hold - want) / v - _dj.rel;
+    if (w > 0.004) { d.wait = w; return; }
+    d.held = false; d.at = now; d.fine = false; hoqDjRun(el, d.rB);
+    return;
+  }
+  if (now - d.at < 200 || !d.p.beat) return;
+  const err = el.currentTime - want;
+  if (!d.fine) { if (Math.abs(err) < 0.15) _dj.rel = Math.max(0, Math.min(0.15, _dj.rel - err / v * 0.6)); d.err = err; d.fine = true; }
+  else d.err = d.err * 0.7 + err * 0.3;
+  if (Math.abs(err) > 0.12 && d.st === 'pre' && d.holds < 3 && d.p.ts - d.elA.currentTime > 2) { d.hold = -1; return; }
+  hoqDjRun(el, d.rB * (1 - Math.max(-most, Math.min(most, d.err / 0.9))));
+}
+function hoqDjPre(pm, cur) {
+  const d = _dj, left = (d.p.ts - d.elA.currentTime) / (d.elA.playbackRate || 1);
+  const no = cur !== d.A ? 'another song' : d.elA.paused ? 'paused' : !hoqDjOn() || hoqJamSess() ? 'off' : left > HOQ_DJ_LEAD + 1.5 || left < -1.5 ? 'moved' : d.M._element !== d.elB ? 'player changed' : '';
+  if (no) return hoqDjAbort(pm, no);
+  const nx = hoqDjQueue(pm); if (!nx || !nx.next || nx.next.sound !== d.B) return hoqDjAbort(pm, 'queue changed');
+  hoqDjLineUp(0.04);
+  if (left > 0.13) return;
+  if (d.elB.paused || d.elB.readyState < 3 || hoqDjEl(d.b) !== d.elB) return hoqDjAbort(pm, 'not ready ' + [d.elB.paused, d.elB.readyState, hoqDjEl(d.b) === d.elB]);   // it never got going
+  // SoundCloud moves on. (`seek: undefined`: it would start the song over. And no stopping to ask
+  // for an ad with two songs on: the app has no ads.)
+  d.A.pause = d.A.seek = () => {};
+  try { pm.playNext({ seek: undefined, allowAdBreak: false }); } finally { delete d.A.pause; delete d.A.seek; }
+  if (pm.getCurrentSound() !== d.B) return hoqDjAbort(pm, 'didn’t move on');
+  window.__hoqDjPre = false; window.__hoqMediaEl = d.elB; if (d.elB.__hoqAn) window.__hoqAudioAnalyser = d.elB.__hoqAn;
+  const ac = window.__hoqSCAC, T = ac.currentTime + Math.max(0.01, left), L = d.p.len / (d.elA.playbackRate || 1), mid = T + L / 2, beat = d.p.per / (d.elA.playbackRate || 1);
+  d.st = 'mix'; d.end = T + L; d.t0 = T;
+  hoqDjCurve(d.db.gain.gain, true, d.p.beat, T, L); hoqDjCurve(d.da.gain.gain, false, d.p.beat, T, L);
+  window.__hoqDjMix = true; try { hoqApplyFx(ac); } catch (e) {}
+  // one bass at a time: they change over in the middle, within a beat
+  const swap = (p, from, to) => { p.cancelScheduledValues(0); p.setValueAtTime(from, 0); p.setValueAtTime(from, mid - beat / 2); p.linearRampToValueAtTime(to, mid + beat / 2); };
+  swap(d.db.low.gain, -26, 0); swap(d.da.low.gain, 0, -26);
+}
+function hoqDjMixing(pm, cur) {
+  const d = _dj, ac = window.__hoqSCAC;
+  const off = d.elB.currentTime - hoqDjWant();
+  if (cur !== d.B || d.elB.paused || (!d.elA.paused && Math.abs(off) > 2)) { d.why = [cur !== d.B, d.elB.paused, off.toFixed(2)].join(); return hoqDjDone(pm, true); }   // you skipped, paused or jumped
+  if (ac.currentTime >= d.end + 0.1) { d.why = 'done'; return hoqDjDone(pm, false); }
+  hoqDjRun(d.elA, d.rA);
+  if (!d.elA.paused) hoqDjLineUp(ac.currentTime < d.t0 + 1.2 ? 0.03 : 0.004); else { d.held = false; hoqDjRun(d.elB, d.rB); }
+}
+function hoqDjDone(pm, quick) {
+  const d = _dj, back = pm.getCurrentSound() === d.A; d.st = '';
+  const keep = back ? d.da : d.db, drop = back ? d.db : d.da, S = back ? d.B : d.A, el = back ? d.elB : d.elA;
+  hoqDjSet(keep.gain.gain, 1, quick ? 0.12 : 0.02); hoqDjSet(keep.low.gain, 0, quick ? 0.12 : 0.02); hoqDjSet(drop.gain.gain, 0, quick ? 0.12 : 0.02);
+  // you went back to the old one, which never stopped
+  if (back && !d.elA.paused) hoqDjTell(d.A);
+  if (back) { d.M._element = d.elA; d.M._playerWithElement = d.a; window.__hoqMediaEl = d.elA; if (d.elA.__hoqAn) window.__hoqAudioAnalyser = d.elA.__hoqAn; }
+  setTimeout(() => { try { if (pm.getCurrentSound() !== S) S.disposePlayer(); } catch (e) {} if (el.paused) d.spare = el; }, 160);
+  // back to its own speed, slowly
+  const on = back ? d.elA : d.elB, gone = !back && pm.getCurrentSound() !== d.B;   // gone: you skipped on to a third one, in the same element
+  if (gone) hoqDjRun(on, 1);
+  d.glide = !gone && Math.abs(hoqDjRate(on) - 1) > 0.0005 ? { el: on, s: pm.getCurrentSound(), r: hoqDjRate(on), t: performance.now() } : null; if (!d.glide) d.rates.set(on, 1);
+  window.__hoqDjMix = false; try { hoqApplyFx(window.__hoqSCAC); } catch (e) {}
+  hoqDjForget();
+}
+// A song that was going already when SoundCloud started it: SoundCloud saw no start, and its
+// button said paused.
+function hoqDjTell(s) { try { s.pause(); s.play(); } catch (e) {} }
+function hoqDjAbort(pm, why) {
+  const d = _dj, on = pm.getCurrentSound() === d.B; d.st = ''; d.why = why || 'error'; window.__hoqDjPre = false;
+  if (on) {   // you skipped to it, or the old one ended first: it just plays
+    hoqDjSet(d.db.gain.gain, 1, 0.05); hoqDjSet(d.db.low.gain, 0, 0.05); hoqDjRun(d.elB, 1);
+    window.__hoqMediaEl = d.elB; if (d.elB.__hoqAn) window.__hoqAudioAnalyser = d.elB.__hoqAn;
+    const S = d.A, el = d.elA; setTimeout(() => { try { if (pm.getCurrentSound() !== S) S.disposePlayer(); } catch (e) {} if (el.paused) d.spare = el; }, 160);
+    if (d.elB.paused || d.elB.readyState < 2) { try { d.B.disposePlayer(); pm.playCurrent({ allowAdBreak: false }); } catch (e) {} }   // it hadn't loaded: from the top
+    else hoqDjTell(d.B);
+  } else {
+    try { d.B.disposePlayer(); } catch (e) {}
+    if (d.M._element === d.elB && pm.getCurrentSound() === d.A) { d.M._element = d.elA; d.M._playerWithElement = d.a; }
+    if (d.elB.paused) d.spare = d.elB;
+  }
+  hoqDjForget();
+}
+function hoqDjForget() { Object.assign(_dj, { A: null, B: null, a: null, b: null, M: null, da: null, db: null, elA: null, elB: null, p: null, plan: null, key: '' }); }
+function hoqDjGlide() {
+  const g = _dj.glide; if (!g) return;
+  const pm = hoqScPlayer(), x = pm.getCurrentSound() !== g.s ? 1 : Math.min(1, (performance.now() - g.t) / 16000), e = x * x * (3 - 2 * x);
+  hoqDjRun(g.el, x >= 1 ? 1 : g.r + (1 - g.r) * e); if (x >= 1) _dj.glide = null;
+}
+function hoqDjSafe() {
+  try { hoqDjTick(); } catch (e) {
+    try { console.warn('[hoq] DJ mixing: ' + (e && e.message)); scPost('log:dj: ' + String((e && e.message) || e).slice(0, 120)); } catch (x) {}
+    if (_dj.st) { try { const pm = hoqScPlayer(); if (_dj.st === 'mix') hoqDjDone(pm, true); else hoqDjAbort(pm); } catch (x) { _dj.st = ''; window.__hoqDjPre = false; hoqDjForget(); } }
+  }
+}
+window.__hoqDj = { get on() { return hoqDjOn(); }, set(o) { for (const [k, v] of Object.entries(o)) localStorage.setItem(k, v); _dj.key = ''; }, len: hoqDjLen, picks: hoqDjPicks, get says() { return hoqDjOn() ? _dj.last : ''; }, get state() { return _dj; } };
+
 // Friends' likes plays like Likes: the song you press plays right here, and the
 // rest of the list follows. The list is handed to SoundCloud's player as a playlist
 // that exists only in this page (never saved to the account), with fresh track
@@ -11696,7 +12202,7 @@ function setupEqPicker() {
   function tabsHtml() {
     if (!FX) return '';
     const s = FX.get();
-    const dot = { eq: window.__hoqEQ.isOn(), vol: s.boost > 0 || s.level || s.xfade > 0, space: !!s.space, speed: s.speed !== 1 };
+    const dot = { eq: window.__hoqEQ.isOn(), vol: s.boost > 0 || s.level || s.xfade > 0 || !!(window.__hoqDj && window.__hoqDj.on), space: !!s.space, speed: s.speed !== 1 };
     return '<div class="hoq-eq-tabs">' + [['eq', 'EQ'], ['vol', 'Volume'], ['space', 'Space'], ['speed', 'Speed']].map(([k, l]) =>
       '<button class="hoq-eq-tab' + (tab === k ? ' sel' : '') + '" data-t="' + k + '">' + l + (dot[k] ? '<i></i>' : '') + '</button>').join('') + '</div>';
   }
@@ -11719,9 +12225,28 @@ function setupEqPicker() {
     h += '<div class="hoq-eq-sec"><div class="hoq-eq-h"><div>Even out volume<small>Every song plays at the same loudness</small></div>' +
       '<div class="hoq-eq-sw hoq-lvl' + (s.level ? ' on' : '') + '" role="switch" aria-checked="' + s.level + '"></div></div></div>';
     h += '<div class="hoq-eq-sec hoq-eq-tip" style="border:0;margin:0;padding-top:0">For quiet tracks or weak speakers. A limiter keeps it from crackling.</div>';
-    h += '<div class="hoq-eq-sec"><div class="hoq-eq-h"><div>Crossfade<small>Each song fades out into the next</small></div><b class="hoq-xf-v">' + (s.xfade ? s.xfade + ' s' : 'Off') + '</b></div>' +
-      '<div class="hoq-eq-line"><input type="range" class="hoq-xf" min="0" max="8" step="1" value="' + s.xfade + '"></div></div>';
+    const DJ = hoqHasHost() && window.__hoqDj, dj = !!DJ && DJ.on;
+    h += '<div class="hoq-eq-sec"><div class="hoq-eq-h"><div>Crossfade<small>' + (dj ? 'DJ mixing does this now' : 'Each song fades out into the next') + '</small></div><b class="hoq-xf-v">' + (dj ? '–' : s.xfade ? s.xfade + ' s' : 'Off') + '</b></div>' +
+      '<div class="hoq-eq-line"><input type="range" class="hoq-xf" min="0" max="8" step="1" value="' + s.xfade + '"' + (dj ? ' disabled' : '') + '></div></div>';
+    if (DJ) {
+      const sw = (cls, on, name, sub) => '<div class="hoq-eq-h"><div>' + name + '<small>' + sub + '</small></div><div class="hoq-eq-sw ' + cls + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="' + name + '" tabindex="0"></div></div>';
+      h += '<div class="hoq-eq-sec">' + sw('hoq-dj', dj, 'DJ mixing', 'Plays the next song in over this one, on the beat');
+      if (dj) {
+        const len = DJ.len();
+        h += '<div class="hoq-eq-seg" style="margin:0 0 12px">' + [[8, 'Short'], [16, 'Medium'], [32, 'Long']].map(([v, l]) => '<button class="hoq-eq-preset' + (len === v ? ' sel' : '') + '" data-dj="' + v + '">' + l + '</button>').join('') + '</div>' +
+          sw('hoq-djp', DJ.picks(), 'Pick what fits', 'Of your next 8 songs, the best match goes first') +
+          '<div class="hoq-eq-tip hoq-dj-says">' + hoqEsc(DJ.says || 'Starts with the next song') + '</div>';
+      }
+      h += '</div>';
+    }
     menu.innerHTML = h; bindTabs();
+    if (DJ) {
+      const flip = (cls, fn) => { const b = menu.querySelector(cls); if (!b) return; const go = () => { fn(); reflectBtn(); render(); place(); const n = menu.querySelector(cls); if (n) n.focus({ preventScroll: true }); }; b.addEventListener('click', go); b.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); go(); } }); };
+      flip('.hoq-dj', () => DJ.set({ hoqDj: dj ? '0' : '1' }));
+      flip('.hoq-djp', () => DJ.set({ hoqDjPick: DJ.picks() ? '0' : '1' }));
+      menu.querySelectorAll('[data-dj]').forEach((el) => el.addEventListener('click', () => { DJ.set({ hoqDjLen: el.getAttribute('data-dj') }); render(); }));
+      if (dj) { const t = setInterval(() => { const e = menu.querySelector('.hoq-dj-says'); if (!e || !menu.isConnected || tab !== 'vol') return clearInterval(t); const x = DJ.says; if (x && e.textContent !== x) e.textContent = x; }, 1000); if (menu.__hoqDjT) clearInterval(menu.__hoqDjT); menu.__hoqDjT = t; }
+    }
     const xr = menu.querySelector('.hoq-xf'), xv = menu.querySelector('.hoq-xf-v'); fill(xr);
     xr.addEventListener('input', () => { fill(xr); FX.set({ xfade: +xr.value }); xv.textContent = +xr.value ? xr.value + ' s' : 'Off'; reflectBtn(); });
     const big = menu.querySelector('.hoq-eq-big');
@@ -14711,6 +15236,7 @@ function hoqExtrasStart() {
   }, true);
   setInterval(() => { try { hoqFreeOldSongs(); } catch (e) {} }, 5000);
   setInterval(() => { try { hoqStuckTick(); } catch (e) {} }, 5000);
+  setInterval(hoqDjSafe, 100);
   setInterval(() => { try { hoqCommentsTick(); } catch (e) {} }, 500);
   setInterval(() => { try { hoqMixTick(); } catch (e) {} }, 1000);
   setInterval(() => { try { hoqLyricsTick(); } catch (e) {} }, 250);

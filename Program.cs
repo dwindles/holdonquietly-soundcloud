@@ -139,6 +139,7 @@ partial class Program
             try { ShortcutHelper.EnsureShortcut("holdonquietly.desktop.app", "holdonquietly SoundCloud", System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName); } catch { }
 
         var app = new Application();
+        Dark.Start(app);
         CatchErrors(app);
         win = new Window
         {
@@ -639,6 +640,7 @@ partial class Program
                     WindowStartupLocation = WindowStartupLocation.CenterOwner,
                     Background = System.Windows.Media.Brushes.Black,
                 };
+                Dark.Caption(popup);
                 var pwv = new WebView2();
                 popup.Content = pwv;
                 // Closing the window doesn't end the page in it: every sign-in window
