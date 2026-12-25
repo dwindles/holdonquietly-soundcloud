@@ -2823,6 +2823,50 @@ const BASE_CSS = `
     background-color: var(--sc-accent, #ff5500) !important;
   }
   .sc-toggle.sc-toggle-active .sc-toggle-handle { background-color: #fff !important; }
+  .sc-toggle.sc-toggle-off { background-color: rgba(255,255,255,.10) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16) !important; }
+  .sc-toggle.sc-toggle-off .sc-toggle-handle { background-color: rgba(255,255,255,.62) !important; }
+  /* Tick boxes and round choices (Settings, upload, reports): SoundCloud's are plain white */
+  .sc-checkbox .sc-checkbox-check::before, .sc-radio .sc-radio-radio::after {
+    background-color: rgba(255,255,255,.05) !important; border-color: rgba(255,255,255,.28) !important; }
+  .sc-radio .sc-radio-radio::after { box-shadow: none !important; }
+  .sc-checkbox .sc-checkbox-check::before { border-radius: 5px !important; }
+  .sc-checkbox:hover .sc-checkbox-check::before, .sc-radio:hover .sc-radio-radio::after { border-color: rgba(255,255,255,.5) !important; }
+  .sc-checkbox .sc-checkbox-checkmark { opacity: 0 !important; }
+  .sc-checkbox .sc-checkbox-input:checked ~ .sc-checkbox-check::before {
+    background-color: var(--sc-accent, #ff5500) !important; border-color: var(--sc-accent, #ff5500) !important; }
+  .sc-checkbox .sc-checkbox-input:checked ~ .sc-checkbox-check .sc-checkbox-checkmark { opacity: 1 !important; }
+  .sc-checkbox .sc-checkbox-input:checked ~ .sc-checkbox-check .sc-checkbox-checkmark, .sc-checkbox .sc-checkbox-checkmark * { color: #fff !important; }
+  .sc-checkbox .sc-checkbox-input:disabled ~ .sc-checkbox-check { opacity: .45 !important; }
+  .sc-radio .sc-radio-input:checked ~ .sc-radio-radio::after { background-color: var(--sc-accent-text, var(--sc-accent, #ff5500)) !important;
+    border-color: var(--sc-accent-text, var(--sc-accent, #ff5500)) !important; box-shadow: inset 0 0 0 3px rgba(14,14,18,.82) !important; }
+  .sc-checkbox .sc-checkbox-input:focus-visible ~ .sc-checkbox-check::before, .sc-radio .sc-radio-input:focus-visible ~ .sc-radio-radio::after {
+    outline: 2px solid color-mix(in srgb, var(--sc-accent, #ff5500) 70%, transparent) !important; outline-offset: 2px; }
+  /* buttons SoundCloud paints the page's flat black or grey, slabs on glass (Clear all history, Add Google account) */
+  .sc-button-tertiary { background-color: transparent !important; }
+  .sc-button-tertiary:hover { background-color: rgba(255,255,255,.08) !important; }
+  .collectionSection__action.sc-button-tertiary, .sc-button-google {
+    background-color: rgba(255,255,255,.07) !important; border: 1px solid rgba(255,255,255,.12) !important; border-radius: 8px !important; }
+  .collectionSection__action.sc-button-tertiary:hover, .sc-button-google:hover { background-color: rgba(255,255,255,.13) !important; }
+  /* fields SoundCloud keeps flat grey: Share's link, embed code and "To", Edit profile's address */
+  .shareLink .sc-input, .widgetCustomization__textInput, .widgetCustomization__height select, select.widgetCustomization__height,
+  .widgetCustomizationColor__colorInput, .tokenInput__wrapper.sc-input, .permalinkTextfield__inputWrapper {
+    background-color: rgba(255,255,255,.06) !important; border: 1px solid rgba(255,255,255,.12) !important; border-radius: 8px !important; color: #ececf1 !important; }
+  .shareLink .sc-input:focus, .widgetCustomization__textInput:focus, .widgetCustomizationColor__colorInput:focus,
+  .tokenInput.focused .tokenInput__wrapper.sc-input, .permalinkTextfield__inputWrapper:focus-within { border-color: var(--sc-accent, #ff5500) !important; }
+  .tokenInput__input, .permalinkTextfield__inputWrapper :is(.permalinkTextfield__prefixText, .permalinkTextfield__input) {
+    background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+  .widgetCustomizationColor__colorBoxList { background: transparent !important; }
+  .sc-social-logo-48.shareButton:not([class*="sc-social-logo-t"]):not([class*="sc-social-logo-f"]):not([class*="sc-social-logo-p"]) { background-color: rgba(255,255,255,.08) !important; }
+  a.fullHero__titleTextText * { text-shadow: none !important; }   /* a station's title: glow painted over see-through letters */
+  /* SoundCloud's own "Yikes, we were unable to process your request": a white page with a black box */
+  body:has(> #maintenance) { background: #0b0b0f !important; margin: 0 !important; }
+  #maintenance { box-sizing: border-box !important; width: min(520px, 88vw) !important; margin: 24vh auto 0 !important; padding: 34px 38px !important;
+    background: rgba(255,255,255,.04) !important; border: 1px solid rgba(255,255,255,.10) !important; border-radius: 16px !important;
+    color: #a9a9b2 !important; font: 14px/1.55 "Segoe UI", system-ui, sans-serif !important; }
+  #maintenance h1 { margin: 0 0 14px !important; color: #fff !important; font: 700 24px/1.3 "Segoe UI", system-ui, sans-serif !important; }
+  /* the browser's own drop-down ("New message: Everyone") */
+  select.sc-select { background-color: rgba(255,255,255,.07) !important; border: 1px solid rgba(255,255,255,.14) !important; border-radius: 8px !important; color: #e8e8ea !important; }
+  select.sc-select:hover { background-color: rgba(255,255,255,.12) !important; }
 
   /* Discover tile carousel: snappier tile animation + slightly rounder artwork */
   .tileGallery__sliderPanelSlide .playableTile { transition: transform .12s ease !important; }
@@ -3276,6 +3320,13 @@ const BASE_CSS = `
   html.hoq-auth label:has(> .ui-evo-input) { background: rgba(255,255,255,.05) !important; border-color: rgba(255,255,255,.10) !important; border-radius: 10px !important; }
   html.hoq-auth label:has(> .ui-evo-input:focus) { border-color: var(--sc-accent, #ff5500) !important; }
   html.hoq-auth a { color: var(--sc-accent-text, var(--sc-accent, #ff5500)) !important; }
+  /* Settings > Security: another frame, a flat black slab with orange links */
+  html.hoq-mobi, html.hoq-mobi body { background: transparent !important; }
+  html.hoq-mobi [class*="Common_card__"] { background: rgba(14,14,18,.42) !important; border-color: rgba(255,255,255,.10) !important; }
+  html.hoq-mobi [class*="Common_twoFactorGrayButton"] { background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.12) !important; border-radius: 10px !important; }
+  html.hoq-mobi [class*="Common_twoFactorGrayButton"]:hover { background: rgba(255,255,255,.14) !important; }
+  html.hoq-mobi :is([class*="Status_icon__"], [class*="TotpMethod_icon__"]) { background: rgba(255,255,255,.07) !important; }
+  html.hoq-mobi a { color: var(--sc-accent-text, var(--sc-accent, #ff5500)) !important; }
   /* New playlist, "Add some from your likes": SoundCloud fades long titles out under the
      button with a strip of its flat black, a smudge on glass. Titles stop before it. */
   .createPlaylistSuggestion__addContainer { background: none !important; }
@@ -4409,17 +4460,18 @@ function hoqAccentText(hex, want = 0.27) {
 
 // SoundCloud's sign-in box is a frame from another address: our CSS is in it, but not your
 // colour. It asks this page, which answers with colours and nothing else.
-const HOQ_AUTH = 'https://secure.soundcloud.com', HOQ_SC = 'https://soundcloud.com';
-function hoqAuthColour(to) {
+// The same goes for Settings > Security, a page of SoundCloud's phone site in a frame.
+const HOQ_AUTH = 'https://secure.soundcloud.com', HOQ_MOBI = 'https://mobi.soundcloud.com', HOQ_SC = 'https://soundcloud.com';
+function hoqAuthColour(to, origin) {
   const s = document.documentElement.style, o = {};
   for (const k of ['--sc-accent', '--sc-accent-text', '--sc-accent-bg']) o[k] = s.getPropertyValue(k).trim();
-  try { to.postMessage({ hoqAccent: o }, HOQ_AUTH); } catch (e) {}
+  try { to.postMessage({ hoqAccent: o }, origin); } catch (e) {}
 }
 if (window.top === window && location.origin === HOQ_SC) window.addEventListener('message', (e) => {
-  if (e.origin !== HOQ_AUTH || !e.data || e.data.hoqAccentPlease !== 1) return;
-  e.stopImmediatePropagation(); hoqAuthColour(e.source);
+  if ((e.origin !== HOQ_AUTH && e.origin !== HOQ_MOBI) || !e.data || e.data.hoqAccentPlease !== 1) return;
+  e.stopImmediatePropagation(); hoqAuthColour(e.source, e.origin);
 }, true);
-else if (window.top !== window && location.origin === HOQ_AUTH) {
+else if (window.top !== window && (location.origin === HOQ_AUTH || location.origin === HOQ_MOBI)) {
   window.addEventListener('message', (e) => {
     const o = e.origin === HOQ_SC && e.data && e.data.hoqAccent; if (!o || typeof o !== 'object') return;
     e.stopImmediatePropagation();
@@ -5579,7 +5631,9 @@ const HOQ_CHANGES = [
     ['new', 'pc', 'DJ mixing: the next song comes in over the one that’s on, at the same speed and on the beat, and the bass changes over halfway. Off until you switch it on: the EQ button in the header → Volume. Songs without a steady beat are blended.'],
     ['new', 'pc', 'Pick what fits (with DJ mixing): of your next 8 songs, the closest in speed, key and loudness plays first. Albums and songs you queued yourself keep their order.'],
     ['fix', '', 'Names and links in your accent colour stay readable when the colour is a dark one, like navy from a cover.'],
-    ['fix', 'pc', 'The app’s own messages, its sign-in window and the save-picture window are dark like the rest.'],
+    ['fix', '', 'More of SoundCloud has the theme: tick boxes, round choices and switches in Settings, Settings → Security, the Share and Edit profile fields, missing songs and the search page’s heading.'],
+    ['fix', '', 'Names under likes and followers, and station titles, are sharp again. A glow was smudging them.'],
+    ['fix', 'pc', 'SoundCloud’s sign-in box, the “can’t reach this page” screen, the app’s own messages and the save-picture window are dark, in your colour.'],
   ] },
   { id: 'v1.6.56', title: 'v1.6.56: songs start when they should', when: 'Dec 25, 2026', items: [
     ['fix', '', 'Opening a song from a jam, search or a pop-up starts it every time.'],
@@ -15393,6 +15447,7 @@ function boot() {
   try { injectBaseCSS(); } catch (e) {}
   try { applyAccent(readAccent()); } catch (e) {}
   if (location.origin === HOQ_AUTH) document.documentElement.classList.add('hoq-auth');
+  if (location.origin === HOQ_MOBI && window.top !== window) document.documentElement.classList.add('hoq-mobi');
   // The titlebar, interactions, panels and context menu are top-frame ONLY.
   if (window.top !== window) return;
   // The browser's own "can't reach this page": no storage, and nothing of SoundCloud's

@@ -63,7 +63,10 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
 
 - **Colours from the cover.** The whole app recolours to the two main colours of
   the playing track's artwork ("Match song cover"), or a fixed accent / gradient
-  you pick. Everything reads `--sc-accent` / `--sc-accent-bg`.
+  you pick. Fills read `--sc-accent` / `--sc-accent-bg`. Words and icons read
+  `--sc-accent-text` (gradient words `--sc-accent-text-bg`): the same colour, lightened
+  until it can be read on dark (`hoqAccentText`). `html.hoq-acc-dark` is on while the
+  accent is too dark for SoundCloud's black Play triangle.
 - **Cover background.** The page sits on a blurred, dimmed copy of the current
   cover (or a custom image), with a soft vignette. Panels are translucent over it.
 - **One calm style.** Grey icon buttons with a soft hover tile, accent used for
@@ -558,7 +561,8 @@ handles speed (`playbackRate` with `preservesPitch` off) and the crossfade envel
   our EQ. The `connect`/`disconnect` hooks know about them. Fades are scheduled on the
   audio clock, and so is the tick during a mix: timers slow to once a second in the tray.
 - If anything isn't where it's expected, there's no mix and the next song starts as usual.
-  `state.why` says why the last one ended or was called off.
+  `state.why` says why the last one ended or was called off, and each mix leaves one
+  `dj:` line in the log (mixed / cut short / called off, on the beat or blended).
 
 ### Stats
 
@@ -1107,6 +1111,17 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   and dark text, and passed a black slab over the cover background, text off the
   screen, a dialog inside a dialog and a button of ours on top of SoundCloud's.
   After a sweep, look at the screenshots, with the cover background on.
+- **Frames from another address have our CSS but not your colour** (their storage is
+  their own, so they'd be orange): the sign-in box (`secure.soundcloud.com`, class
+  `hoq-auth`) and Settings → Security (`mobi.soundcloud.com`, `hoq-mobi`). They ask the
+  page (`hoqAccentPlease`) and get three colours back, nothing else; both sides check
+  the origin, and the colours have to look like colours. A new frame needs its address
+  in both checks and a class in `boot()`.
+- **Pages with nothing of SoundCloud's app on them** are dressed apart: the browser's
+  "can't reach this page" (`hoqErrorPage`) and SoundCloud's "Yikes" (`#maintenance`).
+- **See-through letters and `text-shadow`:** accent names are a gradient showing through
+  transparent letters, and a shadow paints on top of that, a smudge. Turn it off on the
+  element and on everything inside it.
 - **SoundCloud's dark surfaces are opaque** (#121212, #303030). On the cover
   background they're slabs: give a surface a tint, and a fade a `mask-image`.
 - **`html.hoq-anon .modal` hides every dialog** on the signed-out phone site (it's
