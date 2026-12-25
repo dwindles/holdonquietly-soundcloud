@@ -13,7 +13,7 @@
     <!-- App version. BUMP THIS before publishing a new release, and tag the
          GitHub release "v<this>" (e.g. v1.0.1). The in-app auto-updater compares
          this against the latest GitHub release. -->
-    <Version>1.6.55</Version>
+    <Version>1.6.56</Version>
     <!-- Packs the single-file exe (209 -> 89 MB): half the download, ~0.2 s more at start. -->
     <EnableCompressionInSingleFile Condition="'$(PublishSingleFile)' == 'true'">true</EnableCompressionInSingleFile>
   </PropertyGroup>

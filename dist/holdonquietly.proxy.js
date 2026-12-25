@@ -790,6 +790,17 @@ function hoqApplyEqGains(ac) {
       } catch (e) {}
       return realConnect.apply(this, arguments);
     };
+    // ...and out again the same way. SoundCloud unplugs a finished song from the destination;
+    // it was never plugged in there, so that threw, and SoundCloud took it for a broken player:
+    // an error report for every song, with up to 5 MB of its log in it, kept in memory.
+    const realDisconnect = P.disconnect;
+    P.disconnect = function (dest) {
+      if (dest instanceof Dest) {
+        const eqIn = dest.context.__hoqEqIn;
+        if (eqIn && eqIn !== this) { try { return realDisconnect.call(this, eqIn); } catch (e) {} }
+      }
+      return realDisconnect.apply(this, arguments);
+    };
   } catch (e) {}
 })();
 // Read/write access for the EQ UI. Persisted, and re-applied whenever the context
@@ -5482,6 +5493,15 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'v1.6.56', title: 'v1.6.56: songs start when they should', when: 'Dec 25, 2026', items: [
+    ['fix', '', 'Opening a song from a jam, search or a pop-up starts it every time.'],
+    ['fix', '', 'The play button on a song page you’d been on before could get stuck on Pause, or resume a different song.'],
+    ['fix', 'pc', 'A song that hangs at 0:00 is asked for again, then skipped. Before, the music could stay stuck for hours.'],
+    ['fix', 'pc', 'Joining a jam puts you where the host is, not a few seconds behind.'],
+    ['fix', '', 'Skipping songs is smooth again: the short freeze at each new song is gone.'],
+    ['fix', '', 'Every song left up to 5 MB behind in memory when it ended. It doesn’t any more.'],
+    ['fix', 'pc', 'The app could close without a word if it was opened while the last one was still closing. It waits now, and an unexpected error no longer closes it.'],
+  ] },
   { id: 'v1.6.55', title: 'v1.6.55: ListenBrainz fixed, and a lighter app', when: 'Dec 23, 2026', items: [
     ['fix', 'pc', 'ListenBrainz no longer stops after one song. If your account there can’t take plays yet (its email isn’t verified, or it’s paused), the app says so, keeps your plays, and sends them all once it can.'],
     ['fix', 'pc', 'Memory no longer grows with every song you play. After a long night it could reach 2 GB and reload the page.'],

@@ -906,6 +906,12 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   `{"toString":1,"valueOf":1}`, and `null` is valid JSON. An error nobody catches in a
   request ends the whole server, with the jams and sign-ins it holds in memory. Both
   servers catch it around every message body; keep new routes inside `readBody`.
+- **Whatever our `connect` hook reroutes, `disconnect` has to undo.** SoundCloud unplugs a
+  finished song from the destination, but the hook had plugged it into our EQ, so that threw inside
+  its `_kill()`. It took it for a broken player and filed an `IMPLEMENTATION_ERROR` with a
+  copy of its log, audio chunks written out as text included: up to 5 MB for every song, never
+  freed, and since v1.6.55 (which shuts old players itself) for every song played.
+  `node after.js` in hoq-soundcloud-checks counts failed disconnects and memory over 16 songs.
 - **A song page you've been on before can be wrong about what's playing** (SoundCloud's
   bug, with or without us). It comes back as you left it: "Pause" that does nothing, or Play that
   resumes the other song. `hoqFrameTell` repeats SoundCloud's own two messages to it
