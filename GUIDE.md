@@ -103,7 +103,7 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
     the two is quiet. Songs with no steady beat, or too far apart in speed, are
     blended instead (5–12 s). It takes over from Crossfade while it's on.
     - **Pick what fits** (on with it): of the next 8 songs, the one closest in
-      speed, key and loudness goes first. Songs you queued yourself and the
+      speed, key and loudness goes first. Albums, songs you queued yourself and the
       last song in the queue stay where they are.
     - The line under it says what's coming ("Next: …, on the beat (118 → 120 BPM)").
     - No mix for: repeat-one, a jam, Go+ previews and YouTube songs, or with nothing

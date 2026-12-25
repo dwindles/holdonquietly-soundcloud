@@ -483,6 +483,8 @@ partial class Program
         core.Settings.AreDefaultContextMenusEnabled = false; // no browser Save-as/Print/Inspect menu
         core.Settings.AreDevToolsEnabled = true; // real inspector (opened from our context menu / F12)
         try { wv.DefaultBackgroundColor = System.Drawing.Color.FromArgb(11, 11, 12); } catch { }
+        // the browser's own dialogs and drop-down lists: dark, also where Windows is set to light
+        try { core.Profile.PreferredColorScheme = CoreWebView2PreferredColorScheme.Dark; } catch { }
 
         // The header "play SoundCloud out of <device>" picker needs enumerateDevices()
         // to return real device names + ids, and setSinkId() to a specific device to be
@@ -2258,6 +2260,8 @@ partial class Program
         // tests only (a test copy never connects to Discord): a frame as if Discord sent it
         if (IsTestCopy && m == "errtest") throw new InvalidOperationException("errtest");   // CatchErrors, WinShell.cs
         if (IsTestCopy && m != null && m.StartsWith("rpctest:frame:")) { DiscordRpc.TestFrame(m.Substring(14)); return; }
+        // one line per DJ mix: what came of it
+        if (m != null && m.StartsWith("dj:")) { Log("dj: " + new string(m.Substring(3).Where(c => !char.IsControl(c)).Take(140).ToArray())); return; }
         if (m != null && m.StartsWith("stuck:")) { Log("playback: stuck song, " + (m.Length > 60 ? m.Substring(6, 54) : m.Substring(6))); return; }
         if (m == "lastfm:connect") { _ = LastFm.Connect(); return; }
         if (m == "lastfm:disconnect") { LastFm.Disconnect(); return; }
