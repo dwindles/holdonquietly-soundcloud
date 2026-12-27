@@ -1138,9 +1138,12 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   SoundCloud's API doesn't answer the proxy's origin for the search.
 - **Pick up where you left off** is switched off: jumping back the moment a song
   starts stalled playback on signed-in accounts. The position is still saved.
-- **holdonquietlySC bot** shows offline in Discord because nothing signs in as it.
-  Rich Presence only uses the app ID. Making it online needs a small always-on bot
-  with its token on the server.
+- **holdonquietlySC bot** (`proxy/holdonquietlysc-bot.js`, pm2 `holdonquietlysc-bot`,
+  `/opt/holdonquietlysc-bot/bot.js`): `/listening`, `/np`, `/jams`, `/feed` and `/app`
+  in the Discord server, from what the friends server already shows every app. It
+  shows offline while it has no token (`DISCORD_TOKEN` in `.env` next to it, chmod
+  600; `pm2 logs holdonquietlysc-bot` says so). Rich Presence only uses the app ID
+  and never needed the bot. The website's bot, called holdonquietly, is a different one.
 - **Go+ tracks** play in full on SoundCloud only with a Go+ subscription. The app
   doesn't get around that: it plays the song's YouTube upload in YouTube's own
   player instead (§3). YouTube's rules keep that player on screen (at least
