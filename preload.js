@@ -5598,7 +5598,7 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
-  { id: 'v1.6.57', title: 'v1.6.57: DJ mixing', when: 'Dec 26, 2026', items: [
+  { id: 'v1.6.57', title: 'v1.6.57: DJ mixing', when: 'Dec 27, 2026', items: [
     ['new', 'pc', 'DJ mixing: the next song comes in over the one that’s on, at the same speed and on the beat, and the bass changes over halfway. Off until you switch it on: the EQ button in the header → Volume. Songs without a steady beat are blended.'],
     ['new', 'pc', 'Pick what fits (with DJ mixing): of your next 8 songs, the closest in speed, key and loudness plays first. Albums and songs you queued yourself keep their order.'],
     ['fix', '', 'Names and links in your accent colour stay readable when the colour is a dark one, like navy from a cover.'],
