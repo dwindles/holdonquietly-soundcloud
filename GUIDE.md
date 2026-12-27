@@ -66,7 +66,14 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   you pick. Fills read `--sc-accent` / `--sc-accent-bg`. Words and icons read
   `--sc-accent-text` (gradient words `--sc-accent-text-bg`): the same colour, lightened
   until it can be read on dark (`hoqAccentText`). `html.hoq-acc-dark` is on while the
-  accent is too dark for SoundCloud's black Play triangle.
+  accent is too dark for SoundCloud's black Play triangle. Words *on* a solid accent read
+  `--sc-on-accent` (white, or near-black when the accent is a light one): use it, never
+  plain `#fff`, for a filled button.
+- **Artist Studio** (`/artists/...`, its side menu and every page): `html.hoq-studio` on
+  the frame, set by `themeFrames`. SoundCloud paints it from a few MUI variables, so those
+  are overridden and most of it follows. Its hard-coded orange sits in its own rules
+  (inside `@layer mui`), so `hoqStudioTidy` rewrites them; the Benefits cards are drawn
+  light and turned over with a filter, so those words get turned back (`.hoq-turned`).
 - **Cover background.** The page sits on a blurred, dimmed copy of the current
   cover (or a custom image), with a soft vignette. Panels are translucent over it.
 - **One calm style.** Grey icon buttons with a soft hover tile, accent used for
@@ -143,6 +150,9 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
       all show the pressed song.
     - Pressing its button again pauses or plays it.
     - When it ends, the next row of the list it was pressed in plays.
+    - A playlist or album with nothing SoundCloud will play: its own button plays all of
+      it, one song after another. Next and Previous go through it.
+    - Their buttons look like any other play button (`html.hoq-goyt`), not greyed out.
     - Starting any song SoundCloud can play ends it.
   - **No match:** the card says so and the preview plays.
   - **Doesn't reach YouTube:** the EQ and effects, speed and the output-device
@@ -179,6 +189,10 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   Friends' view and player (`_flKind`, `hoqFlList`, `hoqFlRender`, `hoqFlItems`, `hoqFlClick`).
   **Friends** ("Friends' likes" until v1.6.52) and Fresh are drawn after SoundCloud's own Likes
   page, measured off it: covers five across, its heading, view switch (`hoqFlView`) and Filter.
+  - **The tabs are there with SoundCloud's own:** a one-frame CSS animation on the row
+    (`hoq-libnav`) tells the page it was drawn; the 1.2 s round is only the fallback.
+  - **The lists are looked up ahead** when you open your Library (`hoqFlWarm`), and an old
+    list stays up while the new one loads. From nothing: Friends ~3 s, Fresh ~7 s.
 - **Likes' own buttons** (PC only, `hoqLikesTools`): Play all, Shuffle, and two more.
   Both read all your likes (`hoqMyLikes`, 200 a page).
   - **Forgotten** (`hoqForgotPlay`): all your likes shuffled, the ones this app
@@ -683,7 +697,16 @@ models have). If any of it can't be found, the song's page opens instead.
        yourself is still noticed.
      - `html.hoq-yt-solo` lays the song over the bar's song slot.
      - At the end, `hoqGoNextBtn` presses the next play button in the list.
-6. **Open links outside.** NewWindowRequested sends youtube.com links to the
+   - **A whole playlist** (`hoqGoSet`, from its own greyed button, found by `hoqPressedSet`):
+     its songs go in `_yt.list` and `hoqGoStep` moves through it. That button is a link to
+     nowhere, so the press must always be stopped: let through, it reloads the page.
+   - **The last press wins:** any other play press drops a look-up still going
+     (`_goManualFor`) and stops a manual song at once. The song that was in the bar can be
+     started by a button we don't catch, so `hoqGoTick` also ends a manual song when
+     SoundCloud's player goes quiet for it and then starts again.
+   - **Other song pages** are still told what SoundCloud has on (`hoqFrameTell`) while a
+     Go+ song plays; only that song's own page isn't. Else their button says Pause.
+7. **Open links outside.** NewWindowRequested sends youtube.com links to the
    default browser, like every site that isn't SoundCloud's (§7).
 
 ---

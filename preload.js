@@ -943,6 +943,8 @@ const BASE_CSS = `
      Secondary and tertiary buttons are a light tint, not its flat #303030 / #121212:
      those were grey and black slabs on the cover background (Dec 6). */
   /* our Library tabs (Friends, Fresh) stay on one line */
+  .l-nav .collectionNav { animation: hoq-libnav 1ms; }
+  @keyframes hoq-libnav { from { outline-color: transparent; } }
   .collectionNav .hoq-fl-tab .g-tabs-link { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
   html:root, html .theme-light, html .theme-dark {
 --surface-color: #121212;
@@ -1262,7 +1264,7 @@ const BASE_CSS = `
   .sc-button-small.sc-button-primary, .followButton.sc-button-cta {
     background: var(--sc-accent-bg, #ff5500) !important;
     border-color: transparent !important;
-    color: #fff !important;
+    color: var(--sc-on-accent, #fff) !important;
   }
   /* Blue text/links -> accent (gradient-aware via background-clip:text) */
   a.sc-link-primary, .sc-link-primary,
@@ -1338,10 +1340,19 @@ const BASE_CSS = `
     background-color: var(--sc-accent, #ff5500) !important;
     background-image: none !important;
     border-color: transparent !important;
-    color: #fff !important;
+    color: var(--sc-on-accent, #fff) !important;
     transition: background-color .15s ease !important;
   }
   html.hoq-acc-dark .sc-button-play :is(div, svg) { color: #fff !important; }
+  /* Go+ songs play here (from YouTube), so their button isn't greyed out */
+  html.hoq-goyt .sc-button-play.sc-button-disabled { opacity: 1 !important; cursor: pointer !important; pointer-events: auto !important; }
+  html.hoq-goyt .sc-button-play.sc-button-disabled * { cursor: pointer !important; }
+  .hoq-go-on.sc-button-play, .hoq-go-on .sc-button-play { position: relative !important; }
+  .hoq-go-on.sc-button-play svg, .hoq-go-on .sc-button-play svg { visibility: hidden !important; }
+  .hoq-go-on.sc-button-play::after, .hoq-go-on .sc-button-play::after { content: '' !important; display: block !important; position: absolute !important; left: 50% !important; top: 50% !important;
+    width: 30% !important; height: 34% !important; margin: 0 !important; border: 0 !important; transform: translate(-50%, -50%) !important; color: #000;
+    background: linear-gradient(90deg, currentColor 34%, transparent 34% 66%, currentColor 66%) !important; }
+  html.hoq-acc-dark .hoq-go-on.sc-button-play::after, html.hoq-acc-dark .hoq-go-on .sc-button-play::after { color: #fff; }
   /* ...but TRANSLUCENT only when overlaid on a song cover, so art shows through */
   .sound__artwork .sc-button-play, .audibleTile__artwork .sc-button-play,
   .sound__coverArt .sc-button-play, .fullListenHero__artwork .sc-button-play,
@@ -1360,7 +1371,7 @@ const BASE_CSS = `
     background: var(--sc-accent-bg, #ff5500) !important;
     background-color: var(--sc-accent, #ff5500) !important;
     border-color: transparent !important;
-    color: #fff !important;
+    color: var(--sc-on-accent, #fff) !important;
     border-radius: 7px !important;
     height: 30px !important;
     padding: 0 16px !important;
@@ -1457,7 +1468,7 @@ const BASE_CSS = `
      sat at the top of the row, and its label is "secondary" grey text on the
      accent. Center the wrapper; label solid white. */
   .header__upload { display: flex !important; align-items: center !important; align-self: stretch !important; }
-  a.uploadButton .uploadButton__title { color: #fff !important; -webkit-text-fill-color: #fff !important; background: none !important; }
+  a.uploadButton .uploadButton__title { color: var(--sc-on-accent, #fff) !important; -webkit-text-fill-color: var(--sc-on-accent, #fff) !important; background: none !important; }
 
   /* Header avatar + icon buttons: subtle accent glow so they don't look plain */
   .header__userNav img, .userNavButton__avatar, .userBadge__image .sc-artwork {
@@ -1980,7 +1991,7 @@ const BASE_CSS = `
   .select__list li:hover, .select__option:hover, .select__list a:hover,
   .collectionSection__filterSelect [role="option"]:hover,
   .collectionSection__filterSelect [role="option"][aria-selected="true"] {
-    background: var(--sc-accent, #ff5500) !important; color: #fff !important;
+    background: var(--sc-accent, #ff5500) !important; color: var(--sc-on-accent, #fff) !important;
   }
 
   /* ---- Bottom player: color-only polish (NO layout changes) ---- */
@@ -2390,7 +2401,7 @@ const BASE_CSS = `
     box-shadow: 0 0 14px color-mix(in srgb, var(--sc-accent, #ff5500) 30%, transparent) !important;
   }
   .userInfoBar__buttons .sc-button-cta, .userInfoBar__buttons .sc-button-insights {
-    background: var(--sc-accent, #ff5500) !important; color: #fff !important; border-color: transparent !important;
+    background: var(--sc-accent, #ff5500) !important; color: var(--sc-on-accent, #fff) !important; border-color: transparent !important;
     box-shadow: 0 0 14px color-mix(in srgb, var(--sc-accent, #ff5500) 40%, transparent) !important;
   }
   .userInfoBar__buttons .sc-button svg { fill: currentColor !important; }
@@ -2436,7 +2447,7 @@ const BASE_CSS = `
     color: #fff !important; border-color: color-mix(in srgb, var(--sc-accent, #ff5500) 50%, transparent) !important;
   }
   .editSpotlight .sc-button-cta, .editSpotlight__saveButton {
-    background: var(--sc-accent, #ff5500) !important; color: #fff !important; border-color: transparent !important;
+    background: var(--sc-accent, #ff5500) !important; color: var(--sc-on-accent, #fff) !important; border-color: transparent !important;
   }
 
   /* ===== Search left panel (.l-fixed-left) → real acrylic side panel ===== */
@@ -3083,7 +3094,7 @@ const BASE_CSS = `
   .dropdownMenu:not(:has(.dropdownContent, .dropdownContent__container)) .sc-button:hover,
   .dropdownMenu:not(:has(.dropdownContent, .dropdownContent__container)) button:hover,
   .dropdownMenu:not(:has(.dropdownContent, .dropdownContent__container)) a[role="menuitem"]:hover {
-    background: var(--sc-accent, #ff5500) !important; color: #fff !important;
+    background: var(--sc-accent, #ff5500) !important; color: var(--sc-on-accent, #fff) !important;
   }
   .dropdownMenu:not(:has(.dropdownContent, .dropdownContent__container)) .sc-button:hover * { color: #fff !important; }
 
@@ -3217,7 +3228,7 @@ const BASE_CSS = `
     background: rgba(255,255,255,0.08) !important; color: #fff !important;
   }
   .linkMenu__activeItem .linkMenu__link {
-    background: var(--sc-accent, #ff5500) !important; color: #fff !important;
+    background: var(--sc-accent, #ff5500) !important; color: var(--sc-on-accent, #fff) !important;
   }
   /* The "Sorted by: Newest" button that opens the menu — transparent + accent
      glow so it matches the themed dropdown instead of SC's grey pill. */
@@ -3446,11 +3457,11 @@ const BASE_CSS = `
   .playControls .volume__button, .playControls .volume__button * { color: #a6a6b0 !important; fill: currentColor !important; background: transparent !important; border-color: transparent !important; }
   .playControls .volume__button:hover, .playControls .volume__button:hover * { color: #fff !important; }
   .playControls .hoq-vol-pct { color: #8e8e99 !important; font: 500 11px Inter,-apple-system,Arial,sans-serif !important; font-variant-numeric: tabular-nums !important; }
-  .playControls .playControls__play { border-radius: 10px !important; box-shadow: none !important; color: #fff !important;
+  .playControls .playControls__play { border-radius: 10px !important; box-shadow: none !important; color: var(--sc-on-accent, #fff) !important;
     background-color: var(--sc-accent, #ff5500) !important; transition: filter .12s ease, transform .1s ease !important; }
   .playControls .playControls__play:hover { filter: brightness(1.1) !important; }
   .playControls .playControls__play:active { transform: scale(.95) !important; }
-  .playControls .playControls__play svg { color: #fff !important; fill: #fff !important; }
+  .playControls .playControls__play svg { color: var(--sc-on-accent, #fff) !important; fill: var(--sc-on-accent, #fff) !important; }
   .playbackSoundBadge .playbackSoundBadge__titleLink, .playbackSoundBadge .playbackSoundBadge__titleLink span {
     background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important;
     -webkit-text-fill-color: currentColor !important; color: #ececf1 !important; font-weight: 600 !important; text-shadow: none !important; }
@@ -3545,7 +3556,7 @@ const MUI_CSS = `
   .MuiButton-contained.MuiButton-colorPrimary {
     background: var(--sc-accent-bg, #ff5500) !important;
     background-color: var(--sc-accent, #ff5500) !important;
-    color: #fff !important;
+    color: var(--sc-on-accent, #fff) !important;
   }
   .MuiButton-contained.MuiButton-colorPrimary:hover { filter: brightness(1.12); }
   /* Hero play button: outlined + colorContrast. Fill it so it reads as the
@@ -3599,21 +3610,58 @@ const MUI_CSS = `
     border: 1px solid rgba(255,255,255,0.07) !important; border-radius: 14px !important; box-shadow: none !important;
   }
   html.hoq-insights .hoq-proteaser {
-    background: color-mix(in srgb, var(--sc-accent, #ff5500) 9%, rgba(255,255,255,0.03)) !important; background-image: none !important;
-    border: 1px solid color-mix(in srgb, var(--sc-accent, #ff5500) 24%, transparent) !important; border-radius: 12px !important;
+    background: rgba(255,255,255,0.03) !important; background-image: none !important;
+    border: 1px solid rgba(255,255,255,0.07) !important; border-radius: 12px !important;
     box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   }
-  html.hoq-insights .hoq-proteaser .MuiTypography-root { color: #e6e6ea !important; }
+  html.hoq-insights .hoq-proteaser .MuiTypography-root { color: #b9b9c1 !important; }
   /* (not "upsell" in the class name: BASE_CSS hides anything called that) and the
      wrapper SoundCloud paints gold goes plain */
   html.hoq-insights :has(> .hoq-proteaser) { background: transparent !important; background-image: none !important; box-shadow: none !important; }
   html.hoq-insights .hoq-proteaser button, html.hoq-insights .hoq-proteaser .MuiButton-contained {
-    background: color-mix(in srgb, var(--sc-accent, #ff5500) 24%, transparent) !important; background-image: none !important;
-    color: #fff !important; border: 0 !important; border-radius: 99px !important;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc-accent, #ff5500) 55%, transparent) !important;
+    background: transparent !important; background-image: none !important; filter: none !important;
+    color: #b9b9c1 !important; border: 1px solid rgba(255,255,255,0.14) !important; border-radius: 99px !important; box-shadow: none !important;
+    height: 30px !important; min-height: 0 !important; padding: 0 14px !important;
   }
-  html.hoq-insights .hoq-proteaser button:hover { background: color-mix(in srgb, var(--sc-accent, #ff5500) 38%, transparent) !important; }
-  html.hoq-insights .hoq-proteaser button .MuiTypography-root { color: #fff !important; }
+  html.hoq-insights .hoq-proteaser button:hover { background: rgba(255,255,255,0.07) !important; }
+  html.hoq-insights .hoq-proteaser button .MuiTypography-root { margin: 0 !important; line-height: 1 !important; color: inherit !important; font-size: 12.5px !important; font-weight: 500 !important; }
+  html.hoq-insights .hoq-proteaser button:hover { color: #fff !important; }
+
+  /* --- Artist Studio (/artists/..., its side menu and every page in it): SoundCloud's own
+     surfaces there are solid #121212 / #212121, black slabs on the cover background ------ */
+  html.hoq-studio, html.hoq-studio .mui-theme-dark, html.hoq-studio [data-mui-color-scheme] {
+    --mui-palette-background-default: transparent !important;
+    --mui-palette-background-tonal: rgba(14,14,16,0.44) !important;
+    --mui-palette-background-dark: rgba(14,14,16,0.44) !important;
+    --mui-palette-background-low: rgba(255,255,255,0.07) !important;
+  }
+  html.hoq-studio #artist-left-navigation, html.hoq-studio #artist-left-navigation::before { background: transparent !important; }
+  html.hoq-studio #artist-left-navigation .MuiListSubheader-root {
+    position: static !important; background: transparent !important; color: #a9a9b2 !important;
+    text-transform: none !important; letter-spacing: 0 !important; font-size: 12.5px !important; text-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+  html.hoq-studio #artist-left-navigation .MuiListItemButton-root { border-radius: 9px !important; transition: background-color .12s ease !important; }
+  html.hoq-studio #artist-left-navigation .MuiListItemText-primary { text-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+  html.hoq-studio #artist-left-navigation .MuiListItemIcon-root { color: #b9b9c1 !important; }
+  html.hoq-studio #artist-left-navigation .MuiListItemButton-root:hover { background: rgba(255,255,255,0.07) !important; }
+  html.hoq-studio #artist-left-navigation [aria-current="page"], html.hoq-studio #artist-left-navigation [aria-current="page"]:hover {
+    background: color-mix(in srgb, var(--sc-accent, #ff5500) 20%, transparent) !important; }
+  html.hoq-studio #artist-left-navigation [aria-current="page"] .MuiListItemIcon-root { color: var(--sc-accent-text, var(--sc-accent, #ff5500)) !important; }
+  /* the tab row on Benefits stays put while the page scrolls under it */
+  html.hoq-studio .MuiTabs-root { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 10px; }
+  /* its boxes: "nothing here yet", the upload bars, the ways to earn */
+  html.hoq-studio .MuiBox-root:has(> .MuiStack-root > .MuiTypography-display3) {
+    background: rgba(14,14,16,0.44) !important; border: 1px solid rgba(255,255,255,0.07) !important; border-radius: 14px !important; }
+  html.hoq-studio .MuiBox-root:has(> .MuiStack-root > .MuiTypography-display3) img { filter: grayscale(1) !important; }   /* drawn in SoundCloud orange */
+  html.hoq-studio :is(section.MuiStack-root, .MuiAccordion-root, div:has(> .MuiBox-root > div > div > svg + .MuiBox-root + .MuiBox-root)) { border-radius: 14px !important; }
+  html.hoq-studio a[aria-label="Contact support"] { color: var(--sc-on-accent, #fff) !important; }
+  html.hoq-studio .hoq-turned { filter: invert(1) hue-rotate(180deg) !important; }
+  html.hoq-studio .MuiButton-contained.MuiButton-colorSecondary:not(:disabled) { background: rgba(255,255,255,0.10) !important; color: #f2f2f5 !important; }
+  html.hoq-studio .MuiButton-contained.MuiButton-colorSecondary:not(:disabled):hover { background: rgba(255,255,255,0.17) !important; }
+  /* "Upgrade to Artist Pro" and the like: a quiet button, the same as our own */
+  html.hoq-studio .MuiButton-outlined.MuiButton-colorPrimary {
+    background: rgba(255,255,255,0.05) !important; border: 1px solid rgba(255,255,255,0.14) !important; color: #dcdce2 !important; box-shadow: none !important; }
+  html.hoq-studio .MuiButton-outlined.MuiButton-colorPrimary:not(:focus-visible) { outline: 0 !important; }   /* its line is an outline, in the accent */
+  html.hoq-studio .MuiButton-outlined.MuiButton-colorPrimary:hover { background: rgba(255,255,255,0.10) !important; color: #fff !important; }
   html.hoq-insights svg path[fill="#CFB25D"] { fill: var(--sc-accent-text, var(--sc-accent, #ff5500)) !important; }   /* the gold Artist Pro star */
   html.hoq-insights .MuiLinearProgress-bar { background: var(--sc-accent, #ff5500) !important; }
 
@@ -3684,7 +3732,7 @@ const MUI_CSS = `
   .MuiCard-root:has(.entity__stretched-link):hover { background: rgba(255,255,255,0.05) !important; }
   .MuiCard-root:has(.entity__stretched-link) img { border-radius: 9px !important; }
   .entity-card__play-button .MuiButton-contained {
-    background: var(--sc-accent, #ff5500) !important; color: #fff !important; box-shadow: 0 6px 18px rgba(0,0,0,0.45) !important;
+    background: var(--sc-accent, #ff5500) !important; color: var(--sc-on-accent, #fff) !important; box-shadow: 0 6px 18px rgba(0,0,0,0.45) !important;
   }
 
   /* --- tabs (Fans "Top" / "First") ------------------------------------------ */
@@ -3745,7 +3793,7 @@ const MUI_CSS = `
   .hoq-q:not(.hoq-q-in):hover { background: #5865f2 !important; border-color: transparent !important; color: #fff !important; }
   .hoq-q:not(.hoq-q-in):hover span, .hoq-q:not(.hoq-q-in).done span { max-width: 110px; margin-left: 6px; }
   .hoq-q:not(.hoq-q-in).done {
-    background: var(--sc-accent, #ff5500) !important; color: #fff !important; opacity: 1;
+    background: var(--sc-accent, #ff5500) !important; color: var(--sc-on-accent, #fff) !important; opacity: 1;
     transform: none; border-color: transparent !important; cursor: default;
   }
   .hoq-q:not(.hoq-q-in).done svg { fill: none; }
@@ -3771,9 +3819,9 @@ const MUI_CSS = `
   *:hover > .hoq-jq:not(.hoq-jq-in), .hoq-jq:not(.hoq-jq-in):focus-visible, .hoq-jq:not(.hoq-jq-in).done { opacity: 1; transform: none; }
   .hoq-jq:not(.hoq-jq-in) svg { width: 13px; height: 13px; flex: none; }
   .hoq-jq:not(.hoq-jq-in) span { max-width: 0; overflow: hidden; transition: max-width .2s ease, margin .2s ease; }
-  .hoq-jq:not(.hoq-jq-in):hover { background: var(--sc-accent, #ff5500) !important; border-color: transparent !important; color: #fff !important; }
+  .hoq-jq:not(.hoq-jq-in):hover { background: var(--sc-accent, #ff5500) !important; border-color: transparent !important; color: var(--sc-on-accent, #fff) !important; }
   .hoq-jq:not(.hoq-jq-in):hover span, .hoq-jq:not(.hoq-jq-in).done span { max-width: 110px; margin-left: 6px; }
-  .hoq-jq:not(.hoq-jq-in).done { background: var(--sc-accent, #ff5500) !important; color: #fff !important; border-color: transparent !important; cursor: default; }
+  .hoq-jq:not(.hoq-jq-in).done { background: var(--sc-accent, #ff5500) !important; color: var(--sc-on-accent, #fff) !important; border-color: transparent !important; cursor: default; }
   .hoq-jq.hoq-jq-in svg { width: 16px; height: 16px; }
   .hoq-jq.hoq-jq-in span { display: none !important; }
   .hoq-jq.hoq-jq-in:hover { color: var(--sc-accent-text, var(--sc-accent, #ff5500)) !important; -webkit-text-fill-color: currentColor !important; }
@@ -3874,7 +3922,7 @@ const MUI_CSS = `
     border-color: color-mix(in srgb, var(--sc-accent, #ff5500) 55%, transparent) !important; color: #fff !important;
   }
   html.hoq-webi [aria-label="Home"] .MuiChip-filled {
-    background: var(--sc-accent, #ff5500) !important; border-color: transparent !important; color: #fff !important;
+    background: var(--sc-accent, #ff5500) !important; border-color: transparent !important; color: var(--sc-on-accent, #fff) !important;
   }
   html.hoq-webi [aria-label="Home"] .MuiChip-label { color: inherit !important; font-weight: 600 !important; font-size: 12.5px !important;
     text-transform: none !important; letter-spacing: 0 !important; padding: 0 12px !important; }
@@ -4205,7 +4253,7 @@ function attachCoverTilt(d) {
 function themeFrames() {
   if (window.top !== window) return;
   const cs = getComputedStyle(document.documentElement);
-  const vars = ['--sc-accent', '--sc-accent-text', '--sc-accent-text-bg', '--sc-accent-bg', '--sc-accent-ch', '--wave-color'];
+  const vars = ['--sc-accent', '--sc-on-accent', '--sc-accent-text', '--sc-accent-text-bg', '--sc-accent-bg', '--sc-accent-ch', '--wave-color'];
   let fullPage = false;   // a full-screen page from the new app is open (Upload...)
   document.querySelectorAll('iframe').forEach((f) => {
     let d = null;
@@ -4228,7 +4276,7 @@ function themeFrames() {
       // Only our own tokens move; SoundCloud's classes on that element stay put.
       const mine = [...document.documentElement.classList].filter((c) => /^(sc-|hoq-)/.test(c));
       [...d.documentElement.classList].forEach((c) => {
-        if (/^(sc-|hoq-)/.test(c) && c !== 'hoq-webi' && c !== 'hoq-insights' && !mine.includes(c)) {
+        if (/^(sc-|hoq-)/.test(c) && c !== 'hoq-webi' && c !== 'hoq-insights' && c !== 'hoq-studio' && !mine.includes(c)) {
           d.documentElement.classList.remove(c);
         }
       });
@@ -4238,6 +4286,10 @@ function themeFrames() {
       let ins = false;
       try { ins = /\/insights(\/|$)/.test(d.location.pathname); } catch (e) {}
       d.documentElement.classList.toggle('hoq-insights', ins);
+      let studio = ins;
+      try { studio = ins || /^\/(n\/)?artists(\/|$)/.test(d.location.pathname); } catch (e) {}
+      d.documentElement.classList.toggle('hoq-studio', studio);
+      if (studio) hoqStudioTidy(d);
       if (ins) hoqInsightsTidy(d);
       attachWaveRipple(d);
       attachCoverTilt(d);
@@ -4260,6 +4312,29 @@ function themeFrames() {
 // top few, where your plays come from) and sits in a gold box of its own. The
 // blur comes off inside those cards only, and the teaser boxes get a class the
 // theme styles (MUI_CSS, html.hoq-insights).
+// Artist Studio writes SoundCloud's orange into its own rules instead of using the
+// theme's variables (the "Offer:" lines). Its rules sit in the frame's stylesheets,
+// so each new one is read once and its orange swapped for the accent.
+function hoqStudioTidy(d) {
+  const orange = /rgb\(255, 85, 0\)|#ff5500|#f50\b/i;
+  for (const s of d.styleSheets) {
+    if (s.ownerNode && s.ownerNode.id === 'sc-desktop-style') continue;
+    let rules; try { rules = s.cssRules; } catch (e) { continue; }
+    const fix = (rule) => {
+      const st = rule.style;
+      if (st && orange.test(st.cssText)) for (const k of ['color', 'fill', 'stroke', 'border-color']) if (orange.test(st.getPropertyValue(k))) { st.setProperty(k, 'var(--sc-accent-text, var(--sc-accent))'); if (rule.selectorText) (d.__hoqOrange = d.__hoqOrange || new Set()).add(rule.selectorText); }
+      if (rule.cssRules) for (const q of rule.cssRules) fix(q);   // most sit inside "@layer mui"
+    };
+    for (let i = s.__hoqSeen || 0; i < rules.length; i++) fix(rules[i]);
+    s.__hoqSeen = rules.length;
+  }
+  // The cards on Benefits are drawn for a light page and turned over with a filter, which
+  // turned the accent into its dark opposite: those words are turned back.
+  if (d.__hoqOrange && d.__hoqOrange.size) for (const e of d.querySelectorAll([...d.__hoqOrange].join(','))) {
+    if (e.closest('.hoq-turned')) continue;
+    for (let p = e.parentElement; p; p = p.parentElement) if (/invert\(1\)/.test(d.defaultView.getComputedStyle(p).filter)) { e.classList.add('hoq-turned'); break; }
+  }
+}
 function hoqInsightsTidy(d) {
   const w = d.defaultView;
   if (!w) return;
@@ -4435,7 +4510,7 @@ function hoqAccentText(hex, want = 0.27) {
 const HOQ_AUTH = 'https://secure.soundcloud.com', HOQ_MOBI = 'https://mobi.soundcloud.com', HOQ_SC = 'https://soundcloud.com';
 function hoqAuthColour(to, origin) {
   const s = document.documentElement.style, o = {};
-  for (const k of ['--sc-accent', '--sc-accent-text', '--sc-accent-bg']) o[k] = s.getPropertyValue(k).trim();
+  for (const k of ['--sc-accent', '--sc-on-accent', '--sc-accent-text', '--sc-accent-bg']) o[k] = s.getPropertyValue(k).trim();
   try { to.postMessage({ hoqAccent: o }, origin); } catch (e) {}
 }
 if (window.top === window && location.origin === HOQ_SC) window.addEventListener('message', (e) => {
@@ -4446,7 +4521,7 @@ else if (window.top !== window && (location.origin === HOQ_AUTH || location.orig
   window.addEventListener('message', (e) => {
     const o = e.origin === HOQ_SC && e.data && e.data.hoqAccent; if (!o || typeof o !== 'object') return;
     e.stopImmediatePropagation();
-    for (const k of ['--sc-accent', '--sc-accent-text', '--sc-accent-bg']) if (/^(#[0-9a-f]{3,8}|rgb\([\d, ]{5,20}\)|linear-gradient\(135deg, #[0-9a-f]{3,8}, #[0-9a-f]{3,8}\))$/i.test(o[k] || '')) document.documentElement.style.setProperty(k, o[k]);
+    for (const k of ['--sc-accent', '--sc-on-accent', '--sc-accent-text', '--sc-accent-bg']) if (/^(#[0-9a-f]{3,8}|rgb\([\d, ]{5,20}\)|linear-gradient\(135deg, #[0-9a-f]{3,8}, #[0-9a-f]{3,8}\))$/i.test(o[k] || '')) document.documentElement.style.setProperty(k, o[k]);
   }, true);
   const ask = () => { try { window.parent.postMessage({ hoqAccentPlease: 1 }, HOQ_SC); } catch (e) {} };
   document.addEventListener('DOMContentLoaded', ask); window.addEventListener('focus', ask);
@@ -4458,6 +4533,9 @@ function applyAccent(a, dontSave) {
   root.style.setProperty('--sc-accent', a.c1);
   root.style.setProperty('--sc-accent-text', hoqAccentText(a.c1));
   root.classList.toggle('hoq-acc-dark', hoqAccentText(a.c1, 0.18) !== a.c1);   // too dark for SoundCloud's black Play triangle
+  // words on a solid accent: white, or near-black when the accent is a light one
+  const onLum = (hex) => { let c; try { c = _hexToRgb(hex); } catch (e) { return 0; } const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  root.style.setProperty('--sc-on-accent', (a.grad ? (onLum(a.c1) + onLum(a.c2)) / 2 : onLum(a.c1)) > 0.42 ? '#17171b' : '#ffffff');
   root.style.setProperty('--sc-accent-text-bg', a.grad ? `linear-gradient(135deg, ${hoqAccentText(a.c1)}, ${hoqAccentText(a.c2)})` : hoqAccentText(a.c1));
   root.style.setProperty('--sc-accent-bg', bg);
   // MUI's newer tokens are consumed as rgba(var(--...Channel) / alpha), which a
@@ -5012,7 +5090,7 @@ function ensureAdBadge() {
   b.textContent = '⏩ Skipping ad…';
   b.style.cssText =
     'position:fixed;bottom:72px;left:50%;transform:translateX(-50%);' +
-    'z-index:2147483646;background:var(--sc-accent,#ff5500);color:#fff;' +
+    'z-index:2147483646;background:var(--sc-accent,#ff5500);color:var(--sc-on-accent, #fff);' +
     'font:600 12px Inter,Arial,sans-serif;padding:6px 13px;border-radius:20px;' +
     'box-shadow:0 4px 16px rgba(0,0,0,.5);display:none;pointer-events:none;';
   document.body.appendChild(b);
@@ -5598,9 +5676,14 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
-  { id: 'v1.6.57', title: 'v1.6.57: DJ mixing', when: 'Dec 27, 2026', items: [
+  { id: 'v1.6.57', title: 'v1.6.57: DJ mixing, and Go+ playlists', when: 'Dec 27, 2026', items: [
     ['new', 'pc', 'DJ mixing: the next song comes in over the one that’s on, at the same speed and on the beat, and the bass changes over halfway. Off until you switch it on: the EQ button in the header → Volume. Songs without a steady beat are blended.'],
     ['new', 'pc', 'Pick what fits (with DJ mixing): of your next 8 songs, the closest in speed, key and loudness plays first. Albums and songs you queued yourself keep their order.'],
+    ['new', 'pc', 'Playlists and albums of Go+ songs play, one song after another. Their play button was greyed out, and pressing it reloaded the page and stopped your music. Next and Previous work in them too.'],
+    ['fix', 'pc', 'Going from a Go+ song to a normal one: the one you pressed last is the one that plays. A Go+ song still being looked up could start over it.'],
+    ['fix', 'pc', 'The Friends and Fresh tabs are there with the rest of your Library, and their songs show at once. An older list stays up while the new one is looked up.'],
+    ['fix', '', 'Artist Studio has the theme: its side menu, upload bars, boxes and buttons. “Upgrade to Artist Pro” is a quiet button now.'],
+    ['fix', '', 'Buttons in a light accent colour have dark words, so you can read them.'],
     ['fix', '', 'Names and links in your accent colour stay readable when the colour is a dark one, like navy from a cover.'],
     ['fix', '', 'More of SoundCloud has the theme: tick boxes, round choices and switches in Settings, Settings → Security, the Share and Edit profile fields, missing songs and the search page’s heading.'],
     ['fix', '', 'Names under likes and followers, and station titles, are sharp again. A glow was smudging them.'],
@@ -5892,7 +5975,7 @@ function ensureDiscordPanel() {
         color: #f1f1f3; background: rgba(255,255,255,0.08); transition: background .12s ease, color .12s ease, box-shadow .12s ease; }
       #hoq-discord .hoq-btn:hover { background: rgba(255,255,255,0.14); color: #fff; }
       #hoq-discord .hoq-btn .hoq-ic { width: 16px; height: 16px; flex: none; }
-      #hoq-discord .hoq-btn.is-primary { background: var(--sc-accent,#ff5500); color: #fff; }
+      #hoq-discord .hoq-btn.is-primary { background: var(--sc-accent,#ff5500); color: var(--sc-on-accent, #fff); }
       #hoq-discord .hoq-btn.is-primary:hover { background: color-mix(in srgb, var(--sc-accent,#ff5500) 88%, #fff); }
       #hoq-discord .hoq-btn.is-ghost { background: transparent; color: #c6c6cc; }
       #hoq-discord .hoq-btn.is-ghost:hover { background: rgba(255,255,255,0.08); color: #fff; }
@@ -5955,7 +6038,7 @@ function ensureDiscordPanel() {
         border: 1px solid rgba(255,255,255,0.08); letter-spacing: normal; text-transform: none; }
       #hoq-discord .hoq-stat-range button { border: 0; background: none; color: #a9a9b2; font-size: 11px; font-weight: 700;
         padding: 4px 11px; border-radius: 999px; cursor: pointer; }
-      #hoq-discord .hoq-stat-range button.hoq-on { background: var(--sc-accent,#ff5500); color: #fff; }
+      #hoq-discord .hoq-stat-range button.hoq-on { background: var(--sc-accent,#ff5500); color: var(--sc-on-accent, #fff); }
       #hoq-discord .hoq-stat-tools { display: inline-flex; align-items: center; gap: 8px; }
       #hoq-discord .hoq-recap-btn { border: 1px solid color-mix(in srgb, var(--sc-accent,#ff5500) 50%, transparent); border-radius: 999px;
         background: color-mix(in srgb, var(--sc-accent,#ff5500) 18%, transparent); color: #fff; font-size: 11px; font-weight: 800;
@@ -6116,7 +6199,7 @@ function ensureDiscordPanel() {
       #hoq-discord .hoq-feed-attach:hover { color: #fff; border-color: color-mix(in srgb, var(--sc-accent,#ff5500) 40%, transparent); }
       #hoq-discord .hoq-feed-attach.on { color: #fff; background: color-mix(in srgb, var(--sc-accent,#ff5500) 20%, transparent);
         border-color: color-mix(in srgb, var(--sc-accent,#ff5500) 50%, transparent); }
-      #hoq-discord .hoq-feed-post { margin-left: auto; background: var(--sc-accent,#ff5500); border: 0; color: #fff;
+      #hoq-discord .hoq-feed-post { margin-left: auto; background: var(--sc-accent,#ff5500); border: 0; color: var(--sc-on-accent, #fff);
         font: 700 12.5px Inter, system-ui, sans-serif; padding: 8px 18px; border-radius: 9px; cursor: pointer;
         box-shadow: 0 0 12px color-mix(in srgb, var(--sc-accent,#ff5500) 35%, transparent); transition: filter .14s ease, opacity .14s ease; }
       #hoq-discord .hoq-feed-post:hover { filter: brightness(1.08); }
@@ -6148,7 +6231,7 @@ function ensureDiscordPanel() {
       #hoq-discord .hoq-dc-sclink { color: var(--sc-accent-text, var(--sc-accent, #ff5500)); font-size: 11px; cursor: pointer; text-decoration: none; }
       #hoq-discord .hoq-dc-sclink:hover { text-decoration: underline; }
       #hoq-discord .hoq-dc-open { width: 100%; padding: 11px; border-radius: 10px; cursor: pointer;
-        border: 0; background: var(--sc-accent-bg,#5865F2); color: #fff; font-weight: 700; font-size: 14px; }
+        border: 0; background: var(--sc-accent-bg,#5865F2); color: var(--sc-on-accent, #fff); font-weight: 700; font-size: 14px; }
       #hoq-discord .hoq-dc-open:hover { filter: brightness(1.1); }
       /* Discord server embed */
       #hoq-discord .hoq-dc-embed { display: flex; gap: 13px; align-items: center; margin-bottom: 10px;
@@ -6236,7 +6319,7 @@ function ensureDiscordPanel() {
         background: transparent; color: #b9b9bd; font-size: 12.5px; font-weight: 600;
         transition: background .12s ease, color .12s ease; }
       #hoq-discord .hoq-rp-seg button:hover { color: #fff; }
-      #hoq-discord .hoq-rp-seg button.on { background: var(--sc-accent,#ff5500); color: #fff; }
+      #hoq-discord .hoq-rp-seg button.on { background: var(--sc-accent,#ff5500); color: var(--sc-on-accent, #fff); }
       /* your own shortcuts */
       #hoq-discord .hoq-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 28px; padding: 4px 0 14px; border-top: 1px solid rgba(255,255,255,0.06); }
       #hoq-discord .hoq-keys[hidden] { display: none; }
@@ -6261,13 +6344,13 @@ function ensureDiscordPanel() {
         font-size: 13px; outline: none; }
       #hoq-discord .hoq-hook-input:focus { border-color: var(--sc-accent,#ff5500); }
       #hoq-discord .hoq-hook-save { border: 0; border-radius: 9px; padding: 9px 16px; cursor: pointer; flex: none;
-        font-weight: 700; font-size: 12px; background: var(--sc-accent,#ff5500); color: #fff; }
+        font-weight: 700; font-size: 12px; background: var(--sc-accent,#ff5500); color: var(--sc-on-accent, #fff); }
       #hoq-discord .hoq-hook-save:disabled { opacity: .6; cursor: default; }
       #hoq-discord .hoq-hook-remove { flex: none; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;
         padding: 6px 12px; cursor: pointer; background: rgba(255,255,255,0.05); color: #c9c9d2; font-size: 12px; font-weight: 600; }
       #hoq-discord .hoq-hook-remove:hover { background: rgba(255,255,255,0.1); color: #fff; }
       #hoq-discord .hoq-pair-btn { flex: none; border: 0; border-radius: 9px; padding: 9px 16px; cursor: pointer;
-        font-weight: 700; font-size: 12px; background: var(--sc-accent,#ff5500); color: #fff; }
+        font-weight: 700; font-size: 12px; background: var(--sc-accent,#ff5500); color: var(--sc-on-accent, #fff); }
       #hoq-discord .hoq-pair-btn:hover { filter: brightness(1.1); }
       #hoq-discord .hoq-hoq-sec > .hoq-dc-label { display: none; }
       /* Account card: picture | who + stats | buttons, profile switches as a
@@ -7140,12 +7223,12 @@ window.__hoqUpdate = function (state, ver) {
         'transform:translateY(14px);opacity:0;transition:transform .35s cubic-bezier(.2,.9,.3,1),opacity .35s}' +
         '#hoq-upd.show{transform:translateY(0);opacity:1}' +
         '#hoq-upd .ic{width:30px;height:30px;flex:0 0 auto;border-radius:9px;display:grid;place-items:center;' +
-        'background:var(--sc-accent,#ff5500);color:#fff;font-size:16px}' +
+        'background:var(--sc-accent,#ff5500);color:var(--sc-on-accent, #fff);font-size:16px}' +
         '#hoq-upd .tx{flex:1 1 auto;min-width:0}' +
         '#hoq-upd .tx b{display:block;font-weight:700;font-size:13px;overflow-wrap:anywhere}' +
         '#hoq-upd .tx span{display:block;opacity:.7;font-size:11.5px;margin-top:1px}' +
         '#hoq-upd button{flex:0 0 auto;border:0;cursor:pointer;padding:7px 12px;border-radius:9px;' +
-        'background:var(--sc-accent,#ff5500);color:#fff;font:700 12px system-ui;white-space:nowrap}' +
+        'background:var(--sc-accent,#ff5500);color:var(--sc-on-accent, #fff);font:700 12px system-ui;white-space:nowrap}' +
         '#hoq-upd .x{background:transparent;color:rgba(255,255,255,.5);padding:4px 6px;font-size:16px}' +
         '#hoq-upd .ic svg{width:17px;height:17px}';
       document.head.appendChild(st);
@@ -7663,7 +7746,7 @@ function hoqRecapOpen() {
     '#hoq-recap .row{display:flex;gap:8px;align-items:center;margin-top:14px}#hoq-recap .sp{flex:1}#hoq-recap .st{font-size:12.5px;color:#b5b5bd}' +
     '#hoq-recap button{display:inline-flex;align-items:center;gap:7px;height:34px;border:0;background:rgba(255,255,255,.08);color:#f1f1f3;border-radius:8px;padding:0 14px;' +
     'font:600 13px Inter,"Segoe UI",Arial,sans-serif;cursor:pointer}#hoq-recap button:hover{background:rgba(255,255,255,.14)}#hoq-recap button svg{width:16px;height:16px}' +
-    '#hoq-recap .go{background:var(--sc-accent,#ff5500);color:#fff}#hoq-recap .go:hover{background:color-mix(in srgb,var(--sc-accent,#ff5500) 88%,#fff)}' +
+    '#hoq-recap .go{background:var(--sc-accent,#ff5500);color:var(--sc-on-accent, #fff)}#hoq-recap .go:hover{background:color-mix(in srgb,var(--sc-accent,#ff5500) 88%,#fff)}' +
     '#hoq-recap .seg{display:inline-flex;padding:3px;border-radius:9px;background:rgba(255,255,255,.06)}#hoq-recap .seg button{height:28px;background:none;color:#b9b9c0;padding:0 12px;border-radius:7px}' +
     '#hoq-recap .seg button.on{background:rgba(255,255,255,.14);color:#fff}#hoq-recap .x{width:34px;padding:0;justify-content:center;background:none;color:#a9a9b0}</style>' +
     '<div class="rc"><div class="hd"><b>Listening recap</b><div class="seg"><button data-m="0">This month</button><button data-m="1">Last month</button></div>' +
@@ -9255,6 +9338,26 @@ let _fl = { state: 'idle', items: [] }, _flPath = '', _flWasActive = null;
 // favorites ('fresh', hoqFrLoad below).
 let _flKind = 'likes', _flFilter = '';
 const hoqFlList = () => (_flKind === 'fresh' ? _fr : _flKind === 'dead' ? _dead : _fl);
+// The tabs used to wait for the 1.2 s round, and popped in after the others. SoundCloud
+// draws the row again on every Library page; a one-frame animation on it (BASE_CSS)
+// tells us the moment it's there, without watching the whole page.
+if (window.top === window) document.addEventListener('animationstart', (e) => {
+  if (e.animationName !== 'hoq-libnav') return;
+  try { hoqLibraryExtras(); } catch (x) {}
+  if (!document.documentElement.classList.contains('hoq-mobile')) hoqFlWarm();
+}, true);
+// The lists themselves: looked up ahead, a moment after you open your Library.
+let _flWarmAt = 0;
+function hoqFlWarm() {
+  if (Date.now() - _flWarmAt < 60000 || !hoqHasHost()) return;
+  _flWarmAt = Date.now();
+  setTimeout(() => { if (document.querySelector('.l-nav .collectionNav')) { hoqFlLoad(false); hoqFrLoad(false); } }, 2500);
+}
+// SoundCloud's client id turns up once the page has asked for something of its own.
+async function hoqFlReady() {
+  for (let i = 0; i < 40 && !hoqPfClientId(); i++) await new Promise((r) => setTimeout(r, 250));
+  return hoqPfClientId();
+}
 function hoqFlTab() {
   const nav = document.querySelector('.l-nav .collectionNav');
   const on = document.documentElement.classList.contains('hoq-fl-on');
@@ -9387,18 +9490,26 @@ function hoqFlClose() {
   if (_flWasActive && _flWasActive.isConnected && !document.querySelector('.collectionNav .g-tabs-link.active')) _flWasActive.classList.add('active');
   _flWasActive = null;
 }
+let _flBusyLoad = false, _frBusyLoad = false;
 async function hoqFlLoad(force) {
   if (_fl.state === 'loading') return;
   if (!force) {
     try {
       const c = JSON.parse(localStorage.getItem('hoqFlCache') || 'null');
-      if (c && Array.isArray(c.items) && Date.now() - c.at < 30 * 60 * 1000 && c.as === (localStorage.getItem('hoqFlAs') || '')) { _fl = Object.assign({ state: 'done' }, c); hoqFlRender(); return; }
+      if (c && Array.isArray(c.items) && c.as === (localStorage.getItem('hoqFlAs') || '')) {
+        if (_fl.at !== c.at || _fl.state !== 'done') { _fl = Object.assign({ state: 'done' }, c); if (_flKind === 'likes') hoqFlRender(); }
+        if (Date.now() - c.at < 30 * 60 * 1000) return;
+      }
     } catch (e) {}
   }
-  const cid = hoqPfClientId();
-  if (!cid) { _fl = { state: 'error', err: 'SoundCloud is still loading. Try again in a moment.', items: [] }; hoqFlRender(); return; }
-  _fl = { state: 'loading', items: [] };
-  hoqFlRender();
+  // an older list stays up while the new one is looked up
+  const old = !force && _fl.state === 'done' && _fl.items.length ? _fl : null;
+  if (_flBusyLoad) return;
+  _flBusyLoad = true;
+  const show = (v) => { _flBusyLoad = false; if (old && v.state !== 'done') return; _fl = v; if (_flKind === 'likes') hoqFlRender(); };
+  if (!old) { _fl = { state: 'loading', items: [] }; if (_flKind === 'likes') hoqFlRender(); }
+  const cid = await hoqFlReady();
+  if (!cid) return show({ state: 'error', err: 'SoundCloud is still loading. Try again in a moment.', items: [] });
   const tok = hoqScAuth(), as = localStorage.getItem('hoqFlAs') || '';
   const get = (u) => {
     const opts = !as && tok ? { headers: { Authorization: 'OAuth ' + tok } } : {};
@@ -9408,17 +9519,21 @@ async function hoqFlLoad(force) {
   };
   try {
     const me = as ? await get('/resolve?url=' + encodeURIComponent(as)) : tok ? await get('/me') : null;
-    if (!me || !me.id) { _fl = { state: 'signin', items: [] }; hoqFlRender(); return; }
+    if (!me || !me.id) return show({ state: 'signin', items: [] });
+    // what you've liked already (your latest 1,000), read alongside the rest: a page of
+    // it waits for the one before, and it took most of the time
+    const mine = new Set();
+    const mineDone = (async () => {
+      let next = '/users/' + me.id + '/track_likes?limit=200';
+      for (let i = 0; i < 5 && next; i++) {
+        const p = await get(next);
+        for (const it of (p && p.collection) || []) if (it && it.track) mine.add(it.track.id);
+        next = p && p.next_href ? p.next_href : '';
+      }
+    })();
+    mineDone.catch(() => {});
     const fol = await get('/users/' + me.id + '/followings?limit=200');
     const people = ((fol && fol.collection) || []).filter((u) => u && u.id).slice(0, 40);
-    // what you've liked already (your latest 1,000)
-    const mine = new Set();
-    let next = '/users/' + me.id + '/track_likes?limit=200';
-    for (let i = 0; i < 5 && next; i++) {
-      const p = await get(next);
-      for (const it of (p && p.collection) || []) if (it && it.track) mine.add(it.track.id);
-      next = p && p.next_href ? p.next_href : '';
-    }
     const byId = new Map();
     let k = 0, busy = false;
     const worker = async () => {
@@ -9428,7 +9543,7 @@ async function hoqFlLoad(force) {
         try { p = await get('/users/' + u.id + '/track_likes?limit=20'); } catch (e) { if (e.message === 'busy') busy = true; }
         for (const it of (p && p.collection) || []) {
           const t = it && it.track;
-          if (!t || !t.id || t.kind !== 'track' || mine.has(t.id) || (t.user && t.user.id === me.id) || !hoqSafeUrl(t.permalink_url)) continue;
+          if (!t || !t.id || t.kind !== 'track' || (t.user && t.user.id === me.id) || !hoqSafeUrl(t.permalink_url)) continue;
           let e = byId.get(t.id);
           if (!e) {
             e = { id: t.id, title: String(t.title || ''), artist: String((t.publisher_metadata && t.publisher_metadata.artist) || (t.user && t.user.username) || ''),
@@ -9441,14 +9556,15 @@ async function hoqFlLoad(force) {
         }
       }
     };
-    await Promise.all([worker(), worker(), worker(), worker()]);
-    const items = [...byId.values()].sort((a, b) => b.by.length - a.by.length || b.at - a.at).slice(0, 120);
-    _fl = { state: 'done', items, at: Date.now(), n: people.length, as };
-    try { localStorage.setItem('hoqFlCache', JSON.stringify(_fl)); } catch (e) {}
+    await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+    await mineDone;
+    const items = [...byId.values()].filter((e) => !mine.has(e.id)).sort((a, b) => b.by.length - a.by.length || b.at - a.at).slice(0, 120);
+    const got = { state: 'done', items, at: Date.now(), n: people.length, as };
+    try { localStorage.setItem('hoqFlCache', JSON.stringify(got)); } catch (e) {}
+    show(got);
   } catch (e) {
-    _fl = { state: 'error', err: 'Couldn’t load it just now. Try again in a minute.', items: [] };
+    show({ state: 'error', err: 'Couldn’t load it just now. Try again in a minute.', items: [] });
   }
-  hoqFlRender();
 }
 const HOQ_FL_GRID = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>';
 const hoqFlView = () => { try { return localStorage.getItem('hoqFlView') === 'list' ? 'list' : 'grid'; } catch (e) { return 'grid'; } };
@@ -9575,18 +9691,24 @@ async function hoqFrLoad(force) {
   if (!force) {
     try {
       const c = JSON.parse(localStorage.getItem('hoqFrCache') || 'null');
-      if (c && Array.isArray(c.items) && Date.now() - c.at < 7 * 86400000) { _fr = Object.assign({ state: 'done' }, c); hoqFlRender(); return; }
+      if (c && Array.isArray(c.items)) {
+        if (_fr.at !== c.at || _fr.state !== 'done') { _fr = Object.assign({ state: 'done' }, c); if (_flKind === 'fresh') hoqFlRender(); }
+        if (Date.now() - c.at < 7 * 86400000) return;
+      }
     } catch (e) {}
   }
-  if (!hoqPfClientId()) { _fr = { state: 'error', err: 'SoundCloud is still loading. Try again in a moment.', items: [] }; hoqFlRender(); return; }
-  _fr = { state: 'loading', items: [] };
-  hoqFlRender();
+  const old = !force && _fr.state === 'done' && _fr.items.length ? _fr : null;
+  if (_frBusyLoad) return;
+  _frBusyLoad = true;
+  const show = (v) => { _frBusyLoad = false; if (old && v.state !== 'done') return; _fr = v; if (_flKind === 'fresh') hoqFlRender(); };
+  if (!old) { _fr = { state: 'loading', items: [] }; if (_flKind === 'fresh') hoqFlRender(); }
+  if (!await hoqFlReady()) return show({ state: 'error', err: 'SoundCloud is still loading. Try again in a moment.', items: [] });
   try {
     const s = hoqStatsShown(), tally = {};
     for (const k in (s.days || {})) for (const [a, n] of Object.entries((s.days[k] && s.days[k].artists) || {})) tally[a] = (tally[a] || 0) + n;
     if (Object.keys(tally).length < 8) for (const [a, n] of Object.entries(s.artists || {})) tally[a] = (tally[a] || 0) + n;
     const top = Object.entries(tally).filter(([a]) => a && a.trim()).sort((x, y) => y[1] - x[1]).slice(0, 20).map(([a]) => a.trim());
-    if (!top.length) { _fr = { state: 'empty', items: [] }; hoqFlRender(); return; }
+    if (!top.length) return show({ state: 'empty', items: [] });
     const me = hoqScAuth() ? await hoqScApi('/me', true) : null;
     const known = new Map(), liked = new Set();
     const note = (u) => { if (u && u.id && u.username) { const k = String(u.username).toLowerCase(); if (!known.has(k)) known.set(k, u); } };
@@ -9627,12 +9749,12 @@ async function hoqFrLoad(force) {
     };
     await Promise.all([worker(), worker(), worker()]);
     items.sort((a, b) => b.at - a.at);
-    _fr = { state: 'done', items: items.slice(0, 100), at: Date.now(), n: users.length };
-    try { localStorage.setItem('hoqFrCache', JSON.stringify(_fr)); } catch (e) {}
+    const got = { state: 'done', items: items.slice(0, 100), at: Date.now(), n: users.length };
+    try { localStorage.setItem('hoqFrCache', JSON.stringify(got)); } catch (e) {}
+    show(got);
   } catch (e) {
-    _fr = { state: 'error', err: 'Couldn’t load it just now. Try again in a minute.', items: [] };
+    show({ state: 'error', err: 'Couldn’t load it just now. Try again in a minute.', items: [] });
   }
-  hoqFlRender();
 }
 // ---- SoundCloud's own player, from inside the page ----
 // SoundCloud's web app keeps its player in its own modules (webpack). Reaching
@@ -12053,7 +12175,7 @@ function setupOutputPicker() {
       .hoq-out-item.sel .hoq-out-ic { background:color-mix(in srgb, var(--sc-accent,#ff5500) 22%, transparent); color: var(--sc-accent-text, var(--sc-accent, #ff5500)); }
       .hoq-out-locked { padding:6px 10px 4px; }
       .hoq-out-enable { display:inline-flex; align-items:center; height:30px; padding:0 13px; border:0; border-radius:8px;
-        cursor:pointer; font-size:12.5px; font-weight:600; color:#fff; background:var(--sc-accent,#ff5500); }
+        cursor:pointer; font-size:12.5px; font-weight:600; color:var(--sc-on-accent, #fff); background:var(--sc-accent,#ff5500); }
       .hoq-out-note { padding:8px 10px 6px; font-size:11px; line-height:1.45; color:#7d7d88; }
       .hoq-out-msg { padding:6px 10px 4px; font-size:11.5px; color:color-mix(in srgb, var(--sc-accent,#ff5500) 60%, #fff); }
       .hoq-out-msg:empty { display:none; }
@@ -12923,7 +13045,8 @@ function hoqFrameTell(win) {
   let path = '';
   try { path = win.location.pathname; } catch (e) { return; }
   const pm = hoqScPlayer(), c = pm && pm.getCurrentSound();
-  if (!c || !c.id || _yt || !/^\/n\/[^/]+\/[^/]+\/?$/.test(path)) return;
+  if (!c || !c.id || !/^\/n\/[^/]+\/[^/]+\/?$/.test(path)) return;
+  if (_yt && hoqSamePath(path.replace(/^\/n/, '').replace(/\/$/, ''), _yt.path)) return;   // the Go+ song that's on: YouTube has it
   const urn = 'soundcloud:tracks:' + c.id, was = _frameTold.get(win), u = c.get('user') || {}, on = !!document.querySelector('.playControls__play.playing');
   win.postMessage(was && was.track.urn === urn ? was : { kind: 'set-current-track', source: null, track: {
     urn, fullDuration: c.get('full_duration') || c.get('duration'), permalinkUrl: c.get('permalink_url'), title: c.get('title'),
@@ -13165,7 +13288,7 @@ function hoqSearchTick() {
       '.hoq-snav.hoq-snav-best { --hoq-ni: ' + icon("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'><circle cx='12' cy='12' r='8'/><circle cx='12' cy='12' r='4'/><circle cx='12' cy='12' r='1' fill='black'/></svg>") + '; }' +
       '.hoq-snav.hoq-snav-lyrics { --hoq-ni: ' + icon("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 6h10M4 11h10M4 16h6'/><path d='M17.5 17.5V8l3.5-1'/><circle cx='15.5' cy='17.5' r='2'/></svg>") + '; }' +
       '.hoq-snav .searchOptions__navigationLink { cursor: pointer; }' +
-      '.hoq-snav.active .searchOptions__navigationLink::after { content: "On"; margin-left: auto; padding: 3px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 700; line-height: 1; background: var(--sc-accent, #ff5500); color: #fff; -webkit-text-fill-color: #fff; }' +
+      '.hoq-snav.active .searchOptions__navigationLink::after { content: "On"; margin-left: auto; padding: 3px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 700; line-height: 1; background: var(--sc-accent, #ff5500); color: var(--sc-on-accent, #fff); -webkit-text-fill-color: #fff; }' +
       '#hoq-srch { margin: 0 0 18px; padding: 14px; border-radius: 14px; background: rgba(20,20,24,0.55); border: 1px solid rgba(255,255,255,0.08); }' +
       '#hoq-srch .hoq-srch-head { display: flex; align-items: baseline; gap: 10px; margin: 0 4px 8px; }' +
       '#hoq-srch .hoq-srch-head b { color: #fff; font-size: 15px; }' +
@@ -13245,6 +13368,7 @@ function hoqSearchTick() {
 // `var`, not `let`: playerProgress() and the media keys reach these from code above.
 var _yt = null;          // the YouTube stand-in for the current Go+ track (hoqYtStart)
 var _ytBypass = false;   // our own presses on SoundCloud's play button go through
+var _goBtnOn = null;      // the play button a refused song was started from, while it plays
 var _goSkip = '';        // a track whose YouTube card was closed: SoundCloud's preview it is
 var _goNoAuth = false;   // SoundCloud refused the signed-in ask once: ask anonymously
 var _goNoPathSince = 0;  // when the player bar last lost its song link
@@ -13515,6 +13639,7 @@ function hoqYtEnded(y) {
   if (rp && rp.classList.contains('m-one')) { y.endedFor = ''; y.wantPlay = true; hoqYtCmd('seekTo', [0, true]); hoqYtCmd('playVideo'); return; }
   y.wantPlay = false;
   if (hoqYtJamDrives()) return;   // the jam's queue says what plays next
+  if (y.list) { if (!hoqGoStep(1)) hoqYtPaint(); return; }
   if (y.manual) {
     // SoundCloud's queue never had this song: go on down the list it was pressed in
     // (another Go+ song comes back here; anything else SoundCloud plays itself)
@@ -13639,18 +13764,20 @@ function hoqYtGiveUp(msg) {
   const y = _yt;
   if (!y) return;
   _goSkip = y.path;
-  const resume = y.wantPlay, path = y.path;
+  const resume = y.wantPlay, path = y.path, manual = y.manual, list = y.list;
+  const more = !!(list && list.items[list.i + 1]);
   hoqYtStop(true);
   const box = document.getElementById('hoq-yt');
   if (box) {
     box.classList.add('gone');
-    box.querySelector('.hoq-yt-sub').textContent = 'The 30-second preview plays instead';
+    box.querySelector('.hoq-yt-sub').textContent = more ? 'On to the next one' : manual ? 'SoundCloud has no preview of it either' : 'The 30-second preview plays instead';
     box.querySelector('.hoq-yt-vid').innerHTML = '<div class="hoq-yt-msg">' + hoqEsc(msg) + '</div>';
     box.querySelectorAll('.hoq-yt-next').forEach((b) => { b.hidden = true; });
     setTimeout(() => { if (!_yt && box.isConnected) box.remove(); }, 7000);
   }
+  if (more && resume) { setTimeout(() => { if (!_yt && !_goManualFor && hoqScProgress().paused) { list.i++; hoqGoListPlay(list); } }, 2500); return; }
   // (still this song: you may have moved on, or paused something else, meanwhile)
-  if (resume) setTimeout(() => { if (!_yt && hoqSamePath(hoqGoPath(), path)) hoqScPlay(); }, 1600);
+  if (resume && !manual) setTimeout(() => { if (!_yt && hoqSamePath(hoqGoPath(), path)) hoqScPlay(); }, 1600);
 }
 
 // The card: our own little player around the video. The song's cover, title and
@@ -13781,6 +13908,8 @@ function hoqYtPaint() {
   de.classList.toggle('hoq-yt-on', !!y);
   de.classList.toggle('hoq-yt-playing', !!(p && !p.paused));
   de.classList.toggle('hoq-yt-solo', !!solo);
+  const was = _goBtnOn, now = y && y.manual && p && !p.paused && y.btn && y.btn.isConnected ? y.btn : null;
+  if (was !== now) { if (was) was.classList.remove('hoq-go-on'); if (now) now.classList.add('hoq-go-on'); _goBtnOn = now; }
   const vs = (y || _ytVarRule) ? hoqYtVars() : null;
   if (!vs) return;
   if (!y) { ['--hoq-yt-p', '--hoq-yt-t0', '--hoq-yt-t1', '--hoq-yt-cover', '--hoq-yt-label'].forEach((k) => vs.removeProperty(k)); return; }
@@ -13858,7 +13987,7 @@ function hoqYtCss() {
     html.hoq-yt-playing .playControls .playControls__play { background-image: none !important; position: relative !important; }
     html.hoq-yt-playing .playControls .playControls__play svg { visibility: hidden !important; }
     html.hoq-yt-playing .playControls .playControls__play::after { content: ''; position: absolute; left: 50%; top: 50%; width: 11px; height: 12px;
-      transform: translate(-50%, -50%); box-sizing: border-box; border-left: 4px solid #fff; border-right: 4px solid #fff; pointer-events: none; }
+      transform: translate(-50%, -50%); box-sizing: border-box; border-left: 4px solid var(--sc-on-accent, #fff); border-right: 4px solid var(--sc-on-accent, #fff); pointer-events: none; }
     /* a song SoundCloud refused isn't in its bar: the bar's song slot shows it instead
        of whatever was there before (that one's links can't be clicked meanwhile) */
     html.hoq-yt-solo .playControls .playbackSoundBadge { position: relative !important; }
@@ -13885,6 +14014,7 @@ function hoqYtKeep() {
 // Every half second: a Go+ preview just started → YouTube; the song changed → back to SoundCloud.
 function hoqGoTick() {
   if (!hoqHasHost() || window.top !== window) return;
+  document.documentElement.classList.toggle('hoq-goyt', hoqGoOn());
   const path = hoqGoPath();
   // No song in the bar: SoundCloud redrawing it, most likely. Only a bar that stays
   // empty ends the YouTube song; a blink mustn't stop it or forget a closed card.
@@ -13907,8 +14037,12 @@ function hoqGoTick() {
   if (_goSkip && !hoqSamePath(path, _goSkip)) _goSkip = '';
   const scOn = !hoqScProgress().paused;
   if (_yt) {
-    // SoundCloud's preview started up again (a play button we don't catch): the video plays instead
-    if (scOn) { hoqScPause(); hoqYtPlay(); }
+    // A song SoundCloud refused is on, and SoundCloud's own player went quiet for it and is
+    // now going again: you started that one (a button we don't catch), so it's the one that plays.
+    if (!scOn && Date.now() - _yt.t0 > 1000) _yt.scQuiet = true;
+    if (scOn && _yt.manual && _yt.scQuiet && Date.now() - _scPressAt > 1500) { hoqYtStop(); return; }
+    // SoundCloud's preview started up again: the video plays instead
+    if (scOn) { hoqScPause(); if (!_yt.manual) hoqYtPlay(); }
     hoqYtKeep();
     return;
   }
@@ -13996,6 +14130,16 @@ function hoqPressedPath(btn, doc) {
   }
   return '';
 }
+// The playlist or album a play button is for: its own button, not one song's in it.
+function hoqPressedSet(btn, doc) {
+  if (btn.closest('.trackItem, .compactTrackListItem, .trackList__item, .queueItemView, .playControls')) return '';
+  const set = (p) => (/^\/[^/]+\/sets\/[^/]+/.test(p) ? p : '');
+  if (btn.closest('.fullHero, .fullListenHero, .listenHero')) return set((doc.defaultView || window).location.pathname.replace(/^\/n\//, '/'));
+  const row = btn.closest('.sound, .soundBadge, .playableTile, .audibleTile, .soundList__item, .MuiCard-root, li, article');
+  const a = row && (row.querySelector('.soundTitle__title, .playableTile__mainHeading a, .audibleTile a[href*="/sets/"]') || row.querySelector('a[href*="/sets/"]'));
+  return a ? set(hoqTrackPath(a.href || '')) : '';
+}
+const HOQ_GO_DEAD = '.sc-button-disabled, [aria-label^="Listen with"], [aria-label="Unavailable"]';
 function attachGoPress(doc) {
   if (!doc || doc.__hoqGoPress) return;
   doc.__hoqGoPress = true;
@@ -14004,20 +14148,81 @@ function attachGoPress(doc) {
   (doc.defaultView || window).addEventListener('click', (e) => {
     if (_ytBypass) return;
     const b = e.target && e.target.closest && e.target.closest('.sc-button-play, .playButton, .soundTitle__playButton, .entity-card__play-button, button[aria-label="Play"], [role="button"][aria-label="Play"], a[aria-label^="Listen with"], button[aria-label^="Listen with"]');
-    if (!b) return;
+    if (!b || b.closest('.playControls')) return;
+    const dead = b.matches(HOQ_GO_DEAD) || !!b.querySelector('.sc-button-disabled');
+    // A playlist with nothing in it SoundCloud will play: its button is greyed out too, and
+    // pressing it reloaded the page (a link to nowhere), which stopped the music.
+    const set = dead ? hoqPressedSet(b, doc) : '';
+    if (set) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (hoqGoOn() && hoqHasHost()) hoqGoSet(set, b);
+      return;
+    }
     const path = hoqPressedPath(b, doc);
+    // You picked something SoundCloud plays itself: that's what plays. A Go+ song still
+    // being looked up must not start over it, and one that's on stops right here (the
+    // song you came from is still in the player's bar, so hoqGoTick can't tell).
+    if (!dead) {
+      _goManualFor = '';
+      if (_yt && _yt.manual && !(path && hoqSamePath(path, _yt.path))) hoqYtStop();
+    }
     if (!path) return;
     _goPress = { path, t: Date.now(), btn: b };
     // Signed out (and on some pages signed in) SoundCloud greys the button out
     // ("Unavailable") and a press does nothing at all, not even the sales page.
     // The newer pages' Go+ songs have "Listen with Go+" there instead: a link to the
     // checkout. Either press is ours: play it right away.
-    if (hoqGoOn() && hoqHasHost() && (b.matches('.sc-button-disabled, [aria-label^="Listen with"]') || b.querySelector('.sc-button-disabled'))) {
+    if (hoqGoOn() && hoqHasHost() && dead) {
       e.preventDefault(); e.stopImmediatePropagation();
       _goPress = null;
       hoqGoManual(path, b, true);
     }
   }, true);
+  // these play here, so they don't say "Unavailable" (before SoundCloud reads it for its tooltip)
+  (doc.defaultView || window).addEventListener('mouseover', (e) => {
+    const b = e.target && e.target.closest && e.target.closest('.sc-button-play.sc-button-disabled[title="Unavailable"]');
+    if (b && hoqGoOn() && hoqHasHost()) { b.title = 'Play from YouTube'; b.setAttribute('aria-label', 'Play from YouTube'); }
+  }, true);
+}
+// A whole playlist or album of songs SoundCloud won't play: one after another from
+// YouTube, in its order. Next and Previous (the bar's, and the media keys) go through it.
+async function hoqGoSet(path, btn) {
+  if (_yt && _yt.list && hoqSamePath(_yt.list.path, path)) { hoqYtToggle(); return; }
+  if (hoqSamePath(_goManualFor, path)) return;
+  _goManualFor = path;
+  const say = (a, b) => { try { window.__hoqUpdate && window.__hoqUpdate('notice', a, b); } catch (e) {} };
+  let items = [], empty = false;
+  try {
+    const s = await hoqScApi('/resolve?url=' + encodeURIComponent('https://soundcloud.com' + path), true);
+    const all = (s && s.tracks) || [];
+    empty = !!s && !all.length;
+    // only the first few come whole, the rest are just ids
+    const bare = all.filter((x) => x && x.id && !x.title).map((x) => x.id);
+    const full = bare.length ? await hoqFlFullTracks(bare) : new Map();
+    items = all.map((x) => (x && x.title ? x : x && full.get(x.id))).filter((x) => x && x.permalink_url)
+      .map((x) => ({ path: hoqTrackPath(x.permalink_url), want: hoqGoWant(x) })).filter((x) => x.path);
+  } catch (e) {}
+  if (!hoqSamePath(_goManualFor, path)) return;   // you pressed something else meanwhile
+  _goManualFor = '';
+  if (!items.length) { if (empty) say('Nothing to play', 'There are no songs in that one.'); else say('Couldn’t play that one', 'SoundCloud didn’t answer about it. Try again in a moment.'); return; }
+  hoqGoListPlay({ path, items, i: 0, btn });
+}
+function hoqGoListPlay(list) {
+  const it = list.items[list.i];
+  if (_yt) hoqYtStop();
+  _goSkip = '';
+  hoqYtStart(it.path, it.want);
+  if (_yt) { _yt.manual = true; _yt.barAt = hoqGoPath(); _yt.btn = list.btn; _yt.list = list; hoqYtPaint(); }
+}
+// Next (1) or Previous (-1) in that list. False when there's nothing there: SoundCloud's own then.
+function hoqGoStep(by) {
+  const y = _yt, l = y && y.list;
+  if (!l) return false;
+  if (by < 0 && (hoqYtPos() > 3 || l.i === 0)) { hoqYtSeek(0); return true; }
+  if (!l.items[l.i + by]) return false;
+  l.i += by;
+  hoqGoListPlay(l);
+  return true;
 }
 window.__hoqGoAd = function (url) {
   const p = _goPress;
@@ -14036,6 +14241,7 @@ function hoqGoManual(path, btn, press) {
   _goSkip = '';
   let n = 0;
   const go = () => {
+    if (!hoqSamePath(_goManualFor, path)) return;   // you pressed something else meanwhile
     const info = hoqGoLookup(path);
     if (info === undefined && ++n < 40) { setTimeout(go, 250); return; }
     _goManualFor = '';
@@ -14065,6 +14271,8 @@ if (window.top === window) {
     let hit = !!t.closest('.playControls__play');
     if (!hit && t.closest('.fullHero .sc-button-play, .fullListenHero .sc-button-play, .listenHero .sc-button-play')) hit = hoqSamePath(location.pathname, _yt.path);
     if (hit) { e.preventDefault(); e.stopImmediatePropagation(); hoqYtToggle(); return; }
+    const step = t.closest('.playControls__next, .skipControl__next') ? 1 : t.closest('.playControls__prev, .skipControl__previous') ? -1 : 0;
+    if (step && hoqGoStep(step)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (t.closest('.playControls .playbackTimeline__progressWrapper')) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   window.addEventListener('mousedown', (e) => {
@@ -14174,7 +14382,7 @@ function setupProfileExtras() {
       #hoq-pf-you .empty { margin-top:0; font-size:12.5px; color:#a6a6b0; }
       /* New since your last visit */
       .soundList__item .hoq-pf-newtag { display:inline-flex !important; align-items:center; height:18px; padding:0 7px !important; margin-left:8px; border-radius:99px; vertical-align:middle;
-        background:var(--sc-accent,#ff5500) !important; color:#fff !important; -webkit-text-fill-color:#fff !important; font:700 10.5px/1 Inter,-apple-system,Arial,sans-serif !important; letter-spacing:.02em; text-shadow:none !important; }
+        background:var(--sc-accent,#ff5500) !important; color:var(--sc-on-accent, #fff) !important; -webkit-text-fill-color:#fff !important; font:700 10.5px/1 Inter,-apple-system,Arial,sans-serif !important; letter-spacing:.02em; text-shadow:none !important; }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
