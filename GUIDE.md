@@ -224,6 +224,12 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
   asked for again after 6 h, while a song plays; the old one stays when SoundCloud
   doesn't answer. `window.__hoqRadioInfo(last)` for tests (`last`: put on
   the batch's last song).
+- **Song forecast** (Upload page): how many plays a new song will likely get in its
+  first month, drawn as a waveform of what songs like it got, with the likely half in
+  the accent. Below the drop box first, then under the cover while you fill in the form
+  (after the fields on a narrow screen). It uses your earlier songs, followers, how long
+  ago you last uploaded, the cover, and the file's length, read on your PC. The switch
+  shows what Amplify would add (songs of 1 to 10 minutes). How it was made: §4.
 - **Notifications / messages / "…" menu:** same card style as the other menus.
   The "…" menu scrolls instead of running off small windows.
 
@@ -709,6 +715,34 @@ models have). If any of it can't be found, the song's page opens instead.
 7. **Open links outside.** NewWindowRequested sends youtube.com links to the
    default browser, like every site that isn't SoundCloud's (§7).
 
+### Song forecast
+
+`hoqForecast(d)` runs from `themeFrames()` on `/n/upload`; the numbers are in `HOQ_FC`.
+
+- **Where they're from.** SoundCloud publishes nothing on this, so in December 2026 about
+  14,000 public songs were picked at random (ids are handed out in order, in steps of 3)
+  and read signed out. No names or ids are kept, only the tables. The forecast rests on
+  2,010 songs a month old whose artist has followers, with that artist's earlier songs:
+  1,596 that couldn't have been pushed, and 414 that were.
+- **How it works.** A score (followers, the last 8 songs' plays with the newest counting
+  most, months since the last upload, cover) picks the group of songs with a score like
+  it, and the panel shows how those really did (`q`: 40 equal steps per group). Songs
+  SoundCloud pushed (`push`: paid artist, 1 to 10 minutes, 80+ plays) have their own table.
+- **How good it is,** on songs it had never seen: it explains about half of the difference.
+  About 60% land in the range we call "half", 7 to 9% above "one in ten". With only
+  followers it would explain 14%.
+- **What made no clear difference** once earlier songs are counted in: tags, genre,
+  description, upload day, title length, remix or feature. A cover: about 1.5 times.
+- **Amplify shows in the data:** about half of paid artists' songs of 1 to 10 minutes sit
+  at 80 to 180 plays within a day; under 1 minute none do. Those listeners like a song
+  about a fifth as often (0.7 likes per 100 plays against 3.5).
+- **SoundCloud's own words** on recommendations: songs the same listeners play together,
+  likes, follows and reposts, and how a song sounds when it has few listeners yet
+  ("Recommendations on SoundCloud", its EU transparency report, June 2024). The repost
+  figure (3 to 4% of a channel's followers) is from a 2016 study.
+- **It gets old.** Plays per song change over the years: measure again after a year or so.
+  Add nothing to the texts that wasn't measured.
+
 ---
 
 ## 5. Build, release, deploy
@@ -1151,6 +1185,12 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
   there for SoundCloud's sign-in prompts). Share has its own exception.
 - **Closing a WPF window doesn't end the WebView2 in it.** Every sign-in window
   left its page running, hidden, until the app quit; `popup.Closed` disposes it.
+- **A see-through full-size `.MuiModal-root` is a dialog's frame, not a page.** That's how
+  `tagFullPage` tells them apart, so making SoundCloud's page background see-through
+  (`html.hoq-studio`) hides the Upload page from it, and our bars show through. Upload
+  has its own exception there.
+- **The Upload page's file box is in `<body>`,** outside the page you see. Look for the
+  microphone bar (`.MuiAccordion-root`) to find your place.
 
 ---
 

@@ -4007,7 +4007,13 @@ const MUI_CSS = `
      .hoq-fullpage / .hoq-surf are tagged by tagFullPage(). */
   html.hoq-webi.sc-coverbg .MuiModal-root.hoq-fullpage { background: rgba(10,10,12,0.42) !important; }
   html.hoq-webi.sc-coverbg .hoq-clear { background: transparent !important; }
-  html.hoq-webi .MuiModal-root.hoq-fullpage header { background: transparent !important; padding-right: 150px !important; }
+  html.hoq-webi.sc-coverbg .MuiModal-root.hoq-fullpage .MuiAccordion-root:not(.MuiPaper-contrast) { background: transparent !important; border-radius: 0 !important; color: #f2f2f5 !important; }
+  html.hoq-studio .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track { background-color: var(--sc-accent) !important; opacity: 1 !important; }
+  html.hoq-studio .MuiSwitch-switchBase.Mui-checked .MuiSwitch-thumb { background-color: var(--sc-on-accent, #fff) !important; }
+  html.hoq-webi.sc-coverbg .MuiModal-root.hoq-fullpage footer {
+    background: rgba(14,14,16,.5) !important; border-top: 1px solid rgba(255,255,255,.07) !important;
+    backdrop-filter: blur(24px) saturate(1.3) !important; -webkit-backdrop-filter: blur(24px) saturate(1.3) !important; }
+  html.hoq-webi .MuiModal-root.hoq-fullpage header { background: transparent !important; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); padding-right: 150px !important; }
   html.hoq-webi.sc-coverbg .MuiModal-root.hoq-fullpage .hoq-surf {
     background: rgba(12,12,14,0.55) !important;
     border: 1px solid color-mix(in srgb, var(--sc-accent, #ff5500) 16%, rgba(255,255,255,0.08)) !important;
@@ -4279,6 +4285,201 @@ function attachCoverTilt(d) {
 // when it does it reads the SAVED accent from localStorage — so cover-match
 // never reaches it. Pushing the stylesheet and the live accent vars in from the
 // top frame fixes both at once, and survives the iframe re-navigating.
+// --- "What to expect": how many plays a song you're uploading will likely get -----------
+// SoundCloud publishes no numbers on this, so they were measured: public songs picked at
+// random, how many plays they had a month after upload, and what came with it (GUIDE,
+// "Song forecast"). No look at the audio: it can't tell a good song from a bad one.
+const HOQ_FC = {"plain":{"w":{"base":0.241,"followers":0.18,"noEarlier":1.192,"art":0.402,"w":0.669,"gap":-1.403},"s":[0.23,0.84,1.23,1.56,1.83,2,2.16,2.36,2.72,3.16,3.94,5.27,6.4],"q":[[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,2,2,2,2,3,3,4,4,6,64,168],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,2,2,2,2,3,3,3,4,4,5,6,7,8,10,11,64,168],[0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,2,2,2,2,3,3,4,4,4,4,5,6,7,8,11,13,17,21,64,428],[0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,2,2,2,2,2,2,3,4,4,4,5,5,5,6,7,9,11,13,18,21,64,428],[0,0,0,0,0,0,0,1,1,1,1,1,1,2,2,2,3,3,3,3,3,4,4,4,5,5,6,6,7,8,9,11,13,20,23,29,40,58,114,428],[0,0,0,0,0,0,0,1,1,1,1,1,1,2,2,2,3,3,3,3,4,4,5,6,6,7,7,8,8,10,12,14,17,20,23,29,40,83,449,1366],[0,0,0,0,0,1,1,1,2,2,3,3,3,4,4,4,5,5,6,7,8,8,9,10,11,11,12,16,17,20,26,31,36,37,50,62,87,147,449,2442],[0,0,0,1,1,2,2,3,3,4,4,5,6,6,7,8,8,9,10,10,11,13,15,16,16,17,18,19,20,24,26,31,36,45,50,62,87,147,1334,12868],[0,0,0,1,1,2,3,3,3,4,4,6,6,7,8,9,10,11,13,14,14,15,16,18,19,22,24,25,26,31,35,38,43,55,57,68,87,147,1334,12868],[1,2,3,4,5,7,8,9,9,11,12,14,15,16,18,19,20,22,23,25,26,27,29,32,34,35,39,43,52,54,56,59,68,73,93,114,144,187,1334,12868],[1,2,3,4,5,7,8,9,14,18,19,20,22,23,24,27,28,33,38,39,45,47,50,54,62,66,82,88,102,113,127,133,154,177,205,231,275,318,1334,12868],[1,13,25,31,44,53,59,69,79,109,133,144,150,160,183,189,193,231,242,303,377,407,436,570,608,663,701,736,802,986,1054,1293,1468,1790,2169,2965,3655,4633,25231,60445],[1,46,53,79,141,141,160,188,218,315,407,436,436,491,612,618,701,834,976,1269,1328,1340,1749,2036,2169,2430,2816,2965,2987,3445,3655,4516,4633,6240,7445,8426,25231,44470,60445,322646]]},"push":{"w":{"base":3.543,"followers":0.108,"noEarlier":1.39,"art":-0.143,"w":0.282,"gap":0.369},"s":[5.17,5.54,5.89,7.17],"q":[[116,123,127,129,130,130,133,135,135,136,137,138,139,140,145,148,148,150,152,153,157,165,171,173,178,185,190,193,194,196,202,210,223,235,286,336,417,674,1009,2125],[116,123,127,130,132,137,140,143,146,146,150,152,157,159,161,163,165,168,169,170,175,178,182,184,186,189,195,199,201,204,221,232,263,276,322,459,602,1186,1482,2280],[128,131,139,143,146,151,155,158,166,169,174,178,185,188,196,203,218,225,239,268,286,297,314,327,365,394,450,479,692,778,917,985,1258,1445,1704,2380,2667,3776,5062,26774],[473,473,473,722,722,722,722,917,917,917,920,920,920,1034,1034,1034,1034,2490,2490,2490,2854,2854,2854,3776,3776,3776,3776,5473,5473,5473,15946,15946,15946,25667,25667,25667,25667,26774,26774,26774]]}};
+const hoqFcSec = (s) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+function hoqFcN(n) {
+  n = n < 10 ? Math.round(n) : n < 100 ? Math.round(n / 5) * 5 : n < 1000 ? Math.round(n / 10) * 10 : n < 1e4 ? Math.round(n / 100) * 100 : Math.round(n / 1000) * 1000;
+  return n.toLocaleString();
+}
+// Equally likely outcomes for this song, sorted: the real spread of songs with a score like
+// its own. Songs SoundCloud pushed (Amplify) have a table of their own.
+function hoqFcSpread(f, amp) {
+  const L = Math.log1p, one = (D) => {
+    const w = D.w, at = D.s;
+    const s = w.base + w.followers * L(f.followers) + (f.art ? w.art : 0) + (f.earlier ? w.w * (amp ? f.score : f.quiet) + w.gap * L(f.gap) / 5 : w.noEarlier);
+    let i = 0; while (i < at.length - 2 && s > at[i + 1]) i++;
+    const t = Math.max(0, Math.min(1, (s - at[i]) / (at[i + 1] - at[i])));
+    return D.q[i].map((v, k) => Math.expm1(L(v) * (1 - t) + L(D.q[i + 1][k]) * t));
+  };
+  const plain = one(HOQ_FC.plain);
+  return amp ? one(HOQ_FC.push).map((v, k) => Math.max(v, plain[k])) : plain;
+}
+const hoqFcAt = (a, p) => a[Math.min(a.length - 1, Math.floor(p * a.length))];
+
+// Your followers and what your earlier songs got.
+let _fcMine = null, _fcMineAt = 0;
+async function hoqFcMine() {
+  if (_fcMine && Date.now() - _fcMineAt < 10 * 60 * 1000) return _fcMine;
+  await hoqFlReady();
+  const me = await hoqScApi('/me', true);
+  if (!me || !me.id) return null;
+  const r = await hoqScApi('/users/' + me.id + '/tracks?limit=12', true);
+  const age = (t) => (Date.now() - Date.parse(t.created_at)) / 864e5;
+  const pub = ((r && r.collection) || []).filter((t) => t && t.sharing !== 'private').sort((a, b) => age(a) - age(b));
+  const old = pub.filter((t) => age(t) > 7).slice(0, 8).map((t) => t.playback_count || 0);   // newer ones are still counting
+  const b = me.badges || {}, pro = !!(b.pro_unlimited || b.pro);
+  // the newest say the most
+  const avg = (a) => { let s = 0, n = 0; a.forEach((v, i) => { const k = Math.exp(-i / 3); s += k * Math.log1p(v); n += k; }); return n ? s / n : 0; };
+  _fcMine = {
+    followers: me.followers_count || 0, pro, earlier: old.length, gap: pub.length ? age(pub[0]) : 0,
+    usual: old.length ? [...old].sort((x, y) => x - y)[Math.floor(old.length / 2)] : 0,
+    score: avg(old), quiet: avg(pro ? old.map((v) => (v >= 80 ? Math.max(0, v - 125) : v)) : old),   // without the push those already had
+  };
+  _fcMineAt = Date.now();
+  return _fcMine;
+}
+
+const HOQ_FC_CSS = `
+  .hoq-fc { container-type: inline-size; color: #e9e9ee; font-family: inherit; margin: 34px 0 40px; }
+  .hoq-fc.inform { padding: 0 6px; }
+  .hoq-fc * { box-sizing: border-box; }
+  .hoq-fc h2 { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; color: #fff; }
+  .hoq-fc p { margin: 0; }
+  .hoq-fc .sum { margin-top: 6px; font-size: 13.5px; line-height: 1.5; color: #cfcfd7; }
+  .hoq-fc .wv { position: relative; margin: 38px 0 0; }
+  .hoq-fc .bars { display: flex; align-items: flex-end; gap: 2px; height: 78px; }
+  .hoq-fc .bars i { flex: 1; min-width: 0; height: 100%; transform-origin: bottom; transform: scaleY(.03); background: rgba(255,255,255,.34); transition: transform .45s cubic-bezier(.2,.8,.2,1), background-color .25s; }
+  .hoq-fc .bars.dn { height: 26px; margin-top: 2px; align-items: flex-start; opacity: .38; }
+  .hoq-fc .bars.dn i { transform-origin: top; }
+  .hoq-fc .bars i.on { background: var(--sc-accent-text, var(--sc-accent, #ff5500)); }
+  .hoq-fc .mk { position: absolute; z-index: 1; top: -20px; bottom: 0; width: 1px; background: #fff; transition: left .45s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+  .hoq-fc .mk b { position: absolute; top: -3px; left: 7px; font-size: 12px; line-height: 1.2; font-weight: 600; color: #fff; white-space: nowrap; }
+  .hoq-fc .mk.r b { left: auto; right: 7px; }
+  .hoq-fc .ax { position: relative; height: 18px; margin-top: 6px; font-size: 11.5px; color: #b4b4bd; font-variant-numeric: tabular-nums; }
+  .hoq-fc .ax span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .hoq-fc .ax span:first-child { transform: none; }
+  .hoq-fc .ax span:last-child { transform: translateX(-100%); }
+  .hoq-fc .amp { display: flex; gap: 14px; align-items: flex-start; margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.12); }
+  .hoq-fc .amp div { flex: 1; min-width: 0; }
+  .hoq-fc .amp label { display: block; font-size: 14px; font-weight: 600; color: #fff; cursor: pointer; }
+  .hoq-fc .amp p { margin-top: 3px; font-size: 12.5px; line-height: 1.5; color: #c4c4cd; }
+  .hoq-fc .sw { flex: none; position: relative; width: 38px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 11px; background: rgba(255,255,255,.2); cursor: pointer; transition: background-color .15s; }
+  .hoq-fc .sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 8px; background: #fff; transition: transform .15s; }
+  .hoq-fc .sw[aria-checked="true"] { background: var(--sc-accent, #ff5500); }
+  .hoq-fc .sw[aria-checked="true"]::after { transform: translateX(16px); background: var(--sc-on-accent, #fff); }
+  .hoq-fc .sw:disabled { opacity: .45; cursor: default; }
+  .hoq-fc .sw:focus-visible, .hoq-fc summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .hoq-fc .more { margin-top: 10px; }
+  .hoq-fc dl { margin: 22px 0 0; font-size: 13px; line-height: 1.45; }
+  .hoq-fc dl div { display: flex; justify-content: space-between; gap: 18px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.08); }
+  .hoq-fc dl div[hidden] { display: none; }
+  .hoq-fc dt { color: #c4c4cd; flex: none; }
+  .hoq-fc dd { margin: 0; text-align: right; color: #fff; }
+  .hoq-fc details { margin-top: 14px; font-size: 13px; line-height: 1.55; color: #c4c4cd; }
+  .hoq-fc summary { cursor: pointer; color: #e9e9ee; font-weight: 600; width: fit-content; border-radius: 4px; }
+  .hoq-fc details p { margin-top: 9px; max-width: 62ch; }
+  .hoq-fc details b { color: #fff; font-weight: 600; }
+  @container (min-width: 760px) {
+    .hoq-fc .in { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); column-gap: 56px; }
+    .hoq-fc .side { padding-top: 4px; }
+    .hoq-fc .amp { margin-top: 0; padding-top: 0; border-top: 0; }
+    .hoq-fc .bars { height: 104px; }
+    .hoq-fc .bars.dn { height: 34px; }
+    .hoq-fc .more { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: start; }
+  }
+  @media (prefers-reduced-motion: reduce) { .hoq-fc * { transition: none !important; } }
+`;
+const HOQ_FC_BARS = 64, HOQ_FC_TOP = Math.log1p(1e5);   // 0 to 100,000 plays, on a log scale
+const hoqFcX = (n) => Math.min(1, Math.log1p(Math.max(0, n)) / HOQ_FC_TOP);
+
+function hoqForecast(d) {
+  if (!HOQ_FC || !/^\/n\/upload\/?$/.test(d.location.pathname)) return;
+  let box = d.querySelector('.hoq-fc');
+  const title = d.getElementById('title'), form = !!(title && d.getElementById('trackPermalink'));
+  // under the artwork while you fill the form in, below the drop box before that
+  let spot = null, before = null;
+  if (form) {
+    const art = d.querySelector('button[aria-label*="artwork" i], input#fileInput');
+    let col = art; while (col && col.parentElement && !col.parentElement.contains(title)) col = col.parentElement;
+    // one column (a phone): after the fields, so it doesn't push them down
+    if (col && d.defaultView.innerWidth < 900) col = [...col.parentElement.children].find((c) => c.contains(title));
+    spot = col;
+  } else {
+    const mic = d.querySelector('.MuiModal-root .MuiAccordion-root');   // "Or record with a microphone"
+    if (mic) { spot = mic.parentElement; before = mic.nextSibling; if (before === box) before = box && box.nextSibling; }
+  }
+  if (!spot) { if (box) box.remove(); return; }
+  if (box && box.parentElement !== spot) { box.remove(); box = null; }
+  if (!box) {
+    if (!d.getElementById('hoq-fc-style')) { const st = d.createElement('style'); st.id = 'hoq-fc-style'; st.textContent = HOQ_FC_CSS; d.head.appendChild(st); }
+    box = d.createElement('section');
+    box.className = 'hoq-fc';
+    box.setAttribute('aria-label', 'What to expect');
+    const bars = '<i></i>'.repeat(HOQ_FC_BARS);
+    box.innerHTML = '<div class="in"><div class="main"><h2></h2><p class="sum"></p>' +
+      '<div class="wv" role="img"><div class="bars">' + bars + '</div><div class="bars dn">' + bars + '</div><div class="mk"><b></b></div></div>' +
+      '<div class="ax" aria-hidden="true">' + [[0, '0'], [10, '10'], [100, '100'], [1000, '1K'], [1e4, '10K'], [1e5, '100K']].map(([n, t]) => '<span style="left:' + (hoqFcX(n) * 100).toFixed(1) + '%">' + t + '</span>').join('') + '</div></div>' +
+      '<div class="side"><div class="amp"><div><label for="hoq-fc-amp">With Amplify</label><p></p></div><button type="button" class="sw" id="hoq-fc-amp" role="switch" aria-checked="false"></button></div>' +
+      '<dl><div><dt>Your earlier songs</dt><dd class="e"></dd></div><div><dt>Followers</dt><dd class="f"></dd></div><div><dt>Length</dt><dd class="l"></dd></div><div class="gp" hidden><dt>Last upload</dt><dd></dd></div><div class="ar" hidden><dt>Cover</dt><dd>None yet. Songs with one got about 1.5 times the plays</dd></div></dl></div>' +
+      '<div class="more"><details><summary>What moves it</summary><p><b>Your earlier songs</b> say the most by far. <b>Followers</b> say little on their own: plenty of songs from artists with thousands get no plays.</p><p><b>A cover</b> goes with about 1.5 times the plays. <b>Tags, genre, description and the day you upload</b> made no clear difference once that’s counted in.</p><p><b>Amplify</b> brings about 130 plays, but those listeners like a song about five times less often than people who find it themselves.</p><p><b>A repost</b> brings plays worth about 3 to 4% of that channel’s followers (from an older study of reposts).</p><p><b>After that, it’s listeners.</b> SoundCloud mostly recommends songs that the same people play, like and add to playlists. Until a new song has listeners, it goes by how the song sounds.</p></details><details><summary>Where this comes from</summary><p>SoundCloud doesn’t publish numbers on this, so 14,000 public songs were picked at random in December 2026 and their plays counted. The forecast rests on about 2,000 of them, a month after upload, with the artist’s earlier songs.</p><p>These facts explain about half of the difference between songs. The rest is the music, who shares it and luck, and it can’t hear your song. Take it as what’s usual, not a promise.</p></details></div></div>';
+    box.querySelector('.sw').addEventListener('click', () => { box.__amp = !box.__amp; hoqFcDraw(box); });
+    spot.insertBefore(box, before);
+    hoqFcMine().catch(() => null).then((m) => { box.__mine = m; if (m && m.pro && box.__amp == null) box.__amp = true; box.__asked = true; hoqFcDraw(box); });
+    hoqFcDraw(box);
+  }
+  // the file's length, read here on your PC
+  if (!d.__hoqFcFile) {
+    d.__hoqFcFile = true;
+    const got = (files) => {
+      const fl = files && [...files].find((x) => /^audio\//.test(x.type) || /\.(wav|flac|aiff?|alac|ogg|mp2|mp3|aac|amr|wma|m4a)$/i.test(x.name));
+      if (!fl) return;
+      const a = d.createElement('audio'), u = d.defaultView.URL.createObjectURL(fl);
+      const end = (s) => { d.__hoqFcLen = s; d.defaultView.URL.revokeObjectURL(u); const b = d.querySelector('.hoq-fc'); if (b) hoqFcDraw(b); };
+      a.preload = 'metadata'; a.onloadedmetadata = () => end(isFinite(a.duration) ? a.duration : 0); a.onerror = () => end(0); a.src = u;
+    };
+    d.addEventListener('change', (e) => { if (e.target && e.target.type === 'file' && e.target.id !== 'fileInput') got(e.target.files); }, true);
+    d.addEventListener('drop', (e) => got(e.dataTransfer && e.dataTransfer.files), true);
+  }
+  const f = { priv: form && [...d.querySelectorAll('input')].some((i) => i.value === 'Private'), art: !form || !d.querySelector('button[aria-label="Add artwork"]') };
+  const key = JSON.stringify(f);
+  // that column stays put while the form scrolls: let it go up until its end shows
+  if (form) {
+    const w = d.defaultView; let p = box;
+    while (p && p !== d.body && w.getComputedStyle(p).position !== 'sticky') p = p.parentElement;
+    if (p && p !== d.body) {
+      if (p.__hoqTop == null) p.__hoqTop = parseFloat(w.getComputedStyle(p).top) || 0;
+      const top = Math.round(Math.min(p.__hoqTop, w.innerHeight - 90 - p.offsetHeight)) + 'px';
+      if (p.style.top !== top) p.style.top = top;
+    }
+  }
+  box.classList.toggle('inform', !f.art);   // the empty cover box sits 6px in, a chosen cover doesn't
+  if (box.__key !== key) { box.__key = key; box.__form = f; hoqFcDraw(box); }
+}
+function hoqFcDraw(box) {
+  const d = box.ownerDocument, m = box.__mine, len = d.__hoqFcLen || 0;
+  const fits = !len || (len >= 60 && len < 600);
+  const amp = !!box.__amp && fits;
+  const all = hoqFcSpread(Object.assign({ followers: 20, earlier: 0 }, m, box.__form || { art: true }), amp);
+  const typ = hoqFcAt(all, .5), lo = hoqFcAt(all, .25), hi = hoqFcAt(all, .75), top = hoqFcAt(all, .9);
+  const $ = (s) => box.querySelector(s);
+  $('h2').textContent = typ < 2.5 ? 'A couple of plays in its first month' : 'About ' + hoqFcN(typ) + ' plays in its first month';
+  $('.sum').textContent = (box.__form && box.__form.priv ? 'That’s if you make it public. ' : '') + 'Half of songs like yours land between ' + hoqFcN(lo) + ' and ' + hoqFcN(hi) + '. One in ten gets more than ' + hoqFcN(top) + '.';
+  // how many of them end up at each height, smoothed over neighbouring bars
+  const h = new Array(HOQ_FC_BARS).fill(0);
+  for (const v of all) { const x = hoqFcX(v) * (HOQ_FC_BARS - 1); for (let i = Math.max(0, Math.floor(x - 6)); i <= Math.min(HOQ_FC_BARS - 1, x + 6); i++) h[i] += Math.exp(-((i - x) ** 2) / 5); }
+  const max = Math.max(...h), a = hoqFcX(Math.round(lo)) * (HOQ_FC_BARS - 1), b = hoqFcX(Math.round(hi)) * (HOQ_FC_BARS - 1);
+  box.querySelectorAll('.bars').forEach((r) => [...r.children].forEach((e, i) => { e.style.transform = 'scaleY(' + Math.max(.03, h[i] / max).toFixed(3) + ')'; e.classList.toggle('on', i >= Math.floor(a) && i <= Math.ceil(b)); }));
+  const x = hoqFcX(typ);
+  $('.mk').style.left = (x * 100).toFixed(1) + '%';
+  $('.mk').classList.toggle('r', x > .7);
+  $('.mk b').textContent = 'typical';
+  $('.wv').setAttribute('aria-label', $('h2').textContent + '. ' + $('.sum').textContent);
+  $('.amp p').textContent = !fits ? 'Not for this one: SoundCloud only takes songs from 1 to 10 minutes.'
+    : (amp ? 'SoundCloud plays it to about 100 matched listeners. Nearly all of those plays come in the first day, and few of them turn into likes.' : 'SoundCloud plays a new song to about 100 matched listeners. See what that adds.') + (m && !m.pro ? ' You’d need Artist Pro.' : '');
+  const sw = $('.sw'); sw.disabled = !fits; sw.setAttribute('aria-checked', String(amp));
+  $('.e').textContent = m ? (m.earlier ? hoqFcN(m.usual) + ' plays, typically' : 'None yet. After a few, this gets much closer') : box.__asked ? 'Couldn’t read your profile' : 'Looking…';
+  $('.f').textContent = m ? m.followers.toLocaleString() : box.__asked ? 'Counted as 20' : 'Looking…';
+  const mo = m && m.earlier ? Math.round(m.gap / 30.4) : 0;
+  $('.gp').hidden = mo < 3;
+  $('.gp dd').textContent = (mo < 24 ? mo + ' months' : Math.floor(mo / 12) + ' years') + ' ago. After a long break, songs get less than the old ones did';
+  $('.ar').hidden = !box.__form || box.__form.art;
+  $('.l').textContent = len ? hoqFcSec(len) : 'Pick a file to see';
+}
+
 function themeFrames() {
   if (window.top !== window) return;
   const cs = getComputedStyle(document.documentElement);
@@ -4316,9 +4517,10 @@ function themeFrames() {
       try { ins = /\/insights(\/|$)/.test(d.location.pathname); } catch (e) {}
       d.documentElement.classList.toggle('hoq-insights', ins);
       let studio = ins;
-      try { studio = ins || /^\/(n\/)?artists(\/|$)/.test(d.location.pathname); } catch (e) {}
+      try { studio = ins || /^\/(n\/)?(artists|upload)(\/|$)/.test(d.location.pathname); } catch (e) {}
       d.documentElement.classList.toggle('hoq-studio', studio);
       if (studio) hoqStudioTidy(d);
+      try { hoqForecast(d); } catch (e) { console.warn('[forecast]', e); }
       if (ins) hoqInsightsTidy(d);
       attachWaveRipple(d);
       attachCoverTilt(d);
@@ -5705,6 +5907,10 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'v1.6.58', title: 'v1.6.58: What a new song will get', when: 'Dec 28, 2026', items: [
+    ['new', 'pc', 'The Upload page shows how many plays a new song will likely get in its first month, from your earlier songs, your followers and 14,000 real songs. It updates when you pick a file or add a cover, and shows what Amplify would add.'],
+    ['fix', 'pc', 'The Upload page has the app’s look: rounded corners, and glass instead of the black bar at the bottom.'],
+  ] },
   { id: 'v1.6.57', title: 'v1.6.57: DJ mixing, and Go+ playlists', when: 'Dec 27, 2026', items: [
     ['new', 'pc', 'DJ mixing: the next song comes in over the one that’s on, at the same speed and on the beat, and the bass changes over halfway. Off until you switch it on: the EQ button in the header → Volume. Songs without a steady beat are blended.'],
     ['new', 'pc', 'Pick what fits (with DJ mixing): of your next 8 songs, the closest in speed, key and loudness plays first. Albums and songs you queued yourself keep their order.'],
@@ -14411,7 +14617,7 @@ function setupProfileExtras() {
       #hoq-pf-you .empty { margin-top:0; font-size:12.5px; color:#a6a6b0; }
       /* New since your last visit */
       .soundList__item .hoq-pf-newtag { display:inline-flex !important; align-items:center; height:18px; padding:0 7px !important; margin-left:8px; border-radius:99px; vertical-align:middle;
-        background:var(--sc-accent,#ff5500) !important; color:var(--sc-on-accent, #fff) !important; -webkit-text-fill-color:#fff !important; font:700 10.5px/1 Inter,-apple-system,Arial,sans-serif !important; letter-spacing:.02em; text-shadow:none !important; }
+        background:var(--sc-accent,#ff5500) !important; color:var(--sc-on-accent, #fff) !important; -webkit-text-fill-color:var(--sc-on-accent, #fff) !important; font:700 10.5px/1 Inter,-apple-system,Arial,sans-serif !important; letter-spacing:.02em; text-shadow:none !important; }
     `;
     (document.head || document.documentElement).appendChild(st);
   }
@@ -15082,7 +15288,9 @@ function tagFullPage(d) {
     if (!m.classList.contains('hoq-fullpage')) {
       const r = m.getBoundingClientRect();
       if (r.width < w.innerWidth - 4 || r.height < w.innerHeight - 4) return;
-      if (w.getComputedStyle(m).backgroundColor === 'rgba(0, 0, 0, 0)') return;
+      // see-through means it's a dialog, except on Upload, where our own theme cleared it
+      if (w.getComputedStyle(m).backgroundColor === 'rgba(0, 0, 0, 0)' &&
+          (!/^\/n\/upload/.test(w.location.pathname) || m.matches('.MuiDialog-root') || m.querySelector(':scope > .MuiBackdrop-root'))) return;
       m.classList.add('hoq-fullpage');
     }
     m.querySelectorAll('div:not(.hoq-surf), section:not(.hoq-surf)').forEach((e) => {
