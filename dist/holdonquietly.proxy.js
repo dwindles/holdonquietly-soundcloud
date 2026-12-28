@@ -4009,6 +4009,7 @@ const MUI_CSS = `
   html.hoq-webi.sc-coverbg .hoq-clear { background: transparent !important; }
   html.hoq-webi.sc-coverbg .MuiModal-root.hoq-fullpage .MuiAccordion-root:not(.MuiPaper-contrast) { background: transparent !important; border-radius: 0 !important; color: #f2f2f5 !important; }
   html.hoq-studio .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track { background-color: var(--sc-accent) !important; opacity: 1 !important; }
+  html.hoq-studio [role="meter"] { background-color: var(--sc-accent) !important; }   /* uploads used */
   html.hoq-studio .MuiSwitch-switchBase.Mui-checked .MuiSwitch-thumb { background-color: var(--sc-on-accent, #fff) !important; }
   html.hoq-webi.sc-coverbg .MuiModal-root.hoq-fullpage footer {
     background: rgba(14,14,16,.5) !important; border-top: 1px solid rgba(255,255,255,.07) !important;
@@ -4326,7 +4327,6 @@ async function hoqFcMine() {
   const avg = (a) => { let s = 0, n = 0; a.forEach((v, i) => { const k = Math.exp(-i / 3); s += k * Math.log1p(v); n += k; }); return n ? s / n : 0; };
   _fcMine = {
     followers: me.followers_count || 0, pro, earlier: old.length, gap: pub.length ? age(pub[0]) : 0,
-    usual: old.length ? [...old].sort((x, y) => x - y)[Math.floor(old.length / 2)] : 0,
     score: avg(old), quiet: avg(pro ? old.map((v) => (v >= 80 ? Math.max(0, v - 125) : v)) : old),   // without the push those already had
   };
   _fcMineAt = Date.now();
@@ -4471,7 +4471,7 @@ function hoqFcDraw(box) {
   $('.amp p').textContent = !fits ? 'Not for this one: SoundCloud only takes songs from 1 to 10 minutes.'
     : (amp ? 'SoundCloud plays it to about 100 matched listeners. Nearly all of those plays come in the first day, and few of them turn into likes.' : 'SoundCloud plays a new song to about 100 matched listeners. See what that adds.') + (m && !m.pro ? ' You’d need Artist Pro.' : '');
   const sw = $('.sw'); sw.disabled = !fits; sw.setAttribute('aria-checked', String(amp));
-  $('.e').textContent = m ? (m.earlier ? hoqFcN(m.usual) + ' plays, typically' : 'None yet. After a few, this gets much closer') : box.__asked ? 'Couldn’t read your profile' : 'Looking…';
+  $('.e').textContent = m ? (m.earlier ? 'About ' + hoqFcN(Math.expm1(m.score)) + ' plays, newest count most' : 'None yet. After a few, this gets much closer') : box.__asked ? 'Couldn’t read your profile' : 'Looking…';
   $('.f').textContent = m ? m.followers.toLocaleString() : box.__asked ? 'Counted as 20' : 'Looking…';
   const mo = m && m.earlier ? Math.round(m.gap / 30.4) : 0;
   $('.gp').hidden = mo < 3;
@@ -5909,7 +5909,7 @@ function buildDiscordTab() {
 const HOQ_CHANGES = [
   { id: 'v1.6.58', title: 'v1.6.58: What a new song will get', when: 'Dec 28, 2026', items: [
     ['new', 'pc', 'The Upload page shows how many plays a new song will likely get in its first month, from your earlier songs, your followers and 14,000 real songs. It updates when you pick a file or add a cover, and shows what Amplify would add.'],
-    ['fix', 'pc', 'The Upload page has the app’s look: rounded corners, and glass instead of the black bar at the bottom.'],
+    ['fix', 'pc', 'The Upload page has the app’s look: rounded corners, and glass instead of the black bar at the bottom. The uploads-used bar in Artist Studio is in your accent colour.'],
   ] },
   { id: 'v1.6.57', title: 'v1.6.57: DJ mixing, and Go+ playlists', when: 'Dec 27, 2026', items: [
     ['new', 'pc', 'DJ mixing: the next song comes in over the one that’s on, at the same speed and on the beat, and the bass changes over halfway. Off until you switch it on: the EQ button in the header → Volume. Songs without a steady beat are blended.'],
