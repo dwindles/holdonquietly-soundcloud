@@ -1,8 +1,9 @@
 // The permanent desktop test copy: a dev build of this working tree in
 // %LOCALAPPDATA%\SoundCloudApp-test\app, with its own data (and its own
 // SoundCloud sign-in, done once by the owner) in ...\data. As a test copy
-// (HOQ_DATADIR) it's silent: no Discord status, friends list, phone relay or
-// Last.fm. A dev build never updates itself. The Start-menu shortcut
+// (HOQ_DATADIR) it's silent: no Discord status, phone relay or Last.fm. Opened
+// from the shortcut (the owner listening) it's in Friends listening as its own
+// account; a script's start (HOQ_NOACTIVATE) isn't. A dev build never updates itself. The Start-menu shortcut
 // "holdonquietly (test)" opens it; the testcopy.env beside the exe is what
 // makes that a test copy (Program.cs, LoadTestCopyEnv).
 //
@@ -102,7 +103,8 @@ async function build() {
   fs.writeFileSync(path.join(APP, 'testcopy.env'),
     '# This dev build is the permanent test copy (tools/test-copy.js): started from\r\n' +
     '# its shortcut, it reads this and runs on its own data (Program.cs).\r\n' +
-    'HOQ_DATADIR=' + DATA + '\r\n');
+    'HOQ_DATADIR=' + DATA + '\r\n' +
+    'HOQ_LISTED=1\r\n');
   console.log('built ' + EXE);
   if (!fs.existsSync(LNK())) shortcut();
 }

@@ -86,7 +86,7 @@ partial class Program
                 int eq = line.IndexOf('=');
                 if (line.StartsWith("#") || eq <= 0) continue;
                 string key = line.Substring(0, eq).Trim(), val = line.Substring(eq + 1).Trim();
-                if (key != "HOQ_DATADIR" && key != "HOQ_BACKEND" && key != "HOQ_PROXY" && key != "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") continue;
+                if (key != "HOQ_DATADIR" && key != "HOQ_BACKEND" && key != "HOQ_PROXY" && key != "HOQ_LISTED" && key != "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") continue;
                 if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key))) Environment.SetEnvironmentVariable(key, val);
             }
             return f;
@@ -759,6 +759,9 @@ partial class Program
     static readonly string BACKEND = TestBackend.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? TestBackend : "https://sc.holdonquietly.com/__hoq/fb";
     // A test copy stays off the shared backend unless it has its own.
     static bool BackendSilent => IsTestCopy && BACKEND != TestBackend;
+    // HOQ_LISTED=1: the owner listens on it too, so it's in Friends listening as its own
+    // SoundCloud account (not when a script started it). Jams and the feed stay silent.
+    static readonly bool TestListed = IsTestCopy && Environment.GetEnvironmentVariable("HOQ_LISTED") == "1" && Environment.GetEnvironmentVariable("HOQ_NOACTIVATE") != "1";
 
     // The data folder (HOQ_DATADIR for a test copy, else %LocalAppData%\SoundCloudApp).
     // Saved accounts and webhook.txt live here so a test copy never touches the real ones.
@@ -860,7 +863,8 @@ partial class Program
     static async Task PostPresence(string id, string name, string sc, string title, string artist, string cover,
         string url = "", int pos = 0, int dur = 0, bool paused = false, double rate = 1, string jam = "", string ik = "")
     {
-        if (string.IsNullOrEmpty(id) || BackendSilent) return;
+        if (string.IsNullOrEmpty(id) || (BackendSilent && !TestListed)) return;
+        if (TestListed) Log("friends list: " + name + (title.Length > 0 ? ", " + title : " (nothing on)"));
         try
         {
             // ik: the app's private key for collecting jam invites (the server never lists it)

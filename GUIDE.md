@@ -904,7 +904,8 @@ On Dec 5 that dry run flagged the relay: 235 of 378 asks refused in the hour.
     repost, comment or post.
   - The Start-menu shortcut **holdonquietly (test)** opens it without CDP. That
     copy is the owner's: `build` and `stop` won't close it, so ask them to quit
-    it (tray icon → Quit).
+    it (tray icon → Quit). Opened this way it's in Friends listening as its own
+    SoundCloud account (`HOQ_LISTED=1` in `testcopy.env`); a script's start isn't.
   - A shortcut can't set environment variables, so `testcopy.env` beside the exe
     carries `HOQ_DATADIR`. Only a dev build reads it (`holdonquietly.dll` beside
     the exe; a release is one single-file exe).

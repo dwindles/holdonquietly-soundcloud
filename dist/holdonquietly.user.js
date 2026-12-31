@@ -5956,7 +5956,7 @@ function buildTitlebar() {
 // display-name setting, and a link to the server. (Rich Presence to friends
 // wires up in the C# host once a public Client ID is provided.)
 // ---------------------------------------------------------------------------
-const HOQ_SERVER = '795316631655546900';
+const HOQ_INVITE = 'https://discord.gg/S3vkKEJs4a';   // never expires; opens the server for members, invites everyone else
 
 function cleanNP(s) {
   s = (s || '').replace(/[⠀]/g, '').replace(/^current track:\s*/i, '').trim();
@@ -6013,6 +6013,12 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'v1.6.60', title: 'v1.6.60: Go+ songs look like they’re playing', when: 'Dec 31, 2026', items: [
+    ['fix', 'pc', 'A Go+ song that plays from YouTube puts its own cover behind the app, and its colors. The song before it stayed there.'],
+    ['fix', 'pc', 'A Go+ song’s own page shows it playing: the pause button, the waveform moving, and both control the video.'],
+    ['fix', '', 'The Cover background in Ambient mode shows the cover, white ones too. Some came out plain grey.'],
+    ['fix', '', 'Open Discord server works for everyone. If you weren’t in the server yet, it opened a page that went nowhere.'],
+  ] },
   { id: 'v1.6.59', title: 'v1.6.59: A better Ambient mode', when: 'Dec 30, 2026', items: [
     ['new', '', 'Ambient mode shows the song’s details beside its cover: when it came out, label, genre, plays, how often you’ve played it, and more, with lyrics, what’s up next, the whole waveform and its comments.'],
     ['new', '', 'Ambient mode has options, top left: Details or Minimal (just the cover, the name and the controls), the background, and comments on or off.'],
@@ -7328,7 +7334,7 @@ function ensureDiscordPanel() {
     '<div class="hoq-fr-empty">Checking who’s listening…</div>';
   // a list that arrived before the tab existed shows straight away
   if (window.__hoqFriendsLast) setTimeout(() => { try { window.__hoqFriends(window.__hoqFriendsLast, true); } catch (e) {} }, 0);
-  p.querySelector('.hoq-dc-open').addEventListener('click', () => scPost('open:https://discord.com/channels/' + HOQ_SERVER));
+  p.querySelector('.hoq-dc-open').addEventListener('click', () => scPost('open:' + HOQ_INVITE));
 
   // Last.fm connect/disconnect (auth + scrobbling handled in the C# host).
   const lfBtn = p.querySelector('.hoq-lf:not(.hoq-lb) .hoq-lf-btn');   // none on the phone
