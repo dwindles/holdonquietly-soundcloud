@@ -715,7 +715,9 @@ models have). If any of it can't be found, the song's page opens instead.
      started by a button we don't catch, so `hoqGoTick` also ends a manual song when
      SoundCloud's player goes quiet for it and then starts again.
    - **Other song pages** are still told what SoundCloud has on (`hoqFrameTell`) while a
-     Go+ song plays; only that song's own page isn't. Else their button says Pause.
+     Go+ song plays, else their button says Pause. That song's own page is told what
+     YouTube has on (`hoqFrameTellYt`), and its play, pause and seek messages go to
+     YouTube (`hoqFrameWatch`).
 7. **Open links outside.** NewWindowRequested sends youtube.com links to the
    default browser, like every site that isn't SoundCloud's (§7).
 

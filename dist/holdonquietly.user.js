@@ -5323,6 +5323,9 @@ function pageCoverUrl() {
 }
 
 function currentCoverUrl(raw) {
+  // a Go+ song on YouTube: SoundCloud's bar still has the song before
+  const solo = hoqYtSolo();
+  if (solo) return solo.cover ? (raw ? solo.cover : solo.cover.replace(/-t\d+x\d+\./, '-t200x200.')) : null;
   const scope = document.querySelector('.playbackSoundBadge, .playControls');
   if (!scope) return null;
   // the cover says its address itself; asking every element in the bar for its style is slow
@@ -13389,28 +13392,68 @@ const _frameTold = new WeakMap();   // frame's window -> the last track SoundClo
 function hoqFrameTell(win) {
   let path = '';
   try { path = win.location.pathname; } catch (e) { return; }
+  if (!/^\/n\/[^/]+\/[^/]+\/?$/.test(path)) return;
+  if (hoqFrameIsYt(path)) {   // the Go+ song that's on: YouTube has it
+    const y = _yt, w = y.want, on = !hoqYtProgress().paused, moving = on && y.state === 1;
+    win.postMessage({ hoq: 1, kind: 'set-current-track', source: null, track: {
+      urn: 'soundcloud:tracks:' + w.id, fullDuration: (y.dur || w.sec) * 1000, permalinkUrl: 'https://soundcloud.com' + y.path, title: w.title,
+      artworkUrl: w.art || null, user: { username: w.artist, permalinkUrl: w.userUrl } } }, location.origin);
+    win.postMessage({ hoq: 1, kind: 'sync-playback-state', playbackState: { isPlayable: true, isLoading: on && !moving, isPlaying: on, isActuallyPlaying: moving,
+      playbackPosition: hoqYtPos() * 1000, isMuted: false, volume: 1, lastUpdate: Date.now() } }, location.origin);
+    return;
+  }
   const pm = hoqScPlayer(), c = pm && pm.getCurrentSound();
-  if (!c || !c.id || !/^\/n\/[^/]+\/[^/]+\/?$/.test(path)) return;
-  if (_yt && hoqSamePath(path.replace(/^\/n/, '').replace(/\/$/, ''), _yt.path)) return;   // the Go+ song that's on: YouTube has it
+  if (!c || !c.id) {   // nothing in SoundCloud's player: a Go+ song that was on has stopped
+    win.postMessage({ hoq: 1, kind: 'set-current-track', source: null, track: null }, location.origin);
+    return;
+  }
   const urn = 'soundcloud:tracks:' + c.id, was = _frameTold.get(win), u = c.get('user') || {}, on = !!document.querySelector('.playControls__play.playing');
-  win.postMessage(was && was.track.urn === urn ? was : { kind: 'set-current-track', source: null, track: {
+  win.postMessage(was && was.track.urn === urn ? was : { hoq: 1, kind: 'set-current-track', source: null, track: {
     urn, fullDuration: c.get('full_duration') || c.get('duration'), permalinkUrl: c.get('permalink_url'), title: c.get('title'),
     artworkUrl: c.get('artwork_url') || null, user: { username: u.username, permalinkUrl: u.permalink_url } } }, location.origin);
-  win.postMessage({ kind: 'sync-playback-state', playbackState: { isPlayable: true, isLoading: false, isPlaying: on, isActuallyPlaying: on,
+  win.postMessage({ hoq: 1, kind: 'sync-playback-state', playbackState: { isPlayable: true, isLoading: false, isPlaying: on, isActuallyPlaying: on,
     playbackPosition: c.player ? c.player.getPosition() : 0, isMuted: false, volume: 1, lastUpdate: Date.now() } }, location.origin);
 }
+const hoqFrameIsYt = (path) => !!_yt && hoqSamePath(path.replace(/^\/n/, '').replace(/\/$/, ''), _yt.path);
+// The page runs its own clock, so it's told about the YouTube song only when that
+// would be wrong: play, pause, a seek, a stall, the end.
+var _ytTold = null;
+function hoqFrameTellYt() {
+  const y = _yt, t = _ytTold, now = Date.now(), pos = y ? hoqYtPos() : 0;
+  if (!y && !t) return;
+  const key = y ? [y.path, y.state === 1, hoqYtProgress().paused].join() : '';
+  if (y && t && t.key === key && Math.abs(pos - t.pos - (y.state === 1 ? (now - t.at) / 1000 : 0)) < 1.5) return;
+  _ytTold = y ? { key, pos, at: now } : null;
+  for (const f of document.querySelectorAll('iframe')) { try { hoqFrameTell(f.contentWindow); } catch (e) {} }
+}
 function hoqFrameWatch() {
+  // capturing, ahead of SoundCloud's own listener
   window.addEventListener('message', (e) => {
     const d = e.data, w = e.source;
-    if (!d || d.kind !== 'route-change' || e.origin !== location.origin || !w || w === window) return;
+    if (!d || e.origin !== location.origin || !w || w === window) return;
+    // the Go+ song's page works YouTube: SoundCloud's player still has the song before
+    if (_yt && /^(play|pause|seek)$/.test(d.kind)) {
+      let mine = false; try { mine = hoqFrameIsYt(w.location.pathname); } catch (x) {}
+      if (!mine) return;
+      e.stopImmediatePropagation();
+      if (d.kind === 'seek') hoqYtSeek(d.time / 1000); else window.__hoqMedia(d.kind);
+      return;
+    }
+    if (d.kind !== 'route-change') return;
     try {
       if (!w.__hoqTold) {
         w.__hoqTold = true;
-        w.addEventListener('message', (m) => { const t = m.data; if (t && t.kind === 'set-current-track' && t.track && t.track.urn) _frameTold.set(w, t); });
+        w.addEventListener('message', (m) => {
+          const t = m.data;
+          if (!t || t.hoq) return;
+          if (t.kind === 'set-current-track' && t.track && t.track.urn) _frameTold.set(w, t);
+          // SoundCloud's own word on its (paused) player: not what's on here
+          if (/^(set-current-track|sync-playback-state)$/.test(t.kind) && _yt) { try { if (hoqFrameIsYt(w.location.pathname)) hoqFrameTell(w); } catch (x) {} }
+        });
       }
     } catch (x) { return; }
     for (const ms of [0, 300, 1000]) setTimeout(() => { try { hoqFrameTell(w); } catch (x) {} }, ms);
-  });
+  }, true);
 }
 function hoqPfAutoPlay() {
   let job = null; try { job = JSON.parse(sessionStorage.getItem('hoqPfAuto')); } catch (e) {}
@@ -13829,7 +13872,7 @@ function hoqGoWant(t) {
   const artRaw = String(t.artwork_url || (t.user && t.user.avatar_url) || '').replace('-large.', '-t300x300.');
   const art = hoqSafeUrl(artRaw);   // plain https only (it goes into a CSS url())
   const userUrl = hoqSafeUrl(String((t.user && t.user.permalink_url) || ''));   // the uploader, for Discord's artist link
-  return { q: q.slice(0, 150), title, artist, an, art, userUrl, core: coreN || hoqNorm(title), vers: hoqYtVers(title),
+  return { id: t.id, q: q.slice(0, 150), title, artist, an, art, userUrl, core: coreN || hoqNorm(title), vers: hoqYtVers(title),
     sec: Math.round((t.full_duration || t.duration || 0) / 1000) };
 }
 
@@ -14253,6 +14296,7 @@ function hoqYtPaint() {
   de.classList.toggle('hoq-yt-on', !!y);
   de.classList.toggle('hoq-yt-playing', !!(p && !p.paused));
   de.classList.toggle('hoq-yt-solo', !!solo);
+  hoqFrameTellYt();
   const was = _goBtnOn, now = y && y.manual && p && !p.paused && y.btn && y.btn.isConnected ? y.btn : null;
   if (was !== now) { if (was) was.classList.remove('hoq-go-on'); if (now) now.classList.add('hoq-go-on'); _goBtnOn = now; }
   const vs = (y || _ytVarRule) ? hoqYtVars() : null;
