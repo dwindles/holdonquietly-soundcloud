@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         holdonquietly for SoundCloud
 // @namespace    https://github.com/dwindles/holdonquietly-soundcloud
-// @version      2026.12.28
+// @version      2026.12.31
 // @description  The holdonquietly theme for SoundCloud, on mobile.
 // @author       dwindles
 // @match        https://soundcloud.com/*
@@ -1026,7 +1026,11 @@ window.__hoqMedia = function (action) {
 (() => {
   if (window.__scAdKiller) return; window.__scAdKiller = true;
   var media = new Set();
-  function watch(el){ if (el.__scWatched) return; el.__scWatched = true; }
+  function watch(el){
+    if (el.__scWatched) return; el.__scWatched = true;
+    // Unmuting is SoundCloud's own button (and M): it put the song back at ITS volume, 100%, whatever our slider said.
+    try { el.addEventListener('volumechange', function(){ if (!el.muted && el.volume > 0 && Math.abs(el.volume - vol) > 0.005 && vol > 0) el.volume = vol; }); } catch (e) {}
+  }
   // --- Custom volume: our own 0..1 level applied to every media element ---
   // Guarded: on a sandboxed page (a bot check can be served that way) touching
   // localStorage throws, and a throw here stopped the whole file, titlebar and
@@ -1035,14 +1039,18 @@ window.__hoqMedia = function (action) {
   try { vol = parseFloat(localStorage.getItem('scVol')); } catch (e) {}
   if (isNaN(vol)) vol = 1;
   window.__scGetVolume = function(){ return vol; };
+  // Muted with SoundCloud's speaker button (or M). It mutes by setting the volume to 0, so every
+  // place that sets ours has to ask first: a muted app played the next song out loud.
+  function muted(){ return !!document.querySelector('.playControls .volume.muted'); }
   window.__scSetVolume = function(v){
     v = Math.max(0, Math.min(1, v)); vol = v;
     try { localStorage.setItem('scVol', String(v)); } catch(e){}
+    if (v > 0 && muted()) { var b = document.querySelector('.playControls .volume__button'); if (b) b.click(); }   // moving the slider unmutes
     media.forEach(function(el){ try { el.volume = v; el.muted = v <= 0; } catch(e){} });
   };
   try {
     var P = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function(){ media.add(this); watch(this); try { this.volume = vol; } catch(e){} return P.apply(this, arguments); };
+    HTMLMediaElement.prototype.play = function(){ media.add(this); watch(this); try { this.volume = muted() ? 0 : vol; } catch(e){} return P.apply(this, arguments); };
   } catch(e){}
   try {
     var A = window.Audio;
@@ -1803,13 +1811,6 @@ const BASE_CSS = `
   @keyframes hoqAmb  { from { transform: translateY(0) scale(1); } to { transform: translateY(-3%) scale(1.06); } }
   @keyframes hoqAmb2 { from { transform: translate(0,0); }        to { transform: translate(3%,2%); } }
 
-  /* ===== Ambient mode — a big now-playing view (Spotify-ish), toggled from the
-     player bar. Sits above the content but leaves the real player bar visible at
-     the bottom, and mirrors the current track (art/title/artist/progress) with
-     controls wired to the real transport buttons. ===== */
-  #hoq-np { position: fixed; inset: 0; z-index: 9990; display: none; overflow: hidden;
-    color: #fff; background: #0b0b0e; }
-  #hoq-np.on { display: flex; align-items: center; justify-content: center; gap: 64px; }
   /* ambient mode has its own transport (prev/play/next/like/seek), so the real
      player bar is redundant while it's open — hide it. Keep it in layout
      (opacity, NOT display:none) and behind the overlay so the ambient seek can
@@ -1936,40 +1937,6 @@ const BASE_CSS = `
   html.hoq-no-frost .playControls__queue {
     background: rgba(14,14,18,0.97) !important;
     backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-  #hoq-np .np-bg { position: absolute; inset: -10%; background-size: cover; background-position: center;
-    filter: blur(72px) saturate(1.7) brightness(.72); transform: scale(1.15); }
-  #hoq-np .np-scrim { position: absolute; inset: 0;
-    background:
-      /* even edge vignette for depth (keeps particles from washing out at the
-         borders) + a soft accent bloom rising from the bottom */
-      radial-gradient(125% 105% at 50% 48%, transparent 42%, rgba(8,8,11,.5) 100%),
-      radial-gradient(50% 55% at 50% 120%, color-mix(in srgb, var(--sc-accent,#ff5500) 34%, transparent), transparent 70%); }
-  #hoq-np .np-art { position: relative; width: 380px; height: 380px; border-radius: 20px;
-    background-size: cover; background-position: center; background-color: rgba(255,255,255,.04);
-    box-shadow: 0 40px 90px rgba(0,0,0,.55),
-      0 0 90px color-mix(in srgb, var(--sc-accent,#ff5500) 45%, transparent),
-      0 0 0 1px rgba(255,255,255,.1); }
-  #hoq-np .np-side { position: relative; width: 460px; max-width: 46vw; }
-  #hoq-np .np-eyebrow { font-size: 12px; letter-spacing: .22em; font-weight: 700; text-transform: uppercase;
-    color: var(--sc-accent-text, var(--sc-accent, #ff5500)); margin: 0 0 14px; opacity: .95; }
-  #hoq-np .np-title { font-size: 40px; font-weight: 800; line-height: 1.12; letter-spacing: -.01em;
-    margin: 0 0 10px; }
-  #hoq-np .np-artist { font-size: 18px; opacity: .72; margin: 0 0 30px; }
-  #hoq-np .np-bar { height: 7px; border-radius: 4px; background: rgba(255,255,255,.16); overflow: hidden; cursor: pointer; }
-  #hoq-np .np-bar i { display: block; height: 100%; background: var(--sc-accent, #ff5500); width: 0%;
-    box-shadow: 0 0 12px color-mix(in srgb, var(--sc-accent,#ff5500) 70%, transparent); }
-  #hoq-np .np-times { display: flex; justify-content: space-between; font-size: 12px; opacity: .7; margin-top: 8px; }
-  #hoq-np .np-ctrls { display: flex; align-items: center; gap: 26px; margin-top: 30px; }
-  #hoq-np .np-ctrls button { background: none; border: 0; color: #fff; cursor: pointer; opacity: .85; padding: 0; display: flex; }
-  #hoq-np .np-ctrls button:hover { opacity: 1; }
-  #hoq-np .np-play { width: 62px; height: 62px; border-radius: 50%; background: #fff !important; color: #111 !important;
-    align-items: center; justify-content: center; }
-  #hoq-np .np-play svg { width: 26px; height: 26px; }
-  #hoq-np .np-like { margin-left: 8px; }
-  #hoq-np .np-like svg { width: 24px; height: 24px; }
-  #hoq-np .np-close { position: absolute; top: 44px; left: 24px; width: 40px; height: 40px; border-radius: 50%;
-    background: rgba(255,255,255,.1); border: 0; color: #fff; cursor: pointer; font-size: 20px; line-height: 40px; }
-  #hoq-np .np-close:hover { background: rgba(255,255,255,.2); }
   /* trigger button in the player bar — matched to our Discord play/share buttons
      (and SoundCloud's own icon buttons): 26x26 box, 15px icon, secondary grey,
      accent on hover. */
@@ -1986,16 +1953,6 @@ const BASE_CSS = `
      does, so these are phone-only) — adapt this session's features that the
      base mobile stylesheet predates: ambient mode, the feed, and the extra
      player-bar buttons. ===== */
-  /* Ambient now-playing: the desktop 380px art + 460px text row overflows a
-     390px phone. Stack it, shrink the art, centre the text. */
-  html.hoq-mobile #hoq-np.on { flex-direction: column !important; gap: 22px !important; padding: 0 18px !important; }
-  html.hoq-mobile #hoq-np .np-art { width: min(64vw, 260px) !important; height: min(64vw, 260px) !important; }
-  html.hoq-mobile #hoq-np .np-side { width: 100% !important; max-width: 100% !important; text-align: center !important; }
-  html.hoq-mobile #hoq-np .np-ctrls { justify-content: center !important; }
-  html.hoq-mobile #hoq-np .np-title { font-size: 25px !important; }
-  html.hoq-mobile #hoq-np .np-close { top: 16px !important; left: 16px !important; }
-  html.hoq-mobile #hoq-np-gl { display: none !important; } /* skip the WebGL nebula on a phone GPU */
-  html.hoq-mobile #hoq-np .np-bg { opacity: .32 !important; }
   /* Player bar: it was fit to Play+Share; the later Ambient button made three,
      which overflows 390px. Shrink all three so the whole set fits. */
   html.hoq-mobile .playbackSoundBadge__actions #hoq-ambient-btn,
@@ -2044,29 +2001,6 @@ const BASE_CSS = `
   html.hoq-mobile .userDropbar__usernameLink {
     white-space: normal !important; overflow-wrap: anywhere !important;
   }
-
-  #hoq-np .np-art { transition: transform .14s ease; }
-  html.hoq-no-anim #hoq-np .np-art { transition: none !important; }
-  /* WebGL 3D backdrop (Three.js): a rotating accent crystal + starfield behind
-     the card. Sits at the back; the cover wash dims when it's live. */
-  /* Backdrop layers sit at NEGATIVE z so the card + text are normal-flow content
-     above them WITHOUT a stacking context of their own — that's what lets the
-     text's blend mode reach the nebula behind it. */
-  #hoq-np-gl { position: absolute; inset: 0; z-index: -3; }
-  #hoq-np .np-bg { z-index: -2; }
-  html.hoq-np-gl #hoq-np .np-bg { opacity: .16 !important; }
-  #hoq-np .np-scrim { z-index: -1; }
-  #hoq-np .np-art, #hoq-np .np-side, #hoq-np .np-close { position: relative; }
-  /* Text legibility over the busy nebula: solid white with a layered dark halo
-     (a tight shadow for edge contrast + a wide soft one to lift it off bright
-     particles). Reads cleanly on any part of the backdrop — no muddy blend.
-     isolation still keeps our layers self-contained. */
-  #hoq-np { isolation: isolate; }
-  #hoq-np .np-title, #hoq-np .np-artist, #hoq-np .np-times {
-    color: #fff !important; -webkit-text-fill-color: #fff !important; opacity: 1 !important;
-    text-shadow: 0 1px 2px rgba(0,0,0,.72), 0 4px 26px rgba(0,0,0,.6); }
-  #hoq-np .np-eyebrow { text-shadow: 0 1px 10px rgba(0,0,0,.55); }
-  #hoq-np .np-artist { opacity: .82 !important; }
 
   a.sc-link-primary, .sc-link-primary:hover { color: var(--sc-accent-text, var(--sc-accent, #ff5500)) !important; }
 
@@ -2461,8 +2395,7 @@ const BASE_CSS = `
   html.hoq-lowend *, html.hoq-lowend *::before, html.hoq-lowend *::after {
     backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
     animation: none !important; }
-  html.hoq-lowend #hoq-np .np-bg { filter: brightness(.55) !important; }
-  html.hoq-lowend #hoq-np .np-scrim, html.hoq-lowend #hoq-ambient { display: none !important; }
+  html.hoq-lowend #hoq-ambient { display: none !important; }
   html.hoq-lowend .playControls__queue, html.hoq-lowend .collectionNav.g-tabs,
   html.hoq-lowend .dropbar.m-active, html.hoq-lowend .dropbar__content,
   html.hoq-lowend #sc-palette, html.hoq-lowend .dropdownMenu, html.hoq-lowend .linkMenu {
@@ -4824,7 +4757,7 @@ function recolorOrange() {
     // The phone UI's own elements (#hoq-tabs ...) are painted from the accent
     // already; repainting them inline froze their on/off states (a tab stayed lit).
     // Share > Embed's colour choices are the colours themselves.
-    if (_seenOrange.has(el) || el.id === 'sc-titlebar' || el.closest('#sc-titlebar, #sc-palette, #hoq-discord, .widgetCustomizationColor__colorList, #hoq-fl, .hoq-ta, .hoq-lt, #hoq-recap, .header__upsellWrapper, .header__forArtistsButton, .hoq-q, #hoq-pf-tools, #hoq-pf-you, #hoq-out-btn, .hoq-hdr-icon, .notificationIcon__badge, .playbackTimeline__timePassed, .playbackTimeline__duration, .volume__button, .playControls__play, .playbackSoundBadge, .hoq-vol-pop, #hoq-tabs, #hoq-pill, #hoq-mnp, #hoq-acts, #hoq-mtoast, #hoq-signin-cta, #hoq-signin-sheet')) {
+    if (_seenOrange.has(el) || el.id === 'sc-titlebar' || el.closest('#sc-titlebar, #sc-palette, #hoq-np, #hoq-discord, .widgetCustomizationColor__colorList, #hoq-fl, .hoq-ta, .hoq-lt, #hoq-recap, .header__upsellWrapper, .header__forArtistsButton, .hoq-q, #hoq-pf-tools, #hoq-pf-you, #hoq-out-btn, .hoq-hdr-icon, .notificationIcon__badge, .playbackTimeline__timePassed, .playbackTimeline__duration, .volume__button, .playControls__play, .playbackSoundBadge, .hoq-vol-pop, #hoq-tabs, #hoq-pill, #hoq-mnp, #hoq-acts, #hoq-mtoast, #hoq-signin-cta, #hoq-signin-sheet')) {
       continue;
     }
     _seenOrange.add(el);
@@ -6075,6 +6008,12 @@ function buildDiscordTab() {
 // dot on the tab for everyone who hasn't opened it since).
 // Each item: [kind, where, text]: kind 'new' | 'fix', where 'phone' | 'pc' | ''.
 const HOQ_CHANGES = [
+  { id: 'v1.6.59', title: 'v1.6.59: A better Ambient mode', when: 'Dec 30, 2026', items: [
+    ['new', '', 'Ambient mode shows the song’s details beside its cover: when it came out, label, genre, plays, how often you’ve played it, and more, with lyrics, what’s up next, the whole waveform and its comments.'],
+    ['new', '', 'Ambient mode has options, top left: Details or Minimal (just the cover, the name and the controls), the background, and comments on or off.'],
+    ['fix', 'pc', 'Unmuting puts the song back at the volume you had. It came back at 100%.'],
+    ['fix', 'pc', 'Muted stays muted when the next song starts.'],
+  ] },
   { id: 'v1.6.58', title: 'v1.6.58: What a new song will get', when: 'Dec 28, 2026', items: [
     ['new', 'pc', 'The Upload page shows how many plays a new song will likely get in its first month, from your earlier songs, your followers and 14,000 real songs. It updates when you pick a file or add a cover, and shows what Amplify would add.'],
     ['fix', 'pc', 'The Upload page has the app’s look: rounded corners, and glass instead of the black bar at the bottom. The uploads-used bar in Artist Studio is in your accent colour.'],
@@ -7880,7 +7819,7 @@ setInterval(() => { try { hoqCloudPush(false); } catch (e) {} }, 120000);
 const HOQ_SYNC_KEYS = ['scAccent', 'scMatchCover', 'scCoverBg', 'scCustomBg', 'scZoom', 'hoqEQ', 'hoqEQOn',
   'hoqStatsRange', 'hoqStatsPublic', 'hoqNowPublic', 'hoqBoost', 'hoqLevel', 'hoqSpace', 'hoqSpaceAmt',
   'hoqMiniLayout', 'hoqMiniPin', 'hoqMiniFade', 'hoqSpeed', 'hoqXfade', 'hoqDj', 'hoqDjLen', 'hoqDjPick', 'hoqToast', 'hoqGoYT',
-  'hoqLove', 'hoqComments', 'hoqMixList', 'hoqMixScrobble', 'hoqLyrics', 'hoqUploads', 'hoqRpJoinNative'];
+  'hoqLove', 'hoqComments', 'hoqMixList', 'hoqMixScrobble', 'hoqLyrics', 'hoqUploads', 'hoqRpJoinNative', 'hoqNpView', 'hoqNpBack', 'hoqNpSay'];
 function hoqSettingsSnap() {
   const o = {};
   for (const k of HOQ_SYNC_KEYS) {
@@ -9429,6 +9368,7 @@ const HOQ_IC_LINE = {
   swap: '<path d="M17 3l4 4-4 4"/><path d="M21 7H9a4 4 0 0 0-4 4"/><path d="M7 21l-4-4 4-4"/><path d="M3 17h12a4 4 0 0 0 4-4"/>',
   trash: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
   sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   prev: '<path d="M19 20 9 12l10-8z"/><path d="M5 19V5"/>',
@@ -14995,229 +14935,498 @@ function setupCoverTilt() {
   }, { passive: true });
 }
 
-// Ambient mode: a big Spotify-style now-playing view. Reads the current track
-// from the real player bar and mirrors it; controls call the real transport
-// buttons so we never touch playback state directly. Toggled by a button we add
-// into the player bar (and Esc to close).
+// Ambient mode: what's playing, over the whole window. Two views (its options button):
+// Details has the cover, what's known about the song, its lyrics or a mix's tracklist,
+// what's up next, and the whole song with what people wrote at each moment. Minimal is
+// the cover, the name and the controls. The background is the cover's colour, plain or
+// with particles that move to the music. Opened by a button in the player bar, Esc
+// closes. Its controls press SoundCloud's own buttons. Built the first time it's opened;
+// nothing runs while it's shut.
+const HOQ_NP_IC = {
+  prev: '<path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>', next: '<path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/>',
+  play: '<path d="M7 4.2v15.6L20 12z"/>', pause: '<path d="M6 4.5h4.4v15H6zm7.6 0H18v15h-4.4z"/>',
+  like: '<path d="M12 20.7l-1.4-1.3C5.5 14.8 2.2 11.8 2.2 8.1 2.2 5.1 4.5 2.8 7.5 2.8c1.7 0 3.4.8 4.5 2.1 1.1-1.3 2.8-2.1 4.5-2.1 3 0 5.3 2.3 5.3 5.3 0 3.7-3.3 6.7-8.4 11.3z"/>',
+};
+// What's worth printing about a song, as [label, words] rows. d: SoundCloud's data for it.
+// x: { by, you, friends, bpm }, what this app knows.
+function hoqNpFacts(d, x) {
+  const rows = [], pm = d.publisher_metadata || {}, add = (k, v) => { v = String(v == null ? '' : v).trim(); if (v) rows.push([k, v]); };
+  const day = (s, utc) => { const t = new Date(s); return isNaN(t) ? '' : t.toLocaleDateString(undefined, Object.assign({ year: 'numeric', month: 'long', day: 'numeric' }, utc ? { timeZone: 'UTC' } : {})); };
+  const n = (v) => Math.round(+v || 0).toLocaleString();
+  const up = d.display_date || d.created_at, out = d.release_date;
+  // the bar names whoever posted it; its data can name the artist too
+  if (pm.artist && hoqNorm(pm.artist) !== hoqNorm(x.by) && !hoqNorm(d.title).includes(hoqNorm(pm.artist))) add('Artist', pm.artist);
+  // a release date of its own (not just the day it was uploaded)
+  if (out && Math.abs(Date.parse(out) - Date.parse(up || out)) > 2 * 86400000) { add('Released', day(out, true)); add('On SoundCloud', 'since ' + day(up)); }
+  else add('Released', day(out || up, !!out));
+  add('Album', pm.album_title || pm.release_title);
+  add('Label', d.label_name);
+  add('Written by', pm.writer_composer);
+  add('Genre', d.genre);
+  // (43 of 46 songs with a known tempo, counting half time as right: a slow one may be counted double)
+  if (x.bpm) add('Tempo', 'about ' + Math.round(x.bpm) + ' BPM' + (x.bpm < 90 ? ', or ' + Math.round(x.bpm * 2) + ' counted double' : ''));
+  if (+d.playback_count > 0) add('Plays', n(d.playback_count));
+  if (x.you > 0) add('By you', x.you === 1 ? 'once, in this app' : n(x.you) + ' times, in this app');
+  const f = (x.friends || []).filter(Boolean);
+  if (+d.likes_count > 0 || f.length) add('Likes', n(d.likes_count) + (f.length ? ', ' + (f.length > 2 ? f.slice(0, 2).join(', ') + ' and ' + (f.length - 2) + ' more you follow' : f.join(' and ')) + ' among them' : ''));
+  if (+d.reposts_count > 0) add('Reposts', n(d.reposts_count));
+  if (+d.comment_count > 0) add('Comments', n(d.comment_count));
+  if (d.downloadable && d.has_downloads_left !== false) add('Download', 'free, on its page');
+  const cc = String(d.license || '').match(/^cc-(.+)$/);
+  if (cc) add('Licence', 'Creative Commons ' + cc[1].toUpperCase());
+  const tags = [...String(d.tag_list || '').matchAll(/"([^"]+)"|(\S+)/g)].map((m) => m[1] || m[2]).filter((t) => !/^[a-z]+:[a-z]+=/i.test(t));
+  add('Tags', tags.slice(0, 12).join(', '));
+  return rows;
+}
+function hoqNpCss() {
+  if (document.getElementById('hoq-np-css')) return;
+  const st = document.createElement('style');
+  st.id = 'hoq-np-css';
+  st.textContent = `
+  #hoq-np { --np-c: var(--wave-color, var(--sc-accent, #ff5500));
+    --np-ground: color-mix(in oklab, var(--np-c) 12%, #111113); --np-ink: #f2f2f5; --np-dim: rgba(255, 255, 255, .7); --np-line: rgba(255, 255, 255, .1);
+    --u: min(54vh, 36vw); --pad: clamp(28px, 4.4vw, 84px);
+    position: fixed; inset: 0; z-index: 9990; display: none; overflow: hidden; outline: none; isolation: isolate; padding: 56px var(--pad) 0; gap: 12px clamp(36px, 4.6vw, 92px);
+    grid-template: 'cover back' minmax(0, 1fr) 'foot foot' auto / auto minmax(0, 1fr);
+    background: var(--np-ground); color: var(--np-ink); transition: background-color .9s ease;
+    font-family: inherit; font-weight: 400; font-size: clamp(13px, min(1.08vw, 1.7vh), 24px); line-height: 1.45; }
+  #hoq-np.on { display: grid; }
+  #hoq-np * { box-sizing: border-box; font-family: inherit; letter-spacing: normal; text-shadow: none; }
+  #hoq-np button { background: none; border: 0; padding: 0; margin: 0; color: inherit; cursor: pointer; font-size: inherit; font-weight: inherit; border-radius: 9px; }
+  #hoq-np :focus-visible { outline: 2px solid color-mix(in srgb, var(--sc-accent, #ff5500) 70%, #fff); outline-offset: 2px; }
+  /* the cover behind it all, as the app's own cover background draws it */
+  #hoq-np .np-bg { position: absolute; inset: -80px; z-index: -2; pointer-events: none; background: center / cover no-repeat; filter: blur(52px) saturate(1.5) brightness(var(--sc-bg-bright, .66)); transform: scale(1.18); transition: background-image .7s ease; }
+  #hoq-np .np-bg.mine { filter: blur(16px) brightness(.55) saturate(1.15); transform: scale(1.1); } #hoq-np .np-bg[hidden] { display: none; }
+  #hoq-np .np-bg + i { position: absolute; inset: 0; z-index: -2; pointer-events: none; background: rgba(10, 10, 12, .42); } #hoq-np .np-bg[hidden] + i { display: none; }
+  #hoq-np svg { display: block; fill: currentColor; } #hoq-np .np-btns svg { width: 1.75em; height: 1.75em; }
+  #hoq-np .np-cover { grid-area: cover; align-self: center; position: relative; width: var(--u); height: var(--u); cursor: pointer; transition: transform .25s ease-out; }
+  #hoq-np .np-cover div { position: absolute; inset: 0; border-radius: 12px; background: color-mix(in oklab, var(--np-c) 30%, #1b1b1f) center / cover no-repeat; box-shadow: 0 18px 40px rgba(0, 0, 0, .4); transition: opacity .5s; }
+  #hoq-np .np-cover div.gone { opacity: 0; }
+  #hoq-np .np-cover .hoq-ic { position: absolute; left: 50%; top: 50%; width: 26%; height: 26%; transform: translate(-50%, -50%); fill: none; stroke-width: 1.2; opacity: .55; }
+
+  /* the words */
+  #hoq-np .np-back { grid-area: back; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  #hoq-np .np-back::before { content: ''; flex: 0 0 max(0px, calc(50% - var(--u) / 2 - .35em)); }   /* its first line level with the top of the cover */
+  #hoq-np .np-title { flex: none; margin: 0; padding: 0; font-size: 3.1em; line-height: 1.06; font-weight: 700; color: var(--np-ink); overflow-wrap: anywhere; text-wrap: balance;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: .08em; }
+  #hoq-np .np-title.mid { font-size: 2.35em; line-height: 1.1; } #hoq-np .np-title.long { font-size: 1.8em; line-height: 1.16; }
+  #hoq-np .np-title button, #hoq-np .np-by button { text-align: left; color: inherit; font-size: inherit; line-height: inherit; }
+  #hoq-np .np-title button { border-radius: 4px; } #hoq-np .np-by button:hover { color: #fff; }
+  #hoq-np .np-by { flex: none; margin-top: .3em; font-size: 1.3em; line-height: 1.3; font-weight: 600; color: var(--np-dim); }
+  #hoq-np .np-in { flex: none; margin-top: 4px; color: var(--np-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #hoq-np .np-in:empty { display: none; }
+  /* the profile page's tabs */
+  #hoq-np .np-tabs { flex: none; display: flex; gap: .5em; margin: 1.1em 0 0 -.6em; }
+  #hoq-np .np-tabs button { padding: .55em .6em .6em !important; border-radius: 0 !important; font-weight: 600; color: #b7b7ba; transition: color .12s ease, text-shadow .12s ease; } #hoq-np .np-tabs button:hover { color: #fff; text-shadow: 0 0 10px color-mix(in srgb, var(--sc-accent, #ff5500) 40%, transparent); }
+  #hoq-np .np-tabs button[aria-selected="true"] { color: var(--sc-accent-text, var(--sc-accent, #ff5500)); box-shadow: inset 0 -2px 0 var(--sc-accent, #ff5500); text-shadow: 0 0 10px color-mix(in srgb, var(--sc-accent, #ff5500) 45%, transparent); }
+  #hoq-np .np-page { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: .5em 0 0 -.8em; padding: .5em 1em 1.6em .8em; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .22) transparent;
+    -webkit-mask: linear-gradient(transparent, #000 .5em calc(100% - 26px), transparent); mask: linear-gradient(transparent, #000 .5em calc(100% - 26px), transparent); }
+  #hoq-np .np-page p { margin: 0; color: var(--np-dim); }
+  #hoq-np dl { display: grid; grid-template-columns: max-content 1fr; gap: .36em 1.5em; margin: 0; }
+  #hoq-np dt { color: var(--np-dim); } #hoq-np dd { margin: 0; font-weight: 600; color: var(--np-ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  #hoq-np .np-notes { white-space: pre-line; overflow-wrap: anywhere; margin-top: 1.2em !important; font-size: .97em; line-height: 1.5; max-width: 62ch; }
+  #hoq-np .np-lines button { display: block; width: 100%; text-align: left; font-size: 1.6em; line-height: 1.28; font-weight: 600; padding: .22em 0; color: rgba(255, 255, 255, .5); transition: color .2s ease; border-radius: 4px; overflow-wrap: anywhere; }
+  #hoq-np .np-lines button:hover { color: var(--np-dim); } #hoq-np .np-lines button.on { color: #fff; font-weight: 700; } #hoq-np .np-lines button.gap { height: .7em; padding: 0; }
+  #hoq-np .np-plain { white-space: pre-wrap; font-size: 1.2em; line-height: 1.45; color: var(--np-ink) !important; }
+  #hoq-np .np-src { margin-top: 1.3em !important; font-size: .88em; }
+  /* the app's buttons (Friends' likes, its View switch) */
+  #hoq-np .np-do, #hoq-np .np-opt button { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 13px !important; border: 1px solid rgba(255, 255, 255, .1) !important; border-radius: 9px; font-size: 13px !important; font-weight: 600; line-height: 1; color: #b7b7ba; transition: background .12s ease, border-color .12s ease, color .12s ease; }
+  #hoq-np .np-opt button:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+  #hoq-np .np-do, #hoq-np .np-opt button[aria-pressed="true"] { background: color-mix(in srgb, var(--sc-accent, #ff5500) 18%, transparent); border-color: color-mix(in srgb, var(--sc-accent, #ff5500) 45%, transparent) !important; color: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff); box-shadow: 0 0 12px color-mix(in srgb, var(--sc-accent, #ff5500) 32%, transparent); }
+  #hoq-np .np-do { margin-top: 1em !important; } #hoq-np .np-do:hover { background: color-mix(in srgb, var(--sc-accent, #ff5500) 28%, transparent); color: #fff; }
+  #hoq-np .np-row { display: grid; grid-template-columns: 1.6em 1fr auto; gap: 0 .8em; width: calc(100% + .8em); margin-left: -.8em !important; align-items: baseline; text-align: left; padding: .5em .8em !important; color: var(--np-ink); font-weight: 600; transition: background .12s ease; } #hoq-np .np-row:hover { background: rgba(255, 255, 255, .07); }
+  #hoq-np .np-row i, #hoq-np .np-row em { font-style: normal; font-weight: 400; color: var(--np-dim); font-variant-numeric: tabular-nums; }
+  #hoq-np .np-row.times { grid-template-columns: 4.2em 1fr; }
+  #hoq-np .np-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #hoq-np .np-row small { font-size: inherit; font-weight: 400; margin-left: .35em; color: var(--np-dim); }
+  #hoq-np .np-row.on span, #hoq-np .np-row.on i { color: var(--sc-accent-text, var(--sc-accent, #ff5500)); }
+
+  /* the whole song, and the controls */
+  #hoq-np .np-foot { grid-area: foot; min-width: 0; padding: 0 0 20px; }
+  #hoq-np .np-say { position: relative; height: 1.65em; font-size: 1em; } #hoq-np .np-say div { position: absolute; bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--np-dim); animation: npSay .35s ease-out; }
+  #hoq-np .np-say b { font-weight: 600; color: #fff; margin-right: 7px; } @keyframes npSay { from { opacity: 0; transform: translateY(5px); } }
+  #hoq-np .np-wave { position: relative; height: clamp(44px, 9vh, 84px); cursor: pointer; touch-action: none; }
+  #hoq-np .np-wave canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #hoq-np .np-head { position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--np-ink); left: 0; pointer-events: none; }
+  #hoq-np .np-tip { position: absolute; bottom: calc(100% + 3px); transform: translateX(-50%); padding: 3px 9px; border-radius: 9px; background: rgba(14, 14, 18, .72); backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); border: 1px solid rgba(255, 255, 255, .1); color: #ececf0; font-size: 12px; z-index: 1; white-space: nowrap; pointer-events: none; display: none; font-variant-numeric: tabular-nums; }
+  #hoq-np .np-wave:hover .np-tip { display: block; }
+  #hoq-np .np-marks { position: relative; height: 7px; margin-top: 3px; } #hoq-np .np-marks i { position: absolute; top: 0; width: 1px; height: 6px; background: var(--np-dim); opacity: .75; }
+  #hoq-np .np-ctl { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-top: 8px; transition: opacity .5s; }
+  #hoq-np .np-times { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; } #hoq-np .np-times span { font-weight: 400; color: var(--np-dim); }
+  /* the player bar's: the play tile in the accent, the rest quiet with a tile on hover */
+  #hoq-np .np-btns { display: flex; align-items: center; gap: 10px; }
+  #hoq-np .np-btns button, #hoq-np .np-top > button, #hoq-np .np-mute { display: grid; place-items: center; width: 40px; height: 40px; color: #b7b7ba; transition: background .12s ease, color .12s ease, filter .12s ease, transform .1s ease; } #hoq-np .np-btns button:hover, #hoq-np .np-top > button:hover, #hoq-np .np-top > button[aria-expanded="true"], #hoq-np .np-mute:hover { background: rgba(255, 255, 255, .08); color: #fff; } #hoq-np .np-btns button:active { transform: scale(.95); }
+  #hoq-np .np-btns svg { width: 24px; height: 24px; } #hoq-np .np-btns .np-prev, #hoq-np .np-btns .np-next { color: #ececf1; } #hoq-np .np-btns .np-play, #hoq-np .np-btns .np-play:hover { width: 52px; height: 52px; margin: 0 6px; border-radius: 14px; background: var(--sc-accent, #ff5500); color: var(--sc-on-accent, #fff); } #hoq-np .np-btns .np-play:hover { filter: brightness(1.1); } #hoq-np .np-btns .np-play svg { width: 30px; height: 30px; }
+  #hoq-np .np-btns button.on { color: var(--sc-accent-text, var(--sc-accent, #ff5500)); } #hoq-np .np-btns .hoq-ic { fill: none; width: 18px; height: 18px; } #hoq-np .np-btns .np-like .hoq-ic { width: 20px; height: 20px; } #hoq-np .np-rep { position: relative; }
+  #hoq-np .np-rep.one::after { content: '1'; position: absolute; right: 5px; top: 6px; font-size: 10px; font-weight: 700; line-height: 1; }
+  /* volume: the player bar's own slider and number (.hoq-vol), a little longer */
+  #hoq-np .np-end { display: flex; justify-content: flex-end; align-items: center; } #hoq-np .np-mute { width: 32px; height: 32px; } #hoq-np .np-mute svg { width: 16px; height: 16px; } #hoq-np .hoq-vol { width: 120px; }
+  #hoq-np .np-top { position: absolute; left: calc(var(--pad) - 9px); top: 10px; display: flex; gap: 2px; z-index: 3; transition: opacity .5s; }
+  #hoq-np .np-top > button { width: 36px; height: 36px; } #hoq-np .np-top .hoq-ic { fill: none; width: 18px; height: 18px; }
+  /* the right-click menu's acrylic */
+  #hoq-np .np-opt { position: absolute; left: 0; top: 42px; width: max-content; padding: 12px 12px 12px 14px; border-radius: 14px; background: rgba(12, 12, 16, .58); backdrop-filter: blur(24px) saturate(1.5); -webkit-backdrop-filter: blur(24px) saturate(1.5); border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 18px 52px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06);
+    display: grid; grid-template-columns: max-content max-content; gap: 8px 18px; align-items: center; font-size: 13px; animation: hoqCtx .12s ease; transform-origin: 0 0; }
+  html.hoq-no-frost #hoq-np .np-opt, html.hoq-lowend #hoq-np .np-opt, html.hoq-no-frost #hoq-np .np-tip, html.hoq-lowend #hoq-np .np-tip { background: rgba(16, 16, 20, .98); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  #hoq-np .np-opt[hidden] { display: none; } #hoq-np .np-opt > span { color: #dcdce0; } #hoq-np .np-opt div { display: flex; gap: 6px; }
+  /* particles: kept off the words */
+  #hoq-np .np-gl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; -webkit-mask: linear-gradient(90deg, #000 34%, rgba(0, 0, 0, .22) 58%); mask: linear-gradient(90deg, #000 34%, rgba(0, 0, 0, .22) 58%); }
+  /* Minimal: the cover, the name, the controls */
+  #hoq-np.min { --u: min(52vh, 32vw); padding: 0 var(--pad); align-content: center; gap: 0 clamp(36px, 5vw, 80px); grid-template: '. cover back .' auto '. cover foot .' auto / 1fr auto minmax(0, 31em) 1fr; }
+  #hoq-np.min .np-tabs, #hoq-np.min .np-page, #hoq-np.min .np-say, #hoq-np.min .np-marks, #hoq-np.min .np-end, #hoq-np.min .np-shuf, #hoq-np.min .np-rep, #hoq-np.min .np-back::before, #hoq-np.min .np-wave canvas { display: none; }
+  #hoq-np.min .np-back { align-self: end; } #hoq-np.min .np-foot { align-self: start; padding: 1.9em 0 0; }
+  #hoq-np.min .np-wave { height: 18px; } #hoq-np.min .np-wave::before, #hoq-np.min .np-wave::after { content: ''; position: absolute; left: 0; top: 7px; height: 5px; border-radius: 999px; width: 100%; background: rgba(255, 255, 255, .22); } #hoq-np.min .np-wave::after { width: var(--at, 0%); background: var(--sc-accent, #ff5500); }
+  #hoq-np.min .np-head { display: none; }
+  #hoq-np.min .np-ctl { display: block; margin-top: 0; } #hoq-np.min .np-times { min-height: 1.4em; margin-top: 2px; } #hoq-np.min .np-btns { margin-top: 1.2em; margin-left: -8px; }
+  /* left alone: just the cover, the words and the song */
+  #hoq-np.idle { cursor: none; } #hoq-np.idle .np-top, #hoq-np.idle:not(.min) .np-ctl { opacity: 0; }
+  /* what these show is in here too */
+  html.hoq-np-open #hoq-cm, html.hoq-np-open #hoq-mix, html.hoq-np-open #hoq-lyr, html.hoq-np-open #hoq-scroll { display: none !important; }
+  html.hoq-no-anim #hoq-np *, html.hoq-lowend #hoq-np * { transition: none !important; animation: none !important; }
+  @media (prefers-reduced-motion: reduce) { #hoq-np * { transition: none !important; animation: none !important; } }
+  @media (max-height: 640px), (max-width: 1080px) { #hoq-np .np-title { font-size: 2.5em; } #hoq-np .np-title.mid { font-size: 1.95em; } #hoq-np .np-title.long { font-size: 1.55em; } #hoq-np .np-tabs { margin-top: .8em; } }
+  @media (max-width: 760px) {
+    #hoq-np, #hoq-np.min { --u: min(64vw, 32vh); --pad: 20px; font-size: 15px; padding: max(58px, calc(env(safe-area-inset-top) + 50px)) var(--pad) 0; row-gap: 18px; align-content: stretch;
+      grid-template: 'cover' auto 'back' minmax(0, 1fr) 'foot' auto / minmax(0, 1fr); }
+    #hoq-np.min { --u: min(78vw, 46vh); align-content: center; grid-template: 'cover' auto 'back' auto 'foot' auto / minmax(0, 1fr); }
+    #hoq-np .np-cover { justify-self: center; } #hoq-np .np-back::before { display: none; }
+    #hoq-np .np-title { font-size: 2em; } #hoq-np .np-title.mid { font-size: 1.6em; } #hoq-np .np-title.long { font-size: 1.3em; } #hoq-np .np-by { font-size: 1.15em; } #hoq-np .np-tabs { margin-top: .8em; }
+    #hoq-np .np-foot, #hoq-np.min .np-foot { padding: 0 0 max(16px, env(safe-area-inset-bottom)); } #hoq-np .np-end, #hoq-np .np-gl { display: none; } #hoq-np .np-ctl { grid-template-columns: auto 1fr; } #hoq-np .np-btns { justify-content: flex-end; gap: 2px; } #hoq-np.min .np-btns { justify-content: center; }
+    #hoq-np .np-top { left: 10px; top: max(10px, env(safe-area-inset-top)); } #hoq-np .np-top > button { width: 44px; height: 44px; }
+  }`;
+  (document.head || document.documentElement).appendChild(st);
+}
 function setupAmbientMode() {
   if (window.__hoqNp) return;
   window.__hoqNp = true;
-  const big = (u) => u ? u.replace(/-t\d+x\d+\./, '-t500x500.') : '';
-  const artUrl = () => {
-    const el = document.querySelector('.playbackSoundBadge__avatar span.sc-artwork')
-            || document.querySelector('.playControls .playbackSoundBadge__avatar span')
-            || document.querySelector('.playControls .sc-artwork span');
-    if (!el) return '';
-    const bi = getComputedStyle(el).backgroundImage || '';
-    const m = bi.match(/url\(["']?(.*?)["']?\)/);
-    return m ? m[1] : '';
-  };
-  const txt = (sel, attr) => { const e = document.querySelector(sel); return e ? (attr ? (e.getAttribute(attr) || '') : e.textContent || '') : ''; };
+  const root = document.documentElement;
+  let np = null, iv = 0, $ = null, back = null;
+  const S = { key: null, d: null, wave: null, com: null, tab: 'about', html: '', say: null };
+  const still = () => root.classList.contains('hoq-no-anim') || lowEndOn() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const big = (u) => String(u || '').replace(/-(?:t\d+x\d+|large|small|badge|tiny|mini)\./, Math.min(innerHeight * 0.54, innerWidth * 0.36) * (devicePixelRatio || 1) > 520 ? '-t1080x1080.' : '-t500x500.');
+  const press = (sel) => { const b = document.querySelector(sel); if (b) b.click(); setTimeout(tick, 120); };
+  const shown = () => !!np && np.classList.contains('on');
 
-  const np = document.createElement('div');
-  np.id = 'hoq-np';
-  np.innerHTML =
-    '<canvas id="hoq-np-gl"></canvas>' +
-    '<div class="np-bg"></div><div class="np-scrim"></div>' +
-    '<button class="np-close" title="Close (Esc)">✕</button>' +
-    '<div class="np-art"></div>' +
-    '<div class="np-side"><div class="np-eyebrow">Now playing</div><h1 class="np-title"></h1><div class="np-artist"></div>' +
-    '<div class="np-bar"><i></i></div><div class="np-times"><span class="np-cur">0:00</span><span class="np-dur">0:00</span></div>' +
-    '<div class="np-ctrls">' +
-      '<button class="np-prev" title="Previous"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>' +
-      '<button class="np-play" title="Play/Pause"></button>' +
-      '<button class="np-next" title="Next"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>' +
-      '<button class="np-like" title="Like"><svg viewBox="0 0 16 16" width="24" height="24" fill="currentColor"><path d="M7.978 5c.653-1.334 1.644-2 2.972-2 1.992 0 3.405 1.657 2.971 4-.289 1.561-2.27 3.895-5.943 7C4.19 10.895 2.21 8.561 2.035 7c-.26-2.343.947-4 2.972-4 1.35 0 2.34.666 2.971 2z"/></svg></button>' +
-    '</div></div>';
-  (document.body || document.documentElement).appendChild(np);
-
-  let lastArt = '';
-  const sync = () => {
-    const solo = hoqYtSolo();   // a Go+ song YouTube plays on its own
-    const u = solo ? solo.cover : big(artUrl());
-    if (u && u !== lastArt) { lastArt = u; np.querySelector('.np-art').style.backgroundImage = 'url("' + u + '")'; np.querySelector('.np-bg').style.backgroundImage = 'url("' + u + '")'; }
-    np.querySelector('.np-title').textContent = solo ? solo.title : (txt('.playbackSoundBadge__titleLink', 'title') || txt('.playbackSoundBadge__titleLink')).trim();
-    np.querySelector('.np-artist').textContent = solo ? solo.artist : (txt('.playbackSoundBadge__lightLink', 'title') || txt('.playbackSoundBadge__lightLink')).trim();
-    const ytp = hoqYtProgress();   // a Go+ song on YouTube: its time, not SoundCloud's paused preview
-    np.querySelector('.np-bar i').style.width = ytp ? (ytp.dur > 0 ? Math.min(100, ytp.pos / ytp.dur * 100).toFixed(2) + '%' : '0%')
-      : (document.querySelector('.playbackTimeline__progressBar') || {}).style && document.querySelector('.playbackTimeline__progressBar').style.width || '0%';
-    np.querySelector('.np-cur').textContent = ytp ? hoqYtFmt(ytp.pos) : txt('.playbackTimeline__timePassed span[aria-hidden]');
-    np.querySelector('.np-dur').textContent = ytp ? hoqYtFmt(ytp.dur) : txt('.playbackTimeline__duration span[aria-hidden]');
-    const playing = ytp ? !ytp.paused : !!document.querySelector('.playControls__play.playing');
-    np.querySelector('.np-play').innerHTML = playing
-      ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>'
-      : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
-    // reflect like state: accent + full opacity when the track is liked
-    const liked = !!document.querySelector('.playbackSoundBadge__like.sc-button-selected');
-    const lk = np.querySelector('.np-like');
-    lk.style.color = liked ? 'var(--sc-accent, #ff5500)' : '#fff';
-    lk.style.opacity = liked ? '1' : '.85';
-    // match the real Like button's accent glow when liked
-    lk.style.filter = liked ? 'drop-shadow(0 0 5px color-mix(in srgb, var(--sc-accent,#ff5500) 55%, transparent))' : 'none';
+  // ---- what's on ----
+  // SoundCloud's data for it, once it's here. A private song has no public link to ask by:
+  // the player's own copy will do (nothing about it is sent anywhere).
+  const data = (n) => {
+    const t = hoqCurTrack();
+    if (t) return t.data;
+    try { const s = !hoqYtSolo() && hoqScPlayer().getCurrentSound(), a = s && s.attributes; if (a && a.id && cleanNP(a.title) === n.title) return a; } catch (e) {}
+    return null;
   };
-  const click = (sel) => { const b = document.querySelector(sel); if (b) b.click(); setTimeout(sync, 120); };
-  np.querySelector('.np-play').onclick = () => click('.playControls__play');
-  np.querySelector('.np-prev').onclick = () => click('.skipControl__previous');
-  np.querySelector('.np-next').onclick = () => click('.skipControl__next');
-  np.querySelector('.np-like').onclick = () => click('.playbackSoundBadge__like');
-  np.querySelector('.np-close').onclick = () => close();
-  // click the empty backdrop (not the art/controls) to close
-  np.querySelector('.np-scrim').onclick = () => close();
-  np.querySelector('.np-bg').onclick = () => close();
-  // seek: click the overlay bar → click the same fraction on the real timeline
-  np.querySelector('.np-bar').onclick = (e) => {
-    const wrap = document.querySelector('.playbackTimeline__progressWrapper');
-    if (!wrap) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-    const wr = wrap.getBoundingClientRect();
-    wrap.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: wr.left + frac * wr.width, clientY: wr.top + wr.height / 2 }));
-    wrap.dispatchEvent(new MouseEvent('mouseup',   { bubbles: true, clientX: wr.left + frac * wr.width, clientY: wr.top + wr.height / 2 }));
-    setTimeout(sync, 150);
+  const failed = () => { const p = hoqTrackPath(npPublicUrl('.playbackSoundBadge__titleLink')), v = p && _curTrack.get(p); return !!(v && v.fail); };
+  const where = () => {
+    const pr = playerProgress(), m = hoqMediaNow();
+    return { dur: pr.dur, paused: pr.paused, pos: m && Math.abs(m.pos - pr.pos) < 2.5 ? m.pos : hoqPosSmooth(pr) };
   };
-
-  // Subtle 3D: the art tilts toward the cursor and the blurred background
-  // parallaxes the other way for depth. rAF-throttled; honours the tilt effect.
-  let tpx = 0, tpy = 0, traf = 0;
-  const tiltApply = () => {
-    traf = 0;
-    const art = np.querySelector('.np-art'), bg = np.querySelector('.np-bg');
-    if (art) art.style.transform = 'perspective(900px) rotateY(' + (tpx * 14).toFixed(1) + 'deg) rotateX(' + (-tpy * 10).toFixed(1) + 'deg)';
-    if (bg) bg.style.transform = 'scale(1.15) translate(' + (-tpx * 2.4).toFixed(1) + '%,' + (-tpy * 2.4).toFixed(1) + '%)';
+  const known = (d) => {   // what this app knows about it
+    const x = { by: S.artist, you: 0, friends: [], bpm: 0 };
+    try { const s = hoqStatsShown().tracks || {}, lk = String(S.title).toLowerCase(); for (const k in s) if (k.toLowerCase() === lk) { x.you = s[k]; break; } } catch (e) {}
+    try { const f = (JSON.parse(localStorage.getItem('hoqFlCache')) || {}).items || [], e = f.find((q) => q.id === d.id); if (e) x.friends = e.by || []; } catch (e) {}
+    return x;
   };
-  np.addEventListener('mousemove', (e) => {
-    if (typeof effectOn === 'function' && !effectOn('tilt')) return;
-    const r = np.getBoundingClientRect();
-    tpx = (e.clientX - r.left) / r.width - 0.5;
-    tpy = (e.clientY - r.top) / r.height - 0.5;
-    if (!traf) traf = requestAnimationFrame(tiltApply);
-  }, { passive: true });
-  np.addEventListener('mouseleave', () => { const art = np.querySelector('.np-art'); if (art) art.style.transform = ''; });
-
-  // --- WebGL 3D backdrop (Three.js, lazy-loaded on first open) -----------------
-  // A flowing particle nebula in the track's accent colour: a soft cloud of
-  // additive-blended points that breathe and drift, over a faint far starfield,
-  // with the camera parallaxing to the cursor. If Three.js can't load, the
-  // blurred-cover background stays and nothing breaks.
-  let gl = null, glRaf = 0, glAccent = '', glBusy = false;
-  const loadThree = () => new Promise((res) => {
-    if (window.THREE) return res(true);
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
-    s.onload = () => res(!!window.THREE); s.onerror = () => res(false);
-    document.head.appendChild(s);
-  });
-  const accentColor = () => (getComputedStyle(document.documentElement).getPropertyValue('--sc-accent') || '#ff5500').trim() || '#ff5500';
-  const recolorGL = () => {
-    if (!gl) return; const acc = accentColor(); if (acc === glAccent) return; glAccent = acc;
-    const T = gl.T; let col; try { col = new T.Color(acc); } catch (e) { return; }
-    const hsl = {}; col.getHSL(hsl);
-    gl.cloudMat.color = col.clone();
-    gl.coreMat.color = new T.Color().setHSL(hsl.h, Math.min(1, hsl.s + 0.1), Math.min(0.85, hsl.l + 0.35));
-    gl.starMat.color = new T.Color().setHSL(hsl.h, 0.4, 0.7);
-  };
-  const buildGL = () => {
-    const T = window.THREE, cv = np.querySelector('#hoq-np-gl');
-    const renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(np.clientWidth, np.clientHeight);
-    const scene = new T.Scene();
-    const camera = new T.PerspectiveCamera(55, np.clientWidth / np.clientHeight, 0.1, 100); camera.position.z = 4.6;
-    // soft round glowing dot texture so particles read as a nebula, not squares
-    const dc = document.createElement('canvas'); dc.width = dc.height = 64;
-    const dx = dc.getContext('2d'); const rg = dx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.35, 'rgba(255,255,255,0.55)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
-    dx.fillStyle = rg; dx.fillRect(0, 0, 64, 64);
-    const dot = new T.CanvasTexture(dc);
-    // nebula: N particles in a soft flattened cloud; keep base positions to flow from
-    const N = 3600, pos = new Float32Array(N * 3), base = new Float32Array(N * 3);
-    for (let i = 0; i < N; i++) {
-      const r = Math.pow(Math.random(), 0.55) * 2.9;
-      const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
-      const x = r * Math.sin(ph) * Math.cos(th), y = r * Math.sin(ph) * Math.sin(th) * 0.62, z = r * Math.cos(ph);
-      pos[i*3] = base[i*3] = x; pos[i*3+1] = base[i*3+1] = y; pos[i*3+2] = base[i*3+2] = z;
+  // Its tempo, from the DJ code, which listens to a minute and a half of the song, once. (Its key too,
+  // but only 6 of 17 known ones were right: near enough to pick what mixes, not to print.)
+  const listen = () => {
+    if (!S.d || S.x.bpm || !hoqHasHost() || lowEndOn() || hoqYtSolo()) return;
+    const v = _dj.info.get(S.d.id);
+    if (v && v.v) {
+      const a = v.v.head, b = v.v.tail;
+      if (a && (!b || Math.abs(a.bpm / b.bpm - 1) < 0.01)) { S.x.bpm = a.bpm; page(); }
+      return;
     }
-    const cg = new T.BufferGeometry(); cg.setAttribute('position', new T.BufferAttribute(pos, 3));
-    const cloudMat = new T.PointsMaterial({ size: 0.13, map: dot, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false });
-    const cloud = new T.Points(cg, cloudMat); scene.add(cloud);
-    // a small bright core for a glowing centre
-    const coreMat = new T.PointsMaterial({ size: 0.3, map: dot, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false });
-    const coreN = 300, cpos = new Float32Array(coreN * 3);
-    for (let i = 0; i < coreN * 3; i++) cpos[i] = (Math.random() - 0.5) * 1.1;
-    const coreG = new T.BufferGeometry(); coreG.setAttribute('position', new T.BufferAttribute(cpos, 3));
-    const core = new T.Points(coreG, coreMat); scene.add(core);
-    // faint far starfield for depth
-    const sN = 600, spos = new Float32Array(sN * 3); for (let i = 0; i < sN * 3; i++) spos[i] = (Math.random() - 0.5) * 44;
-    const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(spos, 3));
-    const starMat = new T.PointsMaterial({ size: 0.12, map: dot, transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false });
-    const stars = new T.Points(sg, starMat); scene.add(stars);
-    gl = { renderer, scene, camera, cloud, cloudMat, core, coreMat, base, stars, starMat, clock: new T.Clock(), T };
-    recolorGL();
-    addEventListener('resize', () => { if (!gl) return; gl.camera.aspect = np.clientWidth / np.clientHeight; gl.camera.updateProjectionMatrix(); gl.renderer.setSize(np.clientWidth, np.clientHeight); });
+    try { const s = hoqScPlayer().getCurrentSound(); if (!v && s && s.id === S.d.id && !where().paused && Date.now() - S.at > 5000 && hoqDjPlayable(s)) hoqDjAhead([s]); } catch (e) {}
+  };
+
+  // ---- options, kept ----
+  const opt = (k) => { let v = ''; try { v = localStorage.getItem(k) || ''; } catch (e) {} return v; };
+  const minimal = () => opt('hoqNpView') === 'minimal', ground = () => { const g = opt('hoqNpBack'); return g === 'particles' && (still() || root.classList.contains('hoq-mobile')) ? 'plain' : g || (root.classList.contains('sc-coverbg') ? 'cover' : 'plain'); }, particles = () => ground() === 'particles', comments = () => opt('hoqNpSay') !== '0';
+  const options = () => {
+    const row = (name, k, now, L) => '<span>' + name + '</span><div>' + L.map(([v, n]) => '<button type="button" data-k="' + k + '" data-v="' + v + '" aria-pressed="' + (now === v) + '">' + n + '</button>').join('') + '</div>';
+    $('.np-opt').innerHTML = row('View', 'hoqNpView', minimal() ? 'minimal' : 'details', [['details', 'Details'], ['minimal', 'Minimal']]) +
+      row('Background', 'hoqNpBack', ground(), [['plain', 'Plain'], ['cover', 'Cover']].concat(root.classList.contains('hoq-mobile') || still() ? [] : [['particles', 'Particles']])) +
+      (minimal() ? '' : row('Comments', 'hoqNpSay', comments() ? '1' : '0', [['1', 'Shown'], ['0', 'Hidden']]));
+  };
+  const apply = () => { np.classList.toggle('min', minimal()); options(); tabs(); marks(); if (!comments()) { S.say = null; $('.np-say').innerHTML = ''; } S.waveAt = ''; backdrop(); glRun(); };
+  // the app's own background when it has one (the cover, or a picture you chose), else this song's cover
+  const backdrop = () => { const b = $('.np-bg'), on = ground() === 'cover'; b.hidden = !on; if (!on) return; const a = document.getElementById('sc-bg'), mine = root.classList.contains('sc-custombg'); b.classList.toggle('mine', mine); const u = hoqSafeUrl(big(currentNowPlaying().cover)); b.style.backgroundImage = mine && a ? a.style.backgroundImage : u ? 'url("' + u.replace('t1080x1080', 't500x500') + '")' : ''; };
+
+  // ---- particles (Three.js, fetched the first time they're switched on) ----
+  // A cloud in the cover's colour that breathes with the bass. Only drawn while they're up.
+  let gl = null, glOn = 0, glWait = false;
+  const glMake = () => {
+    const T = window.THREE, cv = $('.np-gl'), N = 3000, base = new Float32Array(N * 3), dc = document.createElement('canvas'), dx = dc.getContext('2d');
+    const R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }), scene = new T.Scene(), cam = new T.PerspectiveCamera(55, 1, 0.1, 100); cam.position.z = 4.6;
+    dc.width = dc.height = 64; const rg = dx.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, '#fff'); rg.addColorStop(0.35, 'rgba(255,255,255,.55)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); dx.fillStyle = rg; dx.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < N; i++) { const r = Math.pow(Math.random(), 0.55) * 2.9, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1); base[i * 3] = r * Math.sin(ph) * Math.cos(th); base[i * 3 + 1] = r * Math.sin(ph) * Math.sin(th) * 0.62; base[i * 3 + 2] = r * Math.cos(ph); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(base.slice(), 3));
+    const mat = new T.PointsMaterial({ size: 0.085, map: new T.CanvasTexture(dc), transparent: true, opacity: 0.7, blending: T.AdditiveBlending, depthWrite: false }), pts = new T.Points(g, mat);
+    scene.add(pts); gl = { R, scene, cam, pts, mat, base, bass: 0, t0: performance.now() };
   };
   const glFrame = () => {
-    if (!gl) return; const t = gl.clock.getElapsedTime();
-    // real audio: bass energy drives the pulse; smoothed, with a gentle idle
-    // fallback when there's no analyser yet.
-    let bass = 0, lvl = 0;
-    const an = window.__hoqAudioAnalyser;
-    if (an) {
-      if (!gl.freq) gl.freq = new Uint8Array(an.frequencyBinCount);
-      an.getByteFrequencyData(gl.freq);
-      let bs = 0; for (let i = 1; i < 10; i++) bs += gl.freq[i]; bass = bs / (9 * 255);
-      let s = 0; for (let i = 0; i < gl.freq.length; i++) s += gl.freq[i]; lvl = s / (gl.freq.length * 255);
-    }
-    gl.bass = (gl.bass || 0) + (bass - (gl.bass || 0)) * 0.25;      // fast attack
-    gl.lvl  = (gl.lvl  || 0) + (lvl  - (gl.lvl  || 0)) * 0.1;
-    const beat = an ? gl.bass : (0.35 + Math.sin(t * 1.4) * 0.12);   // idle pulse w/o audio
-    const spread = 0.14 + beat * 0.34;
-    // flow: displace each particle from its base along a drifting field, pushed
-    // outward on the beat
-    const p = gl.cloud.geometry.attributes.position.array, b = gl.base, n = b.length / 3;
-    for (let i = 0; i < n; i++) {
-      const bx = b[i*3], by = b[i*3+1], bz = b[i*3+2];
-      p[i*3]   = bx * (1 + beat * 0.16) + Math.sin(t * 0.5 + by * 1.5) * spread;
-      p[i*3+1] = by * (1 + beat * 0.16) + Math.cos(t * 0.4 + bx * 1.5) * spread;
-      p[i*3+2] = bz * (1 + beat * 0.16) + Math.sin(t * 0.45 + bx * 1.2 + by * 0.8) * spread;
-    }
-    gl.cloud.geometry.attributes.position.needsUpdate = true;
-    gl.cloud.rotation.y = t * 0.05;
-    gl.cloudMat.opacity = 0.7 + Math.min(0.3, (an ? gl.lvl : 0.2) * 0.9);
-    gl.core.rotation.y = -t * 0.15;
-    gl.core.scale.setScalar(1 + beat * 0.9);
-    gl.coreMat.opacity = 0.55 + beat * 0.45;
-    gl.camera.position.x += (tpx * 0.9 - gl.camera.position.x) * 0.05;
-    gl.camera.position.y += (-tpy * 0.9 - gl.camera.position.y) * 0.05;
-    gl.camera.lookAt(0, 0, 0);
-    gl.stars.rotation.y = t * 0.015;
-    gl.renderer.render(gl.scene, gl.camera);
+    if (!glOn) return;
+    glOn = requestAnimationFrame(glFrame);
+    const cv = $('.np-gl'), w = np.clientWidth, h = np.clientHeight, t = (performance.now() - gl.t0) / 1000, an = window.__hoqAudioAnalyser;
+    if (gl.w !== w || gl.h !== h) { gl.w = w; gl.h = h; gl.R.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); gl.R.setSize(w, h, false); gl.cam.aspect = w / h; gl.cam.updateProjectionMatrix(); }
+    if (gl.col !== S.hot) { gl.col = S.hot; try { gl.mat.color.set(S.hot); } catch (e) {} }
+    let b = 0.3 + Math.sin(t * 1.4) * 0.1;
+    if (an) { if (!gl.f) gl.f = new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(gl.f); b = 0; for (let i = 1; i < 10; i++) b += gl.f[i] / 2295; }
+    gl.bass += (b - gl.bass) * 0.25;
+    const p = gl.pts.geometry.attributes.position, a = p.array, q = gl.base, k = 1 + gl.bass * 0.16, sp = 0.14 + gl.bass * 0.34;
+    for (let i = 0; i < q.length; i += 3) { a[i] = q[i] * k + Math.sin(t * 0.5 + q[i + 1] * 1.5) * sp; a[i + 1] = q[i + 1] * k + Math.cos(t * 0.4 + q[i] * 1.5) * sp; a[i + 2] = q[i + 2] * k + Math.sin(t * 0.45 + q[i] * 1.2 + q[i + 1] * 0.8) * sp; }
+    p.needsUpdate = true; gl.pts.rotation.y = t * 0.05; gl.pts.position.x = -0.7;
+    gl.cam.position.x += ((S.mx || 0) * 0.9 - gl.cam.position.x) * 0.05; gl.cam.position.y += (-(S.my || 0) * 0.9 - gl.cam.position.y) * 0.05; gl.cam.lookAt(0, 0, 0);
+    gl.R.render(gl.scene, gl.cam);
   };
-  const ensureGL = async () => {
-    if (gl || glBusy) return;
-    if (typeof lowEndOn === 'function' && lowEndOn()) return; // no WebGL nebula on low-end
-    glBusy = true;
-    const ok = await loadThree();
-    if (ok) { try {
-      buildGL(); document.documentElement.classList.add('hoq-np-gl');
-      const loop = () => { if (np.classList.contains('on') && !document.documentElement.classList.contains('hoq-no-anim')) glFrame(); glRaf = requestAnimationFrame(loop); };
-      loop();
-    } catch (e) {} }
-    glBusy = false;
+  const glRun = () => {
+    const on = shown() && particles();
+    $('.np-gl').style.display = on ? '' : 'none';
+    if (!on) { cancelAnimationFrame(glOn); glOn = 0; return; }
+    if (glOn || glWait) return;
+    const go = () => { glWait = false; try { if (!gl) glMake(); if (shown() && particles() && !glOn) { glOn = 1; glFrame(); } } catch (e) { glOn = 0; $('.np-gl').style.display = 'none'; } };
+    if (window.THREE) return go();
+    glWait = true;
+    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'; s.onload = go; s.onerror = () => { glWait = false; s.remove(); };
+    document.head.appendChild(s);
   };
 
-  let iv = 0;
-  const open = () => { sync(); np.classList.add('on'); document.documentElement.classList.add('hoq-np-open'); ensureGL(); if (!iv) iv = setInterval(() => { if (np.classList.contains('on')) { sync(); recolorGL(); } }, 500); };
-  const close = () => { np.classList.remove('on'); document.documentElement.classList.remove('hoq-np-open'); };
-  window.__hoqNpToggle = () => (np.classList.contains('on') ? close() : open());
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && np.classList.contains('on')) close(); });
+  // ---- the whole song ----
+  const paintWave = () => {
+    if (minimal()) { S.waveAt = ''; return; }
+    const box = $('.np-wave'), w = box.clientWidth, h = box.clientHeight, k = Math.min(2, devicePixelRatio || 1), cs = getComputedStyle(np);
+    if (!w) return;
+    const col = [cs.color, S.hot || cs.color], v = S.wave, n = Math.floor(w / 3), top = v ? Math.max(...v) || 1 : 1;
+    [...box.querySelectorAll('canvas')].forEach((cv, i) => {
+      cv.width = w * k; cv.height = h * k;
+      const g = cv.getContext('2d'); g.scale(k, k); g.fillStyle = col[i]; g.globalAlpha = i ? 1 : 0.4;
+      if (!v) return g.fillRect(0, h / 2 - 1, w, 2);
+      for (let b = 0; b < n; b++) {
+        let m = 0; for (let q = Math.floor(b / n * v.length); q < Math.max((b + 1) / n * v.length, Math.floor(b / n * v.length) + 1); q++) m = Math.max(m, v[q] || 0);
+        const y = Math.max(2, Math.pow(m / top, 2.7) * h); g.fillRect(b * w / n, (h - y) / 2, 1.6, y);
+      }
+    });
+    S.waveAt = w + '|' + h + '|' + S.hot;
+  };
+  const marks = () => { $('.np-marks').innerHTML = S.dur > 0 ? (S.mix || (comments() && S.com) || []).filter((c) => c.t < S.dur).map((c) => '<i style="left:' + (c.t / S.dur * 100).toFixed(2) + '%"></i>').join('') : ''; };
+  // what someone wrote at this moment, over its place in the song; each stays long enough to read
+  const say = (w) => {
+    if (minimal() || !comments()) return;
+    const now = Date.now(), L = S.com || [];
+    let c = null; for (const q of L) { if (q.t > w.pos) break; if (w.pos - q.t < 7) c = q; }
+    if (S.say === c || (S.say && c && now - S.sayAt < 2600 && Math.abs(w.pos - S.say.t) < 10)) return;
+    if (!c && S.say && now - S.sayAt < 4000 && w.pos >= S.say.t && w.pos - S.say.t < 12) return;
+    S.say = c; S.sayAt = now;
+    const f = c && S.dur ? c.t / S.dur * 100 : 0;
+    $('.np-say').innerHTML = c ? '<div style="max-width:min(42em,' + Math.max(f, 100 - f).toFixed(2) + '%);' + (f < 50 ? 'left:' + f.toFixed(2) : 'right:' + (100 - f).toFixed(2)) + '%"><b>' + hoqEsc(c.who) + '</b>' + hoqEsc(c.body) + '</div>' : '';
+  };
 
-  // Add the trigger button into the player bar; re-add on the interval since the
-  // badge re-renders per track.
+  // ---- the words ----
+  const put = (html) => { if (html === S.html) return false; S.html = html; const p = $('.np-page'); const y = p.scrollTop; p.innerHTML = html; p.scrollTop = S.keep ? y : 0; S.keep = true; return true; };
+  const queue = () => { try { const pm = hoqScPlayer(), k = pm && hoqDjQueue(pm); return k ? k.q.slice(k.i + 1, k.i + 21) : []; } catch (e) { return []; } };
+  const page = () => {
+    const E = hoqEsc, d = S.d;
+    if (S.tab === 'about') {
+      if (!S.title) return put('<p>Play a song and it goes on here.</p>');
+      if (!d) return put(Date.now() - S.at < 900 ? '' : '<p>' + (failed() ? 'SoundCloud didn’t say anything about this one. It’ll be asked again in a minute.' : 'Looking this song up…') + '</p>');
+      // old descriptions are HTML: just their words (read by a parser that runs and loads nothing)
+      let notes = String(d.description || '').slice(0, 6000);
+      if (/<[a-z/]|&[a-z#0-9]+;/i.test(notes)) notes = new DOMParser().parseFromString(notes.replace(/<br\s*\/?>|<\/p>/gi, '\n'), 'text/html').body.textContent;
+      notes = notes.replace(/\r/g, '').replace(/[ \u00a0]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      return put('<dl>' + hoqNpFacts(d, S.x).map(([k, v]) => '<dt>' + k + '</dt><dd>' + E(v) + '</dd>').join('') + '</dl>' + (notes ? '<p class="np-notes">' + E(notes.slice(0, 4000)) + '</p>' : ''));
+    }
+    if (S.tab === 'mix') return put((S.mix || []).map((t, i) => '<button type="button" class="np-row times" data-t="' + t.t + '" data-i="' + i + '"><i>' + hoqClock(t.t) + '</i><span>' + E(t.title) + (t.artist ? ' <small>' + E(t.artist) + '</small>' : '') + '</span></button>').join(''));
+    if (S.tab === 'next') {
+      const q = queue(); S.q = q;
+      return put(q.length ? q.map((it, i) => { const s = it.sound, u = s.get('user') || {}; return '<button type="button" class="np-row" data-q="' + i + '"><i>' + (i + 1) + '</i><span>' + E(s.get('title')) + ' <small>' + E(u.username || (u.get && u.get('username')) || '') + '</small></span><em>' + hoqClock((s.get('full_duration') || s.get('duration') || 0) / 1000) + '</em></button>'; }).join('')
+        : '<p>Nothing’s lined up. When this song ends SoundCloud picks something like it, if autoplay is on.</p>');
+    }
+    // lyrics
+    if (!hoqOptOn('hoqLyrics', false)) return put('<p>Lyrics are switched off. With them on, this app sends the song’s name, artist and length to lrclib.net, an open lyrics site, and nothing else.</p><button type="button" class="np-do" data-a="lyr">Turn lyrics on</button>');
+    if (_ly.state === 'none') return put('<p>No lyrics found for this one.</p>');
+    if (_ly.state === 'plain') return put('<p class="np-plain">' + E(_ly.plain) + '</p><p class="np-src">From lrclib.net. These have no times, so they don’t follow along.</p>');
+    if (_ly.state !== 'synced') return put('<p>Looking for the lyrics…</p>');
+    if (put('<div class="np-lines">' + _ly.lines.map((l, i) => '<button type="button" data-t="' + l.t + '" data-l="' + i + '"' + (l.text ? '' : ' class="gap" tabindex="-1" aria-hidden="true"') + '>' + E(l.text) + '</button>').join('') + '</div><p class="np-src">From lrclib.net</p>')) S.lit = -2;
+    if (S.lit !== _ly.cur) {
+      S.lit = _ly.cur;
+      const p = $('.np-page'), o = p.querySelector('.np-lines .on'), l = p.querySelector('[data-l="' + _ly.cur + '"]');
+      if (o) o.classList.remove('on');
+      if (l) { l.classList.add('on'); if (Date.now() - (S.wheel || 0) > 4000) p.scrollTo({ top: l.offsetTop - p.offsetTop - p.clientHeight * 0.36, behavior: still() ? 'auto' : 'smooth' }); }
+    }
+  };
+  const tabs = () => {
+    const L = [['about', 'About']].concat(S.mix ? [['mix', 'Tracklist']] : [], hoqHasHost() ? [['lyr', 'Lyrics']] : [], [['next', 'Up next']]);
+    if (!L.some((t) => t[0] === S.tab)) S.tab = 'about';
+    $('.np-tabs').innerHTML = L.map(([k, n]) => '<button type="button" role="tab" data-tab="' + k + '" aria-selected="' + (k === S.tab) + '">' + n + '</button>').join('');
+    _ly.np = S.tab === 'lyr' && shown() && !minimal();
+  };
+
+  // ---- a new song ----
+  const change = (n, first) => {
+    const id = S.id = (S.id || 0) + 1;
+    Object.assign(S, { key: n.title + '\u001f' + n.artist, title: n.title, artist: n.artist, d: null, x: {}, wave: null, com: null, mix: null, say: null, dur: 0, at: Date.now(), html: null, keep: false, lit: -2 });
+    const h = $('.np-title'), b = h.firstChild;
+    b.textContent = n.title || 'Nothing’s playing'; h.className = 'np-title' + (n.title.length > 46 ? ' long' : n.title.length > 20 ? ' mid' : '');
+    $('.np-by').firstChild.textContent = n.artist; $('.np-in').textContent = ''; $('.np-say').innerHTML = ''; $('.np-marks').innerHTML = '';
+    np.classList.toggle('blank', !n.title);
+    paintWave(); tabs(); page(); backdrop();
+    // the new cover fades in over the old one once it's here
+    const u = hoqSafeUrl(big(n.cover)), box = $('.np-cover'), old = box.querySelector('div'), el = document.createElement('div');
+    const show = () => { if (id !== S.id) return; if (first) el.style.transition = 'none'; box.insertBefore(el, old); if (first) old.remove(); else { old.classList.add('gone'); setTimeout(() => old.remove(), 600); } box.querySelectorAll('div:not(.gone)').forEach((q) => { if (q !== el) q.remove(); }); };
+    if (!u) { el.innerHTML = hoqIc('music'); show(); } else { const im = new Image(); im.onload = im.onerror = show; el.style.backgroundImage = 'url("' + u + '")'; im.src = u; }
+  };
+  const got = (d) => {
+    const id = S.id;
+    S.d = d; S.x = known(d);
+    S.dur = (d.full_duration || d.duration || 0) / 1000;
+    S.mix = S.dur >= 600 ? hoqMixParse(d.description, S.dur) : null;
+    tabs(); page(); marks();
+    const w = hoqSafeUrl(String(d.waveform_url || '').replace(/\.png(\?.*)?$/, '.json'));
+    if (w) fetch(w, { signal: AbortSignal.timeout(12000) }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (id !== S.id || !j || !Array.isArray(j.samples) || j.samples.length < 50) return;
+      S.wave = j.samples.map((q) => Math.max(0, +q || 0)); paintWave();
+    }).catch(() => {});
+    if (+d.comment_count !== 0 && d.commentable !== false) hoqScApi('/tracks/' + d.id + '/comments?threaded=0&filter_replies=1&limit=200&offset=0&linked_partitioning=1', true).then((j) => {
+      if (id !== S.id) return;
+      S.com = ((j && j.collection) || []).filter((c) => c && c.timestamp != null && typeof c.body === 'string' && c.body.trim())
+        .map((c) => ({ t: +c.timestamp / 1000, body: c.body.trim().replace(/\s+/g, ' ').slice(0, 180), who: String((c.user && c.user.username) || 'Someone') })).sort((a, b) => a.t - b.t);
+      marks();
+    });
+  };
+  // the cover's colour, readable as words on the ground
+  const look = () => {
+    const c = (getComputedStyle(root).getPropertyValue('--wave-color') || getComputedStyle(root).getPropertyValue('--sc-accent') || '').trim();
+    if (!c || c === S.col) return false;
+    S.col = c; try { S.hot = hoqAccentText(c, 0.32); } catch (e) { S.hot = c; }
+    np.style.setProperty('--np-hot', S.hot); return true;
+  };
+
+  const vol = (v) => { const o = $('.np-vol'); o.value = v; updateVolFill(o); $('.np-end .hoq-vol-pct').textContent = Math.round(v) + '%'; };
+
+  function tick() {
+    if (!shown()) return;
+    const n = currentNowPlaying();
+    if (n.title + '\u001f' + n.artist !== S.key) change(n);
+    if (!S.d && n.title) { const d = data(n); if (d) got(d); else if (S.tab === 'about') page(); }
+    const w = where(), f = w.dur > 0 ? Math.min(1, w.pos / w.dur) : 0, pct = (f * 100).toFixed(3) + '%';
+    if (w.dur > 0 && Math.abs(w.dur - S.dur) > 2) { S.dur = w.dur; marks(); }
+    look();
+    if (!minimal() && S.waveAt !== $('.np-wave').clientWidth + '|' + $('.np-wave').clientHeight + '|' + S.hot) paintWave();
+    $('.np-wave canvas + canvas').style.clipPath = 'inset(0 ' + (100 - f * 100).toFixed(3) + '% 0 0)';
+    $('.np-head').style.left = pct;
+    $('.np-wave').style.setProperty('--at', pct);
+    const T = $('.np-times'), tx = hoqClock(w.pos) + '|' + hoqClock(w.dur);
+    if (T.dataset.t !== tx) { T.dataset.t = tx; T.innerHTML = w.dur ? hoqClock(w.pos) + ' <span>of ' + hoqClock(w.dur) + '</span>' : ''; }
+    const sl = $('.np-wave'); sl.setAttribute('aria-valuemax', Math.round(w.dur)); sl.setAttribute('aria-valuenow', Math.round(w.pos)); sl.setAttribute('aria-valuetext', hoqClock(w.pos) + ' of ' + hoqClock(w.dur));
+    const on = !w.paused && !!n.title, pb = $('.np-play');
+    if (pb.dataset.on !== String(on)) { pb.dataset.on = on; pb.title = on ? 'Pause' : 'Play'; pb.innerHTML = '<svg viewBox="0 0 24 24">' + HOQ_NP_IC[on ? 'pause' : 'play'] + '</svg>'; }
+    const lk = hoqBarLike(), L = $('.np-like'); L.style.visibility = lk ? '' : 'hidden'; L.classList.toggle('on', hoqBarLiked(lk)); L.title = hoqBarLiked(lk) ? 'Unlike' : 'Like';
+    const sh = document.querySelector('.playControls .shuffleControl'), rp = document.querySelector('.playControls .repeatControl');
+    $('.np-shuf').classList.toggle('on', !!sh && sh.classList.contains('m-shuffling'));
+    const R = $('.np-rep'); R.classList.toggle('on', !!rp && (rp.classList.contains('m-one') || rp.classList.contains('m-all'))); R.classList.toggle('one', !!rp && rp.classList.contains('m-one'));
+    // volume, as the player bar has it: its speaker (muted or not), slider and number
+    const vo = $('.np-vol'), v = Math.round(hoqVolume() * 100), sb = document.querySelector('.playControls .volume__button'), sv = sb && sb.querySelector('svg'), sp = sv ? sv.outerHTML : '';
+    if (!vo.matches(':active') && (+vo.value !== v || !vo.style.length)) vol(v);
+    if (S.sp !== sp) { S.sp = sp; const m = $('.np-mute'), off = !!sb && !!sb.closest('.volume.muted'); m.innerHTML = sp; m.title = off ? 'Unmute' : 'Mute'; m.setAttribute('aria-label', m.title); m.style.display = sp ? '' : 'none'; }
+    if (on) say(w);
+    if (S.mix) {
+      let i = -1; for (let k = 0; k < S.mix.length; k++) if (S.mix[k].t <= w.pos) i = k;
+      const m = S.mix[i]; $('.np-in').textContent = m ? 'On now: ' + m.title + (m.artist ? ', ' + m.artist : '') : '';
+      if (S.tab === 'mix') np.querySelectorAll('.np-row').forEach((r, k) => r.classList.toggle('on', k === i));
+    }
+    if (!minimal()) { if (S.tab === 'next' || S.tab === 'lyr') page(); listen(); }
+    np.classList.toggle('idle', on && !root.classList.contains('hoq-mobile') && Date.now() - (S.moved || 0) > 3500 && $('.np-opt').hidden && !np.querySelector('.np-ctl:hover, .np-top:hover, .np-ctl :focus-visible, .np-top :focus-visible'));
+  }
+
+  const build = () => {
+    hoqNpCss();
+    np = document.createElement('div');
+    np.id = 'hoq-np'; np.tabIndex = -1; np.setAttribute('role', 'dialog'); np.setAttribute('aria-label', 'Ambient mode');
+    const b = (c, t, i) => '<button type="button" class="np-' + c + '" title="' + t + '" aria-label="' + t + '">' + (HOQ_NP_IC[i] ? '<svg viewBox="0 0 24 24" width="26" height="26">' + HOQ_NP_IC[i] + '</svg>' : hoqIc(i)) + '</button>';
+    np.innerHTML = '<div class="np-bg" hidden></div><i></i><canvas class="np-gl" style="display:none"></canvas><div class="np-top">' + b('x', 'Close (Esc)', 'x') + b('set', 'Options', 'sliders') + '<div class="np-opt" hidden></div></div>' +
+      '<div class="np-cover" title="Play / pause"><div></div></div>' +
+      '<div class="np-back"><h1 class="np-title"><button type="button" title="Open the song’s page"></button></h1><div class="np-by"><button type="button" title="Open their page"></button></div><div class="np-in"></div><div class="np-tabs" role="tablist"></div><div class="np-page"></div></div>' +
+      '<div class="np-foot"><div class="np-say" aria-hidden="true"></div><div class="np-wave" role="slider" tabindex="0" aria-label="Where the song is" aria-valuemin="0"><canvas></canvas><canvas></canvas><div class="np-head"></div><div class="np-tip"></div></div><div class="np-marks"></div>' +
+      '<div class="np-ctl"><div class="np-times"></div><div class="np-btns">' + b('shuf', 'Shuffle', 'shuffle') + b('prev', 'Previous', 'prev') + b('play', 'Play', 'play') + b('next', 'Next', 'next') + b('rep', 'Repeat', 'repost') + b('like', 'Like', 'like') + '</div>' +
+      '<div class="np-end"><button type="button" class="np-mute" title="Mute" aria-label="Mute"></button><div class="hoq-vol-pop"><input class="hoq-vol np-vol" type="range" min="0" max="100" step="1" aria-label="Volume"><span class="hoq-vol-pct"></span></div></div></div></div>';
+    (document.body || root).appendChild(np);
+    $ = (s) => np.querySelector(s);
+    const go = (sel) => { close(); press(sel); };
+    $('.np-title button').onclick = () => S.title && go('.playbackSoundBadge__titleLink');
+    $('.np-by button').onclick = () => S.artist && go('.playbackSoundBadge__lightLink, .playbackSoundBadge__usernameLink');
+    $('.np-cover').onclick = $('.np-play').onclick = () => press('.playControls__play');
+    $('.np-prev').onclick = () => press('.skipControl__previous'); $('.np-next').onclick = () => press('.skipControl__next');
+    $('.np-shuf').onclick = () => press('.playControls .shuffleControl'); $('.np-rep').onclick = () => press('.playControls .repeatControl');
+    $('.np-like').onclick = () => { const l = hoqBarLike(); if (l) l.click(); setTimeout(tick, 120); };
+    $('.np-x').onclick = () => close();
+    const box = $('.np-opt'), menu = (on) => { box.hidden = !on; $('.np-set').setAttribute('aria-expanded', on); };
+    menu(false); S.menu = menu;
+    $('.np-set').onclick = () => { options(); menu(box.hidden); };
+    box.onclick = (e) => { const q = e.target.closest('[data-k]'); if (!q) return; try { localStorage.setItem(q.dataset.k, q.dataset.v); } catch (er) {} apply(); tick(); const f = box.querySelector('[data-k="' + q.dataset.k + '"][data-v="' + q.dataset.v + '"]'); if (f) f.focus({ preventScroll: true }); };
+    np.addEventListener('pointerdown', (e) => { if (!box.hidden && !e.target.closest('.np-top')) menu(false); });
+    $('.np-vol').oninput = (e) => { vol(+e.target.value); hoqSetVolume(e.target.value / 100); };
+    $('.np-end').addEventListener('wheel', (e) => { e.preventDefault(); const v = Math.max(0, Math.min(100, Math.round(hoqVolume() * 100) + (e.deltaY < 0 ? 3 : -3))); vol(v); hoqSetVolume(v / 100); }, { passive: false });
+    $('.np-mute').onclick = () => { press('.playControls .volume__button'); setTimeout(tick, 60); };
+    $('.np-tabs').onclick = (e) => { const t = e.target.closest('[data-tab]'); if (!t) return; S.tab = t.dataset.tab; S.html = null; S.keep = false; S.lit = -2; tabs(); page(); const f = $('.np-tabs [aria-selected="true"]'); if (f) f.focus({ preventScroll: true }); };
+    const P = $('.np-page');
+    P.addEventListener('wheel', () => { S.wheel = Date.now(); }, { passive: true });
+    P.onclick = (e) => {
+      const a = e.target.closest('[data-a],[data-t],[data-q]'); if (!a) return;
+      if (a.dataset.a === 'lyr') { try { localStorage.setItem('hoqLyrics', '1'); } catch (er) {} document.querySelectorAll('.hoq-desk-sw[data-k="hoqLyrics"]').forEach((s) => { s.checked = true; }); page(); }
+      else if (a.dataset.t) { S.wheel = 0; hoqSeek(+a.dataset.t + 0.05); setTimeout(tick, 150); }
+      else if (a.dataset.q) { try { const it = S.q[+a.dataset.q]; if (it) hoqScPlayer().setCurrentItem(it, { userInitiated: true }); } catch (er) {} setTimeout(tick, 150); }
+    };
+    // the whole song: press, or drag, to go there
+    const wv = $('.np-wave'), at = (e) => { const r = wv.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+    wv.addEventListener('pointermove', (e) => {
+      const f = at(e), t = f * S.dur, tip = $('.np-tip'); tip.style.left = Math.max(2, Math.min(98, f * 100)) + '%';
+      const m = S.mix && [...S.mix].reverse().find((q) => q.t <= t); tip.textContent = hoqClock(t) + (m ? '  ' + m.title.slice(0, 50) : '');
+    });
+    wv.addEventListener('pointerdown', (e) => { if (e.button) return; try { wv.setPointerCapture(e.pointerId); } catch (er) {} S.drag = true; });
+    wv.addEventListener('pointerup', (e) => { if (!S.drag) return; S.drag = false; const d = playerProgress().dur; if (d) { hoqSeek(at(e) * d); S.say = null; setTimeout(tick, 150); } });
+    np.addEventListener('pointermove', (e) => {
+      S.moved = Date.now(); np.classList.remove('idle');
+      const x = S.mx = e.clientX / innerWidth - 0.5, y = S.my = e.clientY / innerHeight - 0.5;
+      if (e.pointerType === 'touch' || still() || !effectOn('tilt')) return;
+      $('.np-cover').style.transform = 'perspective(1200px) rotateY(' + (x * 7).toFixed(1) + 'deg) rotateX(' + (-y * 5).toFixed(1) + 'deg)';
+    }, { passive: true });
+    // the page underneath stays where it is
+    np.addEventListener('wheel', (e) => { const q = e.target.closest('.np-page'); if (!q || q.scrollHeight <= q.clientHeight) e.preventDefault(); }, { passive: false });
+    np.addEventListener('keydown', (e) => {
+      S.moved = Date.now(); np.classList.remove('idle');
+      if (e.target === wv && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); e.stopPropagation(); const w = where(); hoqSeek(Math.max(0, Math.min(w.dur - 1, w.pos + (e.key === 'ArrowLeft' ? -5 : 5)))); setTimeout(tick, 150); }
+      // a focused button's own Space or Enter: not SoundCloud's play / pause as well
+      else if ((e.key === ' ' || e.key === 'Enter') && e.target.closest('button, input')) e.stopPropagation();
+      else if (e.key === 'Tab') {   // stays in here
+        const L = [...np.querySelectorAll('button, input, [tabindex="0"]')].filter((q) => q.offsetWidth && q.tabIndex >= 0), a = L[0], z = L[L.length - 1];
+        if (e.shiftKey ? document.activeElement === a || document.activeElement === np : document.activeElement === z) { e.preventDefault(); (e.shiftKey ? z : a).focus(); }
+      }
+    });
+  };
+  const open = () => {
+    if (!np) build();
+    back = document.activeElement;
+    np.classList.add('on'); root.classList.add('hoq-np-open');
+    S.moved = Date.now(); S.key = null; S.col = null; look();
+    change(currentNowPlaying(), true); apply(); tick();
+    np.focus({ preventScroll: true });
+    if (!iv) iv = setInterval(() => { try { tick(); } catch (e) {} }, 250);
+  };
+  const close = () => {
+    if (!np) return;
+    np.classList.remove('on', 'idle'); root.classList.remove('hoq-np-open');
+    clearInterval(iv); iv = 0; S.id++; _ly.np = false; S.menu(false); glRun();
+    if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
+  };
+  window.__hoqNpToggle = () => (shown() ? close() : open());
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !shown()) return; e.stopPropagation(); if (!$('.np-opt').hidden) { S.menu(false); $('.np-set').focus(); } else close(); });
+
+  // Its button in the player bar; put back on the interval, since the badge is redrawn per song.
   const addBtn = () => {
     const actions = document.querySelector('.playbackSoundBadge__actions');
     if (!actions || actions.querySelector('#hoq-ambient-btn')) return;
     const b = document.createElement('button');
-    b.id = 'hoq-ambient-btn'; b.title = 'Ambient mode';
-    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M4 4h7v2H6v5H4V4zm9 0h7v7h-2V6h-5V4zM6 13v5h5v2H4v-7h2zm12 0h2v7h-7v-2h5v-5z"/></svg>';
+    b.type = 'button'; b.id = 'hoq-ambient-btn'; b.title = 'Ambient mode'; b.setAttribute('aria-label', 'Ambient mode');
+    // the cover with its words beside it
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="11" height="14" rx="1.5"/><path d="M17.5 7h4M17.5 12h4M17.5 17h2.5"/></svg>';
     b.onclick = () => window.__hoqNpToggle();
     actions.appendChild(b);
   };
@@ -15906,7 +16115,7 @@ function hoqLyricsTick() {
     host.appendChild(btn);
   }
   if (btn) btn.classList.toggle('on', _ly.open);
-  if (!_ly.open) return;
+  if (!_ly.open && !_ly.np) return;   // np: ambient mode has them up
   const np = currentNowPlaying(), pr = playerProgress();
   if (!np.title) return;
   const key = np.title + '\u001f' + np.artist;

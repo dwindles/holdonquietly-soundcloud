@@ -97,7 +97,11 @@ PlayReady) are built in, so tracks that won't play in other SoundCloud apps play
 - **Next up queue:** acrylic panel, title over artist, actions on hover, played
   tracks faded, the playing one tinted. Rows stay 56 px tall because SoundCloud
   positions them in 56 px steps.
-- **Ambient mode:** a big full-window now-playing view (button in the player bar).
+- **Ambient mode:** a full-window now-playing view (button in the player bar). **Details** has the
+  song's facts, lyrics, up next, waveform and comments; **Minimal** is the cover, name and controls.
+  Its options (top left) are kept in `hoqNpView`, `hoqNpBack` and `hoqNpSay`. It's built from the
+  app's own parts (`.hoq-vol`, the right-click menu's glass, the View buttons): keep it that way.
+  It prints the tempo but not the key: only 6 of 17 known keys were right.
 - **Compact player:** a small always-on-top window. Three layouts (player / bar /
   name only), pin on top, and fade when the mouse leaves (like a Discord overlay).
 - **Audio menu (EQ button in the header):**
