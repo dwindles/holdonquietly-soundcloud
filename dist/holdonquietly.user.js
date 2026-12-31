@@ -5216,6 +5216,8 @@ function setBgBrightness(hex) {
     const lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
     const v = Math.max(0.5, Math.min(2.0, 0.36 / Math.max(0.06, lum)));
     document.documentElement.style.setProperty('--sc-bg-bright', v.toFixed(2));
+    // how pale the cover is: a white one, blurred and dimmed, is plain grey (Ambient mode tints it)
+    document.documentElement.style.setProperty('--sc-bg-pale', Math.round(Math.max(0, Math.min(1, (lum - 0.6) / 0.25)) * 100) + '%');
   } catch (e) {}
 }
 
@@ -14984,6 +14986,7 @@ function hoqNpCss() {
   st.id = 'hoq-np-css';
   st.textContent = `
   #hoq-np { --np-c: var(--wave-color, var(--sc-accent, #ff5500));
+    --sc-accent-text: color-mix(in srgb, var(--sc-accent, #ff5500) 60%, #fff);   /* as in Friends' likes: a dark cover's accent can't be read on that cover */
     --np-ground: color-mix(in oklab, var(--np-c) 12%, #111113); --np-ink: #f2f2f5; --np-dim: rgba(255, 255, 255, .7); --np-line: rgba(255, 255, 255, .1);
     --u: min(54vh, 36vw); --pad: clamp(28px, 4.4vw, 84px);
     position: fixed; inset: 0; z-index: 9990; display: none; overflow: hidden; outline: none; isolation: isolate; padding: 56px var(--pad) 0; gap: 12px clamp(36px, 4.6vw, 92px);
@@ -14994,9 +14997,10 @@ function hoqNpCss() {
   #hoq-np * { box-sizing: border-box; font-family: inherit; letter-spacing: normal; text-shadow: none; }
   #hoq-np button { background: none; border: 0; padding: 0; margin: 0; color: inherit; cursor: pointer; font-size: inherit; font-weight: inherit; border-radius: 9px; }
   #hoq-np :focus-visible { outline: 2px solid color-mix(in srgb, var(--sc-accent, #ff5500) 70%, #fff); outline-offset: 2px; }
-  /* the cover behind it all, as the app's own cover background draws it */
-  #hoq-np .np-bg { position: absolute; inset: -80px; z-index: -2; pointer-events: none; background: center / cover no-repeat; filter: blur(52px) saturate(1.5) brightness(var(--sc-bg-bright, .66)); transform: scale(1.18); transition: background-image .7s ease; }
-  #hoq-np .np-bg.mine { filter: blur(16px) brightness(.55) saturate(1.15); transform: scale(1.1); } #hoq-np .np-bg[hidden] { display: none; }
+  /* the cover behind it all: the whole of it, and a pale one in its own colour */
+  #hoq-np .np-bg { position: absolute; inset: -80px; z-index: -2; pointer-events: none; background: center / 100% 100% no-repeat; filter: blur(28px) saturate(1.8) brightness(var(--sc-bg-bright, .66)); transition: background-image .7s ease; }
+  #hoq-np .np-bg::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--np-c) var(--sc-bg-pale, 0%), #fff); mix-blend-mode: multiply; }
+  #hoq-np .np-bg.mine::after { display: none; } #hoq-np .np-bg.mine { background-size: cover; filter: blur(16px) brightness(.55) saturate(1.15); transform: scale(1.1); } #hoq-np .np-bg[hidden] { display: none; }
   #hoq-np .np-bg + i { position: absolute; inset: 0; z-index: -2; pointer-events: none; background: rgba(10, 10, 12, .42); } #hoq-np .np-bg[hidden] + i { display: none; }
   #hoq-np svg { display: block; fill: currentColor; } #hoq-np .np-btns svg { width: 1.75em; height: 1.75em; }
   #hoq-np .np-cover { grid-area: cover; align-self: center; position: relative; width: var(--u); height: var(--u); cursor: pointer; transition: transform .25s ease-out; }
